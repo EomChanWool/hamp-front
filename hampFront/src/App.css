@@ -7,9 +7,9 @@
   --primary: #57d3a1;
   --primary-hover: #43c18f;
   --primary-light: #dff7ec;
-  --perm-solid: #17875f;          /* 버튼, 토스트 배경 */
+  --perm-solid: #17875f; /* 버튼, 토스트 배경 */
   --perm-solid-hover: #146f4d;
-  --perm-accent: #17875f;         /* 텍스트, 포커스 */
+  --perm-accent: #17875f; /* 텍스트, 포커스 */
   --text-main: #283238;
   --text-sub: #8b959e;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
@@ -499,7 +499,7 @@ button {
   container-name: content;
 }
 
-.workspace>*:last-child {
+.workspace > *:last-child {
   margin-bottom: 40px;
 }
 
@@ -512,7 +512,7 @@ button {
   gap: 18px;
 }
 
-.screenStack>* {
+.screenStack > * {
   min-width: 0;
 }
 
@@ -661,7 +661,7 @@ button {
   gap: 18px;
 }
 
-.panel>* {
+.panel > * {
   min-width: 0;
 }
 
@@ -1297,7 +1297,7 @@ textarea.tableInput {
   height: 17px;
 }
 
-.searchTitle>div:last-child {
+.searchTitle > div:last-child {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1412,11 +1412,11 @@ textarea.tableInput {
   gap: 14px;
 }
 
-.searchKeywordRow>.searchSelectField {
+.searchKeywordRow > .searchSelectField {
   flex: 0 0 160px;
 }
 
-.searchKeywordRow>.searchSelectField.topSelectField {
+.searchKeywordRow > .searchSelectField.topSelectField {
   flex: 0 0 260px;
   width: 260px;
 }
@@ -1481,7 +1481,7 @@ textarea.tableInput {
   margin-left: auto;
 }
 
-.searchFilterPanel>.searchDateGroup:first-child {
+.searchFilterPanel > .searchDateGroup:first-child {
   margin-left: 0;
 }
 
@@ -1518,7 +1518,7 @@ textarea.tableInput {
 }
 
 .searchField p,
-.searchSelectField>p {
+.searchSelectField > p {
   margin: 0;
   color: var(--text-muted);
   font-size: 12px;
@@ -1873,12 +1873,12 @@ textarea.tableInput {
     width: 100%;
   }
 
-  .searchKeywordRow>.searchSelectField,
+  .searchKeywordRow > .searchSelectField,
   .searchKeywordRow .searchField.keywordField {
     flex: 1 1 100%;
   }
 
-  .searchKeywordRow>.searchSelectField.topSelectField {
+  .searchKeywordRow > .searchSelectField.topSelectField {
     flex: 1 1 100%;
     width: 100%;
   }
@@ -1896,7 +1896,6 @@ textarea.tableInput {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .searchBand *,
   .searchBand *::before,
   .searchBand *::after {
@@ -2091,7 +2090,7 @@ textarea.tableInput {
   align-items: center;
   padding: 22px;
   border-bottom: 1px solid var(--border);
-  flex-shrink: 0; 
+  flex-shrink: 0;
 }
 
 .detailModalHeader h3 {
@@ -2290,14 +2289,32 @@ textarea.tableInput {
   color: var(--text-muted);
 }
 
-.modalListContainer {
-  flex: 1 1 auto;
-  min-height: 120px; 
-  overflow-y: auto;
+.modalSelectAllRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.modalSelectAllRow .miniButton {
+  margin-left: auto;
+}
+
+.modalSelectAllRow .miniButton.ghostButton {
+  background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  max-height: 320px;
+  color: var(--text-body);
+}
+
+.modalSelectAllRow .miniButton.ghostButton:hover {
   background: var(--bg-subtle);
+  border-color: #cbd5e1;
+}
+
+[data-theme="dark"] .modalSelectAllRow .miniButton.ghostButton {
+  background: #252a36;
+  border-color: #3a4150;
+  color: #cbd5e1;
 }
 
 .modalEmptyText {
@@ -2307,45 +2324,203 @@ textarea.tableInput {
   font-size: 14px;
 }
 
-.modalListItem {
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+/* ── 공정 선택 리스트 ── */
+
+.modalListContainer {
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
-.modalListItemChecked {
-  background-color: var(--bg-card);
+.modalListContainer::-webkit-scrollbar {
+  width: 8px;
+}
+
+.modalListContainer::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+  border: 2px solid var(--bg-card);
+}
+
+[data-theme="dark"] .modalListContainer {
+  scrollbar-color: #3a4150 transparent;
+}
+
+[data-theme="dark"] .modalListContainer::-webkit-scrollbar-thumb {
+  background: #3a4150;
+}
+
+.modalListItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.modalListItem:last-child {
+  border-bottom: 0;
+}
+
+.modalListItem:hover {
+  background: var(--bg-subtle);
+}
+
+/* 선택된 공정: 연한 틸트 + 좌측 액센트 바 */
+.modalListItem.modalListItemChecked {
+  background: rgba(23, 135, 95, 0.06);
+  box-shadow: inset 3px 0 0 var(--perm-accent);
+}
+
+.modalListItem.modalListItemChecked:hover {
+  background: rgba(23, 135, 95, 0.1);
+}
+
+[data-theme="dark"] .modalListItem.modalListItemChecked {
+  background: rgba(87, 211, 161, 0.08);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+[data-theme="dark"] .modalListItem.modalListItemChecked:hover {
+  background: rgba(87, 211, 161, 0.13);
 }
 
 .modalListItemContent {
   flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
 }
 
 .modalListItemTitle {
-  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-body);
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.2px;
+}
+
+.modalListItemChecked .modalListItemTitle {
+  color: var(--text-heading);
+  font-weight: 600;
 }
 
 .modalListItemCode {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.modalSelectAllRow {
-  display: flex;
-  justify-content: space-between;
+  flex-shrink: 0;
+  height: 24px;
+  display: inline-flex;
   align-items: center;
-  margin-top: 6px;
-  flex-shrink: 0; 
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: "montserrat", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
 }
 
+.modalListItemChecked .modalListItemCode {
+  background: var(--bg-card);
+}
+
+/* ── 수량 스테퍼 (− 1 +) ── */
+
+.modalStepper {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+
+.modalStepper .modalStepperBtn {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-body);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 1;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.modalStepper .modalStepperBtn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-heading);
+}
+
+.modalListItemChecked .modalStepper .modalStepperBtn:hover:not(:disabled) {
+  background: rgba(23, 135, 95, 0.1);
+  color: var(--perm-accent);
+}
+
+/* .detailModal button:disabled 의 opacity 중복 적용 방지 */
+.modalStepper .modalStepperBtn:disabled {
+  opacity: 1;
+  color: var(--border);
+  cursor: default;
+}
+
+.modalStepper .modalStepperBtn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.modalStepperCount {
+  min-width: 28px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.modalListItemChecked .modalStepperCount {
+  color: var(--perm-accent);
+}
+
+[data-theme="dark"] .modalListItemChecked .modalStepperCount {
+  color: var(--primary);
+}
+
+[data-theme="dark"] .modalStepper .modalStepperBtn:disabled {
+  color: #3a4150;
+}
 .requiredLabel {
   display: inline-flex;
   align-items: center;
@@ -2356,12 +2531,6 @@ textarea.tableInput {
   color: #ef4444;
   font-weight: 700;
 }
-
-.modalStepper { display: flex; align-items: center; gap: 6px; }
-.modalStepperBtn { width: 24px; height: 24px; border: 1px solid currentColor; border-radius: 4px; background: transparent; cursor: pointer; opacity: .8; }
-.modalStepperBtn:disabled { opacity: .3; cursor: default; }
-.modalStepperCount { min-width: 20px; text-align: center; font-weight: 600; }
-
 
 /* ================================
    PAGE FORM
@@ -2516,7 +2685,6 @@ textarea.tableInput {
 /* ---- ~1024px ---- */
 
 @container content (max-width: 1024px) {
-
   .contentGrid.two,
   .fieldBoard {
     grid-template-columns: 1fr;
@@ -2555,7 +2723,6 @@ textarea.tableInput {
 /* ---- ~860px ---- */
 
 @container content (max-width: 860px) {
-
   .equipmentGrid,
   .formGrid {
     grid-template-columns: 1fr;
@@ -2643,5 +2810,215 @@ textarea.tableInput {
 
   .timelineItem {
     flex: 1 1 100%;
+  }
+}
+
+
+/* ================================
+   CARD BUTTON GROUP (종류 / 품목구분)
+================================ */
+
+.cardButtonGroup {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* 공통 베이스 */
+.inlineTypeButton,
+.typeCardButton {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-body);
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    color 0.15s ease;
+}
+
+.inlineTypeButton:hover:not(:disabled):not(.active),
+.typeCardButton:hover:not(:disabled):not(.active) {
+  background: var(--bg-subtle);
+  border-color: #cbd5e1;
+}
+
+.inlineTypeButton:focus-visible,
+.typeCardButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.inlineTypeButton:disabled,
+.typeCardButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 선택 상태 */
+.inlineTypeButton.active,
+.typeCardButton.active {
+  background: rgba(23, 135, 95, 0.06);
+  border-color: var(--perm-accent);
+  box-shadow: 0 0 0 1px var(--perm-accent);
+  color: var(--text-heading);
+}
+
+/* ---------- 종류: 아이콘 + 라벨 ---------- */
+
+.inlineTypeButton {
+  height: 44px;
+  padding: 0 14px;
+}
+
+.inlineButtonInner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cardIcon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  transition: color 0.15s ease;
+}
+
+.cardIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.inlineTypeButton.active .cardIcon {
+  color: var(--perm-accent);
+}
+
+.inlineTypeButton .cardText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.inlineTypeButton.active .cardText {
+  font-weight: 600;
+}
+
+/* ---------- 품목구분: 라벨 + 설명 카드 ---------- */
+
+.typeCardButton {
+  min-height: 64px;
+  padding: 12px 40px 12px 14px; /* 우측: 라디오 표시 자리 */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  text-align: left;
+}
+
+.typeCardButton .cardText {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.typeCardButton .cardText.main {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-heading);
+  letter-spacing: -0.2px;
+}
+
+.typeCardButton .cardText.sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.typeCardButton.active .cardText.sub {
+  color: var(--perm-accent);
+}
+
+/* 라디오 표시 (색에만 의존하지 않기 위함) */
+.typeCardButton::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 50%;
+  background: var(--bg-card);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.typeCardButton.active::after {
+  border-color: var(--perm-accent);
+  background: var(--perm-accent);
+  box-shadow: inset 0 0 0 3px var(--bg-card);
+}
+
+/* ---------- Dark ---------- */
+
+[data-theme="dark"] .inlineTypeButton:hover:not(:disabled):not(.active),
+[data-theme="dark"] .typeCardButton:hover:not(:disabled):not(.active) {
+  background: #1e2130;
+  border-color: #475569;
+}
+
+[data-theme="dark"] .inlineTypeButton.active,
+[data-theme="dark"] .typeCardButton.active {
+  background: rgba(87, 211, 161, 0.08);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+[data-theme="dark"] .inlineTypeButton.active .cardIcon,
+[data-theme="dark"] .typeCardButton.active .cardText.sub {
+  color: var(--primary);
+}
+
+[data-theme="dark"] .typeCardButton::after {
+  border-color: #475569;
+}
+
+[data-theme="dark"] .typeCardButton.active::after {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+/* ---------- Responsive ---------- */
+
+@container content (max-width: 600px) {
+  .cardButtonGroup {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .typeCardButton {
+    min-height: 56px;
   }
 }
