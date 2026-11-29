@@ -4065,3 +4065,239 @@ table.wocm-cmp {
     transform: rotate(90deg);
   }
 }
+
+/* ==========================================================================
+   식품 작업지시 상세 - fwd- 접두사
+   레이아웃은 공용 form* 클래스(Layout.css), 공정순서도는 Food.css 의 food-routing-* 를 그대로 사용.
+   ========================================================================== */
+
+.fwd-page {
+  --fwd-done: #1b7a52;
+  --fwd-done-bg: rgba(52, 199, 135, 0.12);
+  --fwd-now: #9a6410;
+  --fwd-now-bg: rgba(245, 180, 60, 0.14);
+  --fwd-late: #c0293d;
+  --fwd-late-bg: rgba(192, 41, 61, 0.1);
+  --fwd-info: #2a5da8;
+  --fwd-info-bg: rgba(96, 140, 230, 0.14);
+}
+
+[data-theme="dark"] .fwd-page {
+  --fwd-done: #6ee7b7;
+  --fwd-done-bg: rgba(52, 199, 135, 0.16);
+  --fwd-now: #f5c46b;
+  --fwd-now-bg: rgba(245, 180, 60, 0.16);
+  --fwd-late: #f87171;
+  --fwd-late-bg: rgba(248, 113, 113, 0.14);
+  --fwd-info: #93c5fd;
+  --fwd-info-bg: rgba(96, 140, 230, 0.18);
+}
+
+/* ---------- 헤더 ---------- */
+.fwd-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fwd-code {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* ---------- 진행 단계 ---------- */
+.fwd-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fwd-flowStep {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #ebecee);
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fwd-flowStep b {
+  font-size: 14px;
+}
+
+.fwd-flowStep span {
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.fwd-flowStep.is-done {
+  border-color: var(--fwd-done);
+  background: var(--fwd-done-bg);
+}
+
+.fwd-flowStep.is-done b {
+  color: var(--fwd-done);
+}
+
+.fwd-flowStep.is-now {
+  border-color: var(--fwd-now);
+  background: var(--fwd-now-bg);
+}
+
+.fwd-flowStep.is-now b {
+  color: var(--fwd-now);
+}
+
+.fwd-flowStep.is-late {
+  border-color: var(--fwd-late);
+  background: var(--fwd-late-bg);
+}
+
+.fwd-flowStep.is-late b {
+  color: var(--fwd-late);
+}
+
+.fwd-flowStep.is-off {
+  opacity: 0.55;
+}
+
+/* ---------- 읽기 전용 그리드 ---------- */
+.fwd-readGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.fwd-readGrid div {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border, #ebecee);
+}
+
+.fwd-readGrid dt {
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.fwd-readGrid dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #14181f);
+}
+
+/* ---------- 라인 테이블 (태블릿 터치 크기) ---------- */
+.fwd-addBtn {
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 16px;
+}
+
+.formPage .fwd-qtyInput {
+  flex: 0 0 120px;
+  width: 120px;
+  height: 44px;
+  padding: 0 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fwd-lineRemove {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--fwd-late) 35%, transparent);
+  background: transparent;
+  color: var(--fwd-late);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fwd-lineRemove:hover:not(:disabled),
+.fwd-lineRemove:active:not(:disabled) {
+  background: var(--fwd-late-bg);
+}
+
+.fwd-lineRemove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 행 터치로 공정순서도를 펼치므로 행 높이를 넉넉히 */
+.fwd-page .cus-table tbody tr:not(.cus-table-expanded-row) > td {
+  min-height: 52px;
+}
+
+/* ---------- 우측 요약 ---------- */
+.fwd-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--seg-rest, #e3e6ea);
+}
+
+[data-theme="dark"] .fwd-progress {
+  background: #2e3340;
+}
+
+.fwd-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary, #57d3a1);
+  transition: width 0.3s ease;
+}
+
+.fwd-info {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--fwd-info);
+  background: var(--fwd-info-bg);
+}
+
+.fwd-info.is-warn {
+  color: var(--fwd-late);
+  background: var(--fwd-late-bg);
+}
+
+.fwd-formError {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--fwd-late);
+}
+
+.fwd-errorActions {
+  flex-direction: row;
+  max-width: 360px;
+}
+
+/* ---------- 반응형 (태블릿 세로 / 폰) ---------- */
+@container content (max-width: 640px) {
+  .fwd-flow,
+  .fwd-readGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .fwd-addBtn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fwd-progress span {
+    transition: none;
+  }
+}
