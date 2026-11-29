@@ -23,20 +23,23 @@ export interface OperationSelectModalProps {
 }
 
 export function OperationSelectModal({
-  isOpen, onClose, operations, modalSearchKeyword, setModalSearchKeyword,
-  tempSelectedCodes, setTempSelectedCodes, onConfirm,
+  isOpen,
+  onClose,
+  operations,
+  modalSearchKeyword,
+  setModalSearchKeyword,
+  tempSelectedCodes,
+  setTempSelectedCodes,
+  onConfirm,
 }: OperationSelectModalProps) {
   const [operTypeTab, setOperTypeTab] = useState<OperType | "ALL">("ALL");
 
   const filteredOperations = useMemo(() => {
-    const typed =
-      operTypeTab === "ALL" ? operations : operations.filter((op) => op.operType === operTypeTab);
+    const typed = operTypeTab === "ALL" ? operations : operations.filter((op) => op.operType === operTypeTab);
     if (!modalSearchKeyword.trim()) return typed;
     const keyword = modalSearchKeyword.toLowerCase();
     return typed.filter(
-      (op) =>
-        op.operCode.toLowerCase().includes(keyword) ||
-        (op.operNm || "").toLowerCase().includes(keyword)
+      (op) => op.operCode.toLowerCase().includes(keyword) || (op.operNm || "").toLowerCase().includes(keyword),
     );
   }, [operations, modalSearchKeyword, operTypeTab]);
 
@@ -44,13 +47,11 @@ export function OperationSelectModal({
   if (!isOpen) return null;
 
   /** [중복 공정 지원] 해당 공정이 선택된 횟수 */
-  const countOf = (operCode: string) =>
-    tempSelectedCodes.filter((code) => code === operCode).length;
+  const countOf = (operCode: string) => tempSelectedCodes.filter((code) => code === operCode).length;
 
   // 검색 결과 전부가 1회 이상 선택된 상태인지 (전체 선택/해제 버튼 라벨용)
   const isAllFilteredSelected =
-    filteredOperations.length > 0 &&
-    filteredOperations.every((op) => countOf(op.operCode) > 0);
+    filteredOperations.length > 0 && filteredOperations.every((op) => countOf(op.operCode) > 0);
 
   /** 1회 추가: 목록 맨 뒤에 붙임 (기존 단계 순서는 유지) */
   const handleIncrease = (operCode: string) => {
@@ -73,10 +74,7 @@ export function OperationSelectModal({
       setTempSelectedCodes((prev) => prev.filter((code) => !filteredCodes.includes(code)));
     } else {
       // 아직 한 번도 선택 안 된 공정만 1회씩 추가 (이미 선택된 공정의 수량은 유지)
-      setTempSelectedCodes((prev) => [
-        ...prev,
-        ...filteredCodes.filter((code) => !prev.includes(code)),
-      ]);
+      setTempSelectedCodes((prev) => [...prev, ...filteredCodes.filter((code) => !prev.includes(code))]);
     }
   };
 
@@ -88,7 +86,9 @@ export function OperationSelectModal({
             <h3>공정 선택</h3>
             <span>품목에 추가할 공정 라우팅을 선택하세요. 같은 공정을 여러 단계로 추가할 수 있습니다.</span>
           </div>
-          <button type="button" className="detailModalClose" onClick={onClose}>✕</button>
+          <button type="button" className="detailModalClose" onClick={onClose}>
+            ✕
+          </button>
         </div>
         <div className="detailModalBody modalBodyFlex">
           <input
@@ -115,7 +115,9 @@ export function OperationSelectModal({
           </div>
           <div className="modalSelectAllRow">
             {/* [중복 공정 지원] 공정 종류 수가 아니라 "총 단계 수"를 표시 */}
-            <div className="modalCountText">선택된 공정 단계: <strong>{tempSelectedCodes.length}</strong>단계</div>
+            <div className="modalCountText">
+              선택된 공정 단계: <strong>{tempSelectedCodes.length}</strong>단계
+            </div>
             <button type="button" className="miniButton ghostButton" onClick={handleToggleSelectAll}>
               {isAllFilteredSelected ? "전체 해제" : "전체 선택"}
             </button>
@@ -135,33 +137,34 @@ export function OperationSelectModal({
                     }}
                     className={`modalListItem ${count > 0 ? "modalListItemChecked" : ""}`}
                   >
-                    <div
-                      className="modalStepper"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <div className="modalListItemContent">
+                      {/* 공정명이 없으면 "-" 표시 */}
+                      <span className="modalListItemTitle">{op.operNm || "-"}</span>
+                      <span className="modalListItemCode">{op.operCode}</span>
+                    </div>
+                    <div className="modalStepper" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         className="modalStepperBtn"
                         disabled={count === 0}
                         onClick={() => handleDecrease(op.operCode)}
+                        aria-label={`${op.operNm || op.operCode} 한 단계 줄이기`}
                         title="한 단계 줄이기"
                       >
                         −
                       </button>
-                      <span className="modalStepperCount">{count}</span>
+                      <span className="modalStepperCount" aria-live="polite">
+                        {count}
+                      </span>
                       <button
                         type="button"
                         className="modalStepperBtn"
                         onClick={() => handleIncrease(op.operCode)}
+                        aria-label={`${op.operNm || op.operCode} 한 단계 추가`}
                         title="같은 공정 한 단계 더 추가"
                       >
                         +
                       </button>
-                    </div>
-                    <div className="modalListItemContent">
-                      {/* 공정명이 없으면 "-" 표시 */}
-                      <span className="modalListItemTitle">{op.operNm || "-"}</span>
-                      <span className="modalListItemCode">{op.operCode}</span>
                     </div>
                   </div>
                 );
@@ -170,7 +173,9 @@ export function OperationSelectModal({
           </div>
         </div>
         <div className="detailModalFooter">
-          <button type="button" className="ghostButton" onClick={onClose}>취소</button>
+          <button type="button" className="ghostButton" onClick={onClose}>
+            취소
+          </button>
           <button type="button" className="primaryButton" onClick={onConfirm}>
             선택 완료 ({tempSelectedCodes.length}단계 적용)
           </button>
