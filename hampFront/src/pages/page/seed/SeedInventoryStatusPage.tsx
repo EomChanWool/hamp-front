@@ -4,7 +4,6 @@ import {
   ArchiveBoxIcon,
   ArrowUpIcon,
   ArrowDownIcon,
-  ChevronRightIcon,
   ChevronDownIcon,
   CheckIcon,
 } from "@heroicons/react/24/solid";
@@ -505,7 +504,6 @@ export function SeedInventoryStatusPage() {
               <Icon width={14} height={14} />
             </div>
             <span className="inventorySummaryCard__header">{category} 재고</span>
-            <ChevronRightIcon className="inventorySummaryCard__go" width={14} height={14} aria-hidden />
           </div>
           <div className="inventorySummaryCard__valueArea">
             <span>{summary.currentQty}</span>
@@ -581,66 +579,80 @@ export function SeedInventoryStatusPage() {
         }
       >
         <div className="seedStatusPanel">
-          <div className="seedCaption">재고 많은 순 · {displayedItems.length}개 품목</div>
+          <div className="seedCaption">구분별 재고 많은 순 · 총 {displayedItems.length}개 품목</div>
 
-          <div className="seedTableHeader">
-            <span>품목</span>
-            <span>구분</span>
-            <span>현재 수량</span>
-            <span>최근 갱신</span>
-          </div>
-
-          <div className="seedItemList">
-            {displayedItems.length > 0 ? (
-              displayedItems.map((item, index) => {
-                const isSelected = selectedIndex === index;
-                const cls = CATEGORY_CLASS_MAP[item.category];
-                const Icon = CATEGORY_ICON_MAP[item.category];
+          {displayedItems.length > 0 ? (
+            <div className="seedItemGroups">
+              {itemSelectGroups.map((group) => {
+                const cls = CATEGORY_CLASS_MAP[group.label];
+                const Icon = CATEGORY_ICON_MAP[group.label];
 
                 return (
-                  <div
-                    key={item.itemCode}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isSelected}
-                    className={`seedItemRow${isSelected ? " selected" : ""}`}
-                    onClick={() => setSelectedIndex(index)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedIndex(index);
-                      }
-                    }}
-                  >
-                    <div className="seedItemRow__top">
-                      <div className="seedItemRow__identity">
-                        <div className={`seedItemRow__avatar ${cls}`}>
-                          <Icon width={14} height={14} />
-                        </div>
-                        <div className="seedItemRow__text">
-                          <div className="seedItemRow__name">{item.itemName}</div>
-                          <div className="seedItemRow__code">{item.itemCode}</div>
-                        </div>
-                      </div>
-                      <span className={`seedCategoryBadge ${cls}`}>{item.category}</span>
-                    </div>
+                  <section key={group.label} className="seedItemGroup" aria-label={`${group.label} 품목`}>
+                    <header className="seedItemGroup__head">
+                      <span className={`seedItemGroup__dot ${cls}`} aria-hidden="true" />
+                      <h3 className="seedItemGroup__title">{group.label}</h3>
+                      <span className="seedItemGroup__count">{group.items.length}</span>
+                    </header>
 
-                    <div className="seedItemRow__bottom">
-                      <span className="seedItemRow__stock">
-                        <span className="seedItemRow__stockValue">{item.currentStock.toLocaleString()}</span>
-                        <span className="seedItemRow__stockUnit">{item.unit}</span>
-                      </span>
-                      <span className="seedItemRow__time">{item.updateTime}</span>
+                    <div className="seedItemList">
+                      {group.items.map((item) => {
+                        const index = displayedItems.findIndex((i) => i.itemCode === item.itemCode);
+                        const isSelected = selectedItem?.itemCode === item.itemCode;
+                        const isEmpty = item.currentStock === 0;
+
+                        return (
+                          <div
+                            key={item.itemCode}
+                            role="button"
+                            tabIndex={0}
+                            aria-pressed={isSelected}
+                            className={`seedItemRow${isSelected ? " selected" : ""}${isEmpty ? " is-empty" : ""}`}
+                            onClick={() => setSelectedIndex(index)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setSelectedIndex(index);
+                              }
+                            }}
+                          >
+                            <div className="seedItemRow__top">
+                              <div className="seedItemRow__identity">
+                                <div className={`seedItemRow__avatar ${cls}`}>
+                                  <Icon width={14} height={14} />
+                                </div>
+                                <div className="seedItemRow__text">
+                                  <div className="seedItemRow__name">{item.itemName}</div>
+                                  <div className="seedItemRow__code">{item.itemCode}</div>
+                                </div>
+                              </div>
+                              {isSelected && (
+                                <span className="seedItemRow__check" aria-hidden="true">
+                                  <CheckIcon width={12} height={12} />
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="seedItemRow__bottom">
+                              <span className="seedItemRow__stock">
+                                <span className="seedItemRow__stockValue">{item.currentStock.toLocaleString()}</span>
+                                {item.unit && <span className="seedItemRow__stockUnit">{item.unit}</span>}
+                              </span>
+                              <span className="seedItemRow__time">{item.updateTime}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  </div>
+                  </section>
                 );
-              })
-            ) : (
-              <div style={{ padding: "32px", textAlign: "center", color: "#64748b" }}>
-                해당 카테고리에 등록된 품목이 없습니다.
-              </div>
-            )}
-          </div>
+              })}
+            </div>
+          ) : (
+            <div style={{ padding: "32px", textAlign: "center", color: "#64748b" }}>
+              해당 카테고리에 등록된 품목이 없습니다.
+            </div>
+          )}
         </div>
       </Panel>
 
