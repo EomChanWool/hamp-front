@@ -43,10 +43,11 @@ export interface WorkOrderPerformanceFinishRequest {
 }
 
 /**
- * 공정 시작/종료 입력 준비 정보 (화면 내부 모델)
- * - 백엔드 엔드포인트는 없고, 화면에서 작업지시 상세 데이터로 만들어 쓴다
- * - START_READY: 시작 전 → requiredMaterials 는 투입자재 목록
- * - FINISH_READY: 진행 중 → requiredMaterials 는 산출자재 목록
+ * 작업지시 라인의 공정 진행 상태 (공정 시작/종료 입력 준비 정보)
+ * GET /work-performances/lines/{workOrderLineId}/performance-status
+ * - START_READY: 시작 전 → requiredMaterials 는 투입자재(IN) 목록
+ * - FINISH_READY: 진행 중 → requiredMaterials 는 산출자재(OUT) 목록, perfId 있음
+ * - 라우팅 자재가 정의되지 않았으면 requiredMaterials 는 빈 목록
  */
 export interface WorkOrderPerformanceReadyResponse {
     action: 'START_READY' | 'FINISH_READY';
@@ -86,6 +87,11 @@ export interface WorkOrderProductionLineMaterialResponse {
 
 /** 작업지시 생산라인 현황 한 건 */
 export interface WorkOrderProductionLineResponse {
+    /**
+     * 작업지시 라인 ID (performance-status / start / finish 호출용)
+     * TODO: 백엔드 응답에 추가 예정 - 아직 안 오면 undefined, 전처리처럼 대응 라인이 없으면 null
+     */
+    workOrderLineId?: number | null;
     /** 화면 표시 순서 (전체 공정 중 이 라인의 개념적 단계 - 중간에 비어있는 번호가 있을 수 있음) */
     seq: number;
     /** 이 라인이 생산하는(또는 전처리의 경우 투입되는) 품목 코드 */
@@ -108,6 +114,9 @@ export interface WorkOrderProductionLineResponse {
 
 /** 작업지시 생산라인 현황 조회 API 최종 응답 타입 */
 export type ApiResponseListWorkOrderProductionLineResponse = ApiResponse<WorkOrderProductionLineResponse[]>;
+
+/** 작업지시 라인 공정 진행 상태 조회 API 최종 응답 타입 */
+export type ApiResponseWorkOrderPerformanceStatusResponse = ApiResponse<WorkOrderPerformanceReadyResponse>;
 
 /** 공정 시작/종료 확정 API 최종 응답 타입 (data 없음) */
 export type ApiResponseVoid = ApiResponse<null>;
@@ -135,6 +144,18 @@ export const WorkPerformanceApi = {
      */
     getProductionLines: async (workId: string): Promise<ApiResponseListWorkOrderProductionLineResponse> => {
         const res = await apiClient.get(`/work-performances/${encodeURIComponent(workId)}/production-lines`);
+        return res.data;
+    },
+
+    /**
+     * 작업지시 라인의 공정 진행 상태 조회 (태블릿 화면용)
+     * GET /work-performances/lines/{workOrderLineId}/performance-status
+     * - 지금 입력할 공정(START_READY / FINISH_READY)과 입력할 자재 목록을 준다
+     */
+    getPerformanceStatus: async (
+        workOrderLineId: number,
+    ): Promise<ApiResponseWorkOrderPerformanceStatusResponse> => {
+        const res = await apiClient.get(`/work-performances/lines/${workOrderLineId}/performance-status`);
         return res.data;
     },
 

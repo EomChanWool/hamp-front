@@ -12,13 +12,7 @@ import {
   QrCodeIcon,
 } from '@heroicons/react/24/outline';
 import axios from 'axios';
-import { WorkOrderApi } from '@/api/WorkOrder';
-import type {
-  WorkOrderDetailResponse,
-  WorkOrderLineResponse,
-  WorkOrderResponse,
-  WorkOrderRoutingStepResponse,
-} from '@/api/WorkOrder';
+import type { WorkOrderResponse } from '@/api/WorkOrder';
 import { WorkPerformanceApi } from '@/api/WorkPerformance';
 import type {
   WorkOrderPerformanceDefectRequest,
@@ -39,6 +33,10 @@ import '@/pages/work/WorkOrderListPage.css';
 
 /* ================================================================
    타입 / 상수 / 헬퍼
+   - 태블릿 화면은 웹용 작업지시 상세(라우팅)를 쓰지 않는다
+   - 라인 카드: GET /work-performances/{workId}/production-lines
+   - 입력 화면: GET /work-performances/lines/{workOrderLineId}/performance-status
+     → POST start / finish
 ================================================================ */
 
 type FinishInputType = 'OUTPUT' | 'DEFECT';
@@ -52,15 +50,6 @@ interface MaterialSummary {
   itemNm: string;
   unit: string;
   qty: number;
-}
-
-/** 라인에서 [투입 입력]/[실적 입력]을 눌러 들어간 공정 */
-interface EntryTarget {
-  workOrderLineId: number;
-  operCode: string;
-  mode: EntryMode;
-  /** 생산라인 현황 카드에서 들어온 경우 그 카드의 seq (입력 화면 배지/투입량 표시용) */
-  productionSeq?: number;
 }
 
 const PAGE_SIZE = 10;
@@ -89,40 +78,6 @@ const applyKeypad = (prev: string, key: string) => {
   if (prev.length >= 10) return prev;
   return prev + key;
 };
-
-/** 공정별 materials 를 투입(IN) / 산출(OUT) 로 나눠 화면 표시용으로 변환 (자재마다 단위가 달라서 합계 대신 자재별로 보여준다) */
-const splitStepMaterials = (
-  step: WorkOrderRoutingStepResponse,
-): { ins: MaterialSummary[]; outs: MaterialSummary[] } => {
-  const toSummary = (ioType: 'IN' | 'OUT'): MaterialSummary[] =>
-    (step.materials ?? [])
-      .filter((m) => m.ioType === ioType)
-      .map(({ itemCode, itemNm, unit, qty }) => ({ itemCode, itemNm, unit, qty }));
-
-  return { ins: toSummary('IN'), outs: toSummary('OUT') };
-};
-
-/** 라인의 공정 진행 상태 (모든 공정 완료 → 완료, 하나라도 시작/완료 → 진행중) */
-const getLineStatus = (steps: WorkOrderRoutingStepResponse[]): LineStatus => {
-  if (steps.length === 0) return 'WAIT';
-  if (steps.every((s) => s.done)) return 'DONE';
-  if (steps.some((s) => s.done || s.inProgress)) return 'PROGRESS';
-  return 'WAIT';
-};
-
-/** 라인에서 지금 입력할 수 있는 공정 (진행 중 공정 → 종료, 없으면 첫 미완료 공정 → 시작) */
-const getActionableStep = (
-  steps: WorkOrderRoutingStepResponse[],
-): { step: WorkOrderRoutingStepResponse; mode: EntryMode } | null => {
-  const inProgress = steps.find((s) => !s.done && s.inProgress);
-  if (inProgress) return { step: inProgress, mode: 'FINISH' };
-  const next = steps.find((s) => !s.done);
-  if (next) return { step: next, mode: 'START' };
-  return null;
-};
-
-const equipmentLabel = (step?: WorkOrderRoutingStepResponse) =>
-  step && step.equipments.length > 0 ? step.equipments.map((eq) => eq.eqNm).join(', ') : null;
 
 /** 자재 요약을 한 줄로 ("자재A 10kg · 자재B 3ea") */
 const formatMaterials = (list: MaterialSummary[]) =>
@@ -157,14 +112,20 @@ const PRODUCTION_SUMMARY_ORDER: { status: string; label: string }[] = [
 const getProductionMeta = (status: string) =>
   PRODUCTION_STATUS_META[status] ?? { label: status || '-', variant: 'NONE' as const, tone: 'WAIT' as const };
 
+/** 입력 가능한 상태인지 (잠김 / 완료가 아니면 입력 가능) */
+const isOpenStatus = (status: string) => status !== 'LOCKED' && status !== 'DONE';
+
 /* ── 전처리(탈각씨드) 라인 ── */
 
 /**
  * 생산라인 현황 중 전처리 라인인지
- * 전처리 라인은 작업지시 상세(lines)에 대응 라인이 없는 가상 라인이라 공정 입력 대신 QR 대기 화면으로 보낸다.
+ * 전처리 라인은 작업지시 라인이 없는 가상 라인이라 공정 입력 대신 QR 대기 화면으로 보낸다.
  * TODO: 백엔드 응답에 lineType 같은 구분 필드가 생기면 그걸로 교체
  */
 const isPretreatmentLine = (pl: WorkOrderProductionLineResponse) => pl.operNm === '전처리';
+
+/** 일반 라인이 입력 화면으로 갈 수 있는지 (performance-status 호출에 라인 ID 필요) */
+const hasLineId = (pl: WorkOrderProductionLineResponse) => pl.workOrderLineId != null;
 
 /** 전처리 라인 카드 배지 문구 (READY/PRODUCING 은 공정 입력 문구 대신 전처리 흐름에 맞춘다) */
 const PRETREAT_CARD_LABEL: Record<string, string> = {
@@ -185,27 +146,15 @@ const QTY_EPS = 0.0001;
 /** 2026-11-27T15:27:37 → 2026-11-27 15:27 */
 const formatDateTime = (value?: string | null) => (value ? value.replace('T', ' ').slice(0, 16) : '-');
 
-/**
- * 생산라인 현황 한 건 → 실제 입력을 보낼 작업지시 라인 찾기
- * (현황 응답에 workOrderLineId 가 없어서 품목코드 기준으로 맞춘다)
- * 1) 라인 품목코드가 같은 라인
- * 2) 공정에 기록된 자재 중 같은 품목코드가 있는 라인 (전처리처럼 투입 품목코드가 오는 경우)
- * 3) 대표 공정명이 같은 미완료 공정을 가진 라인
- */
-const findWorkOrderLine = (
-  pl: WorkOrderProductionLineResponse,
-  lines: WorkOrderLineResponse[],
-): WorkOrderLineResponse | undefined =>
-  lines.find((l) => l.itemCode === pl.itemCode) ??
-  lines.find((l) => l.routingSteps.some((s) => (s.materials ?? []).some((m) => m.itemCode === pl.itemCode))) ??
-  lines.find((l) => l.routingSteps.some((s) => s.operNm === pl.operNm && !s.done));
-
 /** 생산라인 산출 자재 (OUT 우선, ioType 이 비어 있으면 전체) */
 const productionOutputs = (pl: WorkOrderProductionLineResponse): MaterialSummary[] => {
   const list = pl.outputs ?? [];
   const outs = list.filter((m) => m.ioType === 'OUT');
   return (outs.length > 0 ? outs : list).map(({ itemCode, itemNm, unit, qty }) => ({ itemCode, itemNm, unit, qty }));
 };
+
+/** 생산라인 단위 (산출 자재 단위 → 없으면 빈 값) */
+const productionUnit = (pl: WorkOrderProductionLineResponse) => pl.outputs?.[0]?.unit ?? '';
 
 /** 자재별 입력 수량 → 전송 payload / 화면 요약. 값이 잘못되면 null */
 const buildMaterialPayload = (
@@ -227,55 +176,6 @@ const buildMaterialPayload = (
   return {
     payload: filled.map(({ itemCode, qty }) => ({ itemCode, qty })),
     summary: filled,
-  };
-};
-
-/** 자재 내역 → 입력 폼용 자재 옵션 (같은 자재는 한 번만) */
-const toMaterialOptions = (list: MaterialSummary[]): ItemOptionResponse[] => {
-  const seen = new Set<string>();
-  return list
-    .filter((m) => (seen.has(m.itemCode) ? false : (seen.add(m.itemCode), true)))
-    .map(({ itemCode, itemNm, unit }) => ({ itemCode, itemNm, unit }) as ItemOptionResponse);
-};
-
-/**
- * 공정 시작/종료 입력 정보를 화면에 있는 상세 데이터로 만든다
- * (getPerformanceReady 백엔드가 아직 없어서 대신 사용, 기록은 startPerformance / finishPerformance 로 바로 전송)
- * - 시작: 이 공정에 기록된 투입자재 → 없으면 바로 앞 공정의 산출자재 → 없으면 라인 품목
- * - 종료: 이 공정에 기록된 산출자재 → 없으면 라인 품목
- */
-const buildPerformanceReady = (
-  line: WorkOrderLineResponse,
-  step: WorkOrderRoutingStepResponse,
-  mode: EntryMode,
-): WorkOrderPerformanceReadyResponse => {
-  const lineItem: MaterialSummary = {
-    itemCode: line.itemCode,
-    itemNm: line.itemNm,
-    unit: line.unit,
-    qty: 0,
-  };
-  const { ins, outs } = splitStepMaterials(step);
-
-  let materials: MaterialSummary[];
-  if (mode === 'START') {
-    const prevStep = [...line.routingSteps]
-      .filter((s) => s.operSeq < step.operSeq)
-      .sort((a, b) => b.operSeq - a.operSeq)[0];
-    const prevOuts = prevStep ? splitStepMaterials(prevStep).outs : [];
-    materials = ins.length > 0 ? ins : prevOuts.length > 0 ? prevOuts : [lineItem];
-  } else {
-    materials = outs.length > 0 ? outs : [lineItem];
-  }
-
-  return {
-    action: mode === 'FINISH' ? 'FINISH_READY' : 'START_READY',
-    workOrderLineId: line.workOrderLineId,
-    operCode: step.operCode,
-    operNm: step.operNm,
-    operSeq: step.operSeq,
-    perfId: null,
-    requiredMaterials: toMaterialOptions(materials),
   };
 };
 
@@ -813,44 +713,102 @@ function PerformanceFinishForm({
 
 /* ================================================================
    공정 입력 화면 (목업의 투입량 입력 / 생산실적 입력 화면)
-   - 라인 정보 카드 + 시작/종료 폼
-   - 입력할 자재 목록은 상세 데이터로 만들고(buildPerformanceReady), 확정은 start / finish API 로 보낸다
+   - 진입 시 performance-status 로 지금 입력할 공정(시작/종료)과 자재 목록을 받는다
+   - 확정은 start / finish API 로 보낸다
 ================================================================ */
 
 function PerformanceEntryView({
   workId,
-  line,
-  step,
-  initialMode,
   productionLine,
   onCancel,
   onDone,
   onDirtyChange,
 }: {
   workId: string;
-  line: WorkOrderLineResponse;
-  step: WorkOrderRoutingStepResponse;
-  initialMode: EntryMode;
-  productionLine?: WorkOrderProductionLineResponse;
+  productionLine: WorkOrderProductionLineResponse;
   onCancel: () => void;
   onDone: (message: string) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
-  // 진행 중 공정이면 종료, 아니면 시작 (상세 데이터 기준)
-  const mode: EntryMode = step.inProgress && !step.done ? 'FINISH' : initialMode;
-  const ready = useMemo(() => buildPerformanceReady(line, step, mode), [line, step, mode]);
-  const eq = equipmentLabel(step);
-  const { ins } = splitStepMaterials(step);
-  const title = productionLine?.itemNm ?? line.itemNm;
-  const isPack = productionLine?.status === 'AWAITING_PACK';
+  const lineId = productionLine.workOrderLineId;
+  const unit = productionUnit(productionLine);
+  const isPack = productionLine.status === 'AWAITING_PACK';
+
+  const [ready, setReady] = useState<WorkOrderPerformanceReadyResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadReady = useCallback(async () => {
+    if (lineId == null) {
+      setLoadError('연결된 작업지시 라인 정보가 없습니다.');
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await WorkPerformanceApi.getPerformanceStatus(lineId);
+      const data = res.data;
+      if (!data) throw new Error('empty performance-status');
+
+      // 라우팅 자재가 정의되지 않은 공정이면 라인 품목 하나로 입력받는다
+      const materials =
+        data.requiredMaterials && data.requiredMaterials.length > 0
+          ? data.requiredMaterials
+          : ([{ itemCode: productionLine.itemCode, itemNm: productionLine.itemNm, unit }] as ItemOptionResponse[]);
+
+      setReady({ ...data, requiredMaterials: materials });
+      setLoadError(null);
+    } catch (err) {
+      console.error('공정 진행 상태를 불러오지 못했습니다.', err);
+      setLoadError(getErrorMessage(err, '공정 진행 상태를 불러오지 못했습니다.'));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [lineId, productionLine.itemCode, productionLine.itemNm, unit]);
+
+  useEffect(() => {
+    loadReady();
+  }, [loadReady]);
+
+  if (isLoading && !ready) {
+    return (
+      <div className="woState">
+        <span className="woSpinner" aria-hidden="true" />
+        <p>공정 정보를 불러오는 중...</p>
+      </div>
+    );
+  }
+
+  if (loadError || !ready) {
+    return (
+      <div className="woState woState--error">
+        <ExclamationTriangleIcon className="woStateIcon" aria-hidden="true" />
+        <p>{loadError ?? '공정 정보를 불러오지 못했습니다.'}</p>
+        <div className="workScanActionRow">
+          <button type="button" className="workScanCancelBtn" onClick={onCancel}>
+            돌아가기
+          </button>
+          {lineId != null && (
+            <button type="button" className="workScanSubmitBtn" onClick={loadReady}>
+              다시 불러오기
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const mode: EntryMode = ready.action === 'FINISH_READY' ? 'FINISH' : 'START';
+  const outs = productionOutputs(productionLine);
 
   return (
     <div className="woEntryView">
       {/* 라인 / 공정 정보 */}
       <div className="workOrderItemCard">
         <div className="workOrderCardHead">
-          <span className="workOrderId">{title}</span>
-          {productionLine?.operNm && (
+          <span className="workOrderId">{productionLine.itemNm}</span>
+          {productionLine.operNm && (
             <span className={`woLineOperChip woLineOperChip--${isPack ? 'PACK' : mode}`}>
               {productionLine.operNm}
             </span>
@@ -861,17 +819,7 @@ function PerformanceEntryView({
           <div className="workScanInfoItem">
             <span>공정</span>
             <strong>
-              {step.operSeq}. {step.operNm}
-            </strong>
-          </div>
-          <div className="workScanInfoItem">
-            <span>설비</span>
-            <strong>{eq ?? '-'}</strong>
-          </div>
-          <div className="workScanInfoItem">
-            <span>지시수량</span>
-            <strong>
-              {line.instructQty.toLocaleString()} {line.unit}
+              {ready.operSeq}. {ready.operNm}
             </strong>
           </div>
           <div className="workScanInfoItem">
@@ -880,39 +828,24 @@ function PerformanceEntryView({
           </div>
         </div>
 
-        {/* 종료 시에는 시작 때 기록한 투입 내역을 같이 보여준다 */}
-        {mode === 'FINISH' && ins.length > 0 && (
-          <div className="woEntryInputs">
-            <div className="woEntryInputsLabel">투입 내역</div>
-            {ins.map((m, idx) => (
-              <div key={`${m.itemCode}-${idx}`} className="woEntryInputsRow">
-                <span>{m.itemNm}</span>
-                <strong>
-                  {m.qty.toLocaleString()} {m.unit}
-                </strong>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* 공정 투입 내역이 없으면 생산라인 현황의 투입량으로 대신 보여준다 */}
-        {mode === 'FINISH' && ins.length === 0 && productionLine?.inputQty != null && (
+        {/* 종료 시에는 시작 때 기록한 투입량을 같이 보여준다 */}
+        {mode === 'FINISH' && productionLine.inputQty != null && (
           <div className="woEntryInputs">
             <div className="woEntryInputsLabel">투입 내역</div>
             <div className="woEntryInputsRow">
               <span>{productionLine.itemNm}</span>
               <strong>
-                {productionLine.inputQty.toLocaleString()} {line.unit}
+                {productionLine.inputQty.toLocaleString()} {unit}
               </strong>
             </div>
           </div>
         )}
 
         {/* 포장 대기 라인이면 포장 전 산출 내역을 같이 보여준다 */}
-        {isPack && productionLine && productionOutputs(productionLine).length > 0 && (
+        {isPack && outs.length > 0 && (
           <div className="woEntryInputs">
             <div className="woEntryInputsLabel">포장 전 산출 내역</div>
-            {productionOutputs(productionLine).map((m, idx) => (
+            {outs.map((m, idx) => (
               <div key={`${m.itemCode}-${idx}`} className="woEntryInputsRow">
                 <span>{m.itemNm}</span>
                 <strong>
@@ -936,7 +869,7 @@ function PerformanceEntryView({
         ) : (
           <PerformanceFinishForm
             ready={ready}
-            fallbackUnit={line.unit}
+            fallbackUnit={unit}
             onCancel={onCancel}
             onDone={onDone}
             onDirtyChange={onDirtyChange}
@@ -1520,18 +1453,16 @@ export function WorkOrderListPage() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
-  /* ── 상세 (selectedWorkId 가 있으면 상세 화면) ── */
-  const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<WorkOrderDetailResponse | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  /* ── 상세 (selectedOrder 가 있으면 상세 화면, 상단 정보는 목록 데이터를 그대로 쓴다) ── */
+  const [selectedOrder, setSelectedOrder] = useState<WorkOrderResponse | null>(null);
 
-  /* ── 생산라인 현황 (null 이면 아직 못 받음 → 공정 기준 카드로 표시) ── */
+  /* ── 생산라인 현황 ── */
   const [productionLines, setProductionLines] = useState<WorkOrderProductionLineResponse[] | null>(null);
-  const [productionLinesError, setProductionLinesError] = useState<string | null>(null);
+  const [linesLoading, setLinesLoading] = useState(false);
+  const [linesError, setLinesError] = useState<string | null>(null);
 
-  /* ── 공정 입력 화면 (entryTarget 이 있으면 입력 화면) ── */
-  const [entryTarget, setEntryTarget] = useState<EntryTarget | null>(null);
+  /* ── 공정 입력 화면 (entryLine 이 있으면 입력 화면) ── */
+  const [entryLine, setEntryLine] = useState<WorkOrderProductionLineResponse | null>(null);
 
   /* ── 전처리 화면 (pretreatLine 이 있으면 QR 대기 / 계량 입력 화면) ── */
   const [pretreatLine, setPretreatLine] = useState<WorkOrderProductionLineResponse | null>(null);
@@ -1545,6 +1476,8 @@ export function WorkOrderListPage() {
   const handleDirtyChange = useCallback((dirty: boolean) => {
     formDirtyRef.current = dirty;
   }, []);
+
+  const selectedWorkId = selectedOrder?.workId ?? null;
 
   /* ── 목록 조회 (내 작업지시: 완료되지 않은 건 전체) ── */
   const loadOrders = useCallback(async (targetPage: number, silent = false) => {
@@ -1579,46 +1512,33 @@ export function WorkOrderListPage() {
     loadOrders(0);
   }, [zone, loadOrders]);
 
-  /* ── 상세 + 생산라인 현황 조회 (둘 다 동시에, 현황이 실패해도 상세는 보여준다) ── */
-  const loadDetail = useCallback(async (workId: string, silent = false) => {
+  /* ── 생산라인 현황 조회 ── */
+  const loadLines = useCallback(async (workId: string, silent = false) => {
     if (!silent) {
-      setDetailLoading(true);
-      setDetailError(null);
+      setLinesLoading(true);
+      setLinesError(null);
     }
 
-    const [detailRes, linesRes] = await Promise.allSettled([
-      WorkOrderApi.getDetail(workId),
-      WorkPerformanceApi.getProductionLines(workId),
-    ]);
-
-    if (detailRes.status === 'fulfilled') {
-      setDetail(detailRes.value.data);
-      setDetailError(null);
-    } else {
-      console.error('작업지시 상세를 불러오지 못했습니다.', detailRes.reason);
+    try {
+      const res = await WorkPerformanceApi.getProductionLines(workId);
+      const list = [...(res.data ?? [])].sort((a, b) => a.seq - b.seq);
+      setProductionLines(list);
+      setLinesError(null);
+    } catch (err) {
+      console.error('생산라인 현황을 불러오지 못했습니다.', err);
       if (silent) {
+        // 조용한 새로고침 실패면 이전 현황을 유지
         setNotice('최신 상태를 불러오지 못했습니다. 새로고침해 주세요.');
       } else {
-        setDetailError(getErrorMessage(detailRes.reason, '작업지시 상세를 불러오지 못했습니다.'));
+        setLinesError(getErrorMessage(err, '생산라인 현황을 불러오지 못했습니다.'));
       }
+    } finally {
+      if (!silent) setLinesLoading(false);
     }
-
-    if (linesRes.status === 'fulfilled') {
-      const list = [...(linesRes.value.data ?? [])].sort((a, b) => a.seq - b.seq);
-      setProductionLines(list);
-      setProductionLinesError(null);
-    } else {
-      console.error('생산라인 현황을 불러오지 못했습니다.', linesRes.reason);
-      setProductionLinesError(getErrorMessage(linesRes.reason, '생산라인 현황을 불러오지 못했습니다.'));
-      // 조용한 새로고침 실패면 이전 현황을 유지, 처음 조회 실패면 공정 기준 카드로 표시
-      if (!silent) setProductionLines(null);
-    }
-
-    if (!silent) setDetailLoading(false);
   }, []);
 
   const resetEntry = useCallback(() => {
-    setEntryTarget(null);
+    setEntryLine(null);
     setPretreatLine(null);
     formDirtyRef.current = false;
   }, []);
@@ -1628,39 +1548,32 @@ export function WorkOrderListPage() {
     !formDirtyRef.current ||
     window.confirm('입력 중인 내용이 있습니다. 저장하지 않고 나가시겠습니까?');
 
-  const openDetail = (workId: string) => {
+  const openDetail = (order: WorkOrderResponse) => {
     resetEntry();
-    setDetail(null);
     setProductionLines(null);
-    setProductionLinesError(null);
-    setSelectedWorkId(workId);
-    loadDetail(workId);
+    setLinesError(null);
+    setSelectedOrder(order);
+    loadLines(order.workId);
   };
 
   const closeDetail = () => {
     resetEntry();
-    setSelectedWorkId(null);
-    setDetail(null);
-    setDetailError(null);
+    setSelectedOrder(null);
     setProductionLines(null);
-    setProductionLinesError(null);
+    setLinesError(null);
     // 완료된 작업지시가 목록에서 빠지도록 조용히 다시 불러온다
     loadOrders(0, true);
   };
 
-  const openEntry = (
-    line: WorkOrderLineResponse,
-    step: WorkOrderRoutingStepResponse,
-    mode: EntryMode,
-    productionSeq?: number,
-  ) => {
+  const openEntry = (pl: WorkOrderProductionLineResponse) => {
     formDirtyRef.current = false;
-    setEntryTarget({ workOrderLineId: line.workOrderLineId, operCode: step.operCode, mode, productionSeq });
+    setPretreatLine(null);
+    setEntryLine(pl);
   };
 
   const openPretreatment = (pl: WorkOrderProductionLineResponse) => {
     formDirtyRef.current = false;
-    setEntryTarget(null);
+    setEntryLine(null);
     setPretreatLine(pl);
   };
 
@@ -1688,34 +1601,13 @@ export function WorkOrderListPage() {
     async (message: string) => {
       resetEntry();
       setCompletedBanner(message);
-      if (selectedWorkId) await loadDetail(selectedWorkId, true);
+      if (selectedWorkId) await loadLines(selectedWorkId, true);
     },
-    [selectedWorkId, loadDetail, resetEntry],
+    [selectedWorkId, loadLines, resetEntry],
   );
 
-  // 입력 대상 라인/공정 (상세 데이터 기준)
-  const entryLine = entryTarget
-    ? detail?.lines.find((line) => line.workOrderLineId === entryTarget.workOrderLineId)
-    : undefined;
-  const entryStep = entryTarget
-    ? entryLine?.routingSteps.find((step) => step.operCode === entryTarget.operCode)
-    : undefined;
-  const entryProductionLine =
-    entryTarget?.productionSeq !== undefined
-      ? productionLines?.find((pl) => pl.seq === entryTarget.productionSeq)
-      : undefined;
-
-  // 생산라인 현황을 쓸 수 있으면 그걸로 카드를 그리고, 아니면 기존 공정 기준 카드로 표시
-  const useProductionView = !!productionLines && productionLines.length > 0;
-
   const viewMode: ViewMode =
-    selectedWorkId === null
-      ? 'list'
-      : pretreatLine
-        ? 'pretreat'
-        : entryTarget && entryLine && entryStep
-          ? 'entry'
-          : 'detail';
+    selectedOrder === null ? 'list' : pretreatLine ? 'pretreat' : entryLine ? 'entry' : 'detail';
 
   // 화면이 바뀌면 맨 위부터 보이게
   useEffect(() => {
@@ -1741,110 +1633,16 @@ export function WorkOrderListPage() {
 
   /* ── 렌더 헬퍼 ── */
 
-  /** 라인 카드 (목업 형태: 카드 하나 = 라인 하나, 누르면 바로 입력 화면) */
-  const renderLine = (line: WorkOrderLineResponse, index: number) => {
-    const steps = line.routingSteps;
-    const lineStatus = getLineStatus(steps);
-    const actionable = getActionableStep(steps);
-    const lastDoneStep = [...steps].reverse().find((s) => s.done);
-    // 칩에 보여줄 공정: 지금 입력할 공정, 없으면 마지막으로 끝난 공정
-    const operStep = actionable?.step ?? lastDoneStep;
-
-    let variant: LineCardVariant;
-    let statusLabel: string;
-    let subtitle: string;
-
-    if (steps.length === 0) {
-      variant = 'NONE';
-      statusLabel = '공정 없음';
-      subtitle = '등록된 공정이 없습니다';
-    } else if (actionable?.mode === 'FINISH') {
-      const { ins } = splitStepMaterials(actionable.step);
-      const eq = equipmentLabel(actionable.step);
-      const inputText =
-        ins.length > 0
-          ? `투입 ${formatMaterials(ins)}`
-          : actionable.step.inputQty !== null
-            ? `투입 ${actionable.step.inputQty.toLocaleString()} ${line.unit}`
-            : '투입 내역 없음';
-      variant = 'FINISH';
-      statusLabel = '진행중 · 실적입력';
-      subtitle = [inputText, eq].filter(Boolean).join(' · ');
-    } else if (actionable?.mode === 'START') {
-      const eq = equipmentLabel(actionable.step);
-      variant = 'START';
-      statusLabel = lineStatus === 'WAIT' ? '대기 · 투입입력' : '다음 공정 · 투입입력';
-      subtitle = [
-        `지시 ${line.instructQty.toLocaleString()} ${line.unit}`,
-        line.bpNm,
-        line.dueDate ? `납기 ${line.dueDate}` : null,
-        eq,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-    } else {
-      const outs = lastDoneStep ? splitStepMaterials(lastDoneStep).outs : [];
-      variant = 'DONE';
-      statusLabel = '완료';
-      subtitle =
-        outs.length > 0
-          ? `산출 ${formatMaterials(outs)}`
-          : lastDoneStep?.outputQty != null
-            ? `산출 ${lastDoneStep.outputQty.toLocaleString()} ${line.unit}`
-            : '모든 공정 완료';
-    }
-
-    const clickable = actionable !== null;
-
-    return (
-      <button
-        key={line.workOrderLineId}
-        type="button"
-        className={`woLineCard woLineCard--${lineStatus}`}
-        onClick={() => actionable && openEntry(line, actionable.step, actionable.mode)}
-        disabled={!clickable}
-        aria-label={`${line.itemNm} ${statusLabel}`}
-      >
-        <span className="woLineSeq">{lineStatus === 'DONE' ? '✓' : index + 1}</span>
-
-        <div className="woLineInfo">
-          <div className="woLineNameRow">
-            <span className="woLineName">{line.itemNm}</span>
-            {operStep && (
-              <span className={`woLineOperChip woLineOperChip--${variant}`}>
-                {operStep.operSeq}. {operStep.operNm}
-              </span>
-            )}
-          </div>
-          <div className="woLineMeta">{subtitle}</div>
-        </div>
-
-        <div className="woLineSide">
-          <span className={`woLineStatus woLineStatus--${variant}`}>
-            {variant === 'DONE' && <span aria-hidden="true">✓</span>}
-            {statusLabel}
-          </span>
-          {clickable && <ChevronRightIcon className="woLineChevron" aria-hidden="true" />}
-        </div>
-      </button>
-    );
-  };
-
   /**
    * 생산라인 현황 카드 (production-lines 기준)
-   * - 상태/배지/잠금은 현황 응답을 따르고, 실제 입력할 공정은 상세(routingSteps)에서 찾는다
+   * - 전처리 라인 → 전처리 화면, 일반 라인 → 공정 입력 화면 (workOrderLineId 필요)
    */
-  const renderProductionLine = (pl: WorkOrderProductionLineResponse, lines: WorkOrderLineResponse[]) => {
+  const renderProductionLine = (pl: WorkOrderProductionLineResponse) => {
     const baseMeta = getProductionMeta(pl.status);
-    // 전처리 라인은 작업지시 라인과 매칭하지 않고 전처리 화면으로 보낸다
     const pretreat = isPretreatmentLine(pl);
-    const meta = pretreat && PRETREAT_CARD_LABEL[pl.status]
-      ? { ...baseMeta, label: PRETREAT_CARD_LABEL[pl.status] }
-      : baseMeta;
-    const line = pretreat ? undefined : findWorkOrderLine(pl, lines);
-    const steps = line?.routingSteps ?? [];
-    const actionable = line ? getActionableStep(steps) : null;
-    const unit = line?.unit ?? pl.outputs?.[0]?.unit ?? '';
+    const meta =
+      pretreat && PRETREAT_CARD_LABEL[pl.status] ? { ...baseMeta, label: PRETREAT_CARD_LABEL[pl.status] } : baseMeta;
+    const unit = productionUnit(pl);
     const outs = productionOutputs(pl);
 
     let subtitle: string;
@@ -1854,29 +1652,19 @@ export function WorkOrderListPage() {
         subtitle = pl.lockedReason || '선행 라인 완료 후 진행 가능';
         break;
       case 'READY':
-        subtitle = [
-          line ? `지시 ${line.instructQty.toLocaleString()} ${line.unit}` : null,
-          line?.bpNm,
-          line?.dueDate ? `납기 ${line.dueDate}` : null
-        ]
-          .filter(Boolean)
-          .join(' · ') || '투입량을 입력해 작업을 시작하세요';
+        subtitle = '투입량을 입력해 작업을 시작하세요';
         break;
       case 'PRODUCING':
-        subtitle = [
-          pl.inputQty != null ? `투입 ${pl.inputQty.toLocaleString()} ${unit}` : '투입 내역 없음',
-          equipmentLabel(actionable?.step),
-        ]
-          .filter(Boolean)
-          .join(' · ');
+        subtitle = pl.inputQty != null ? `투입 ${pl.inputQty.toLocaleString()} ${unit}` : '투입 내역 없음';
         break;
       case 'AWAITING_PACK':
-        subtitle = [
-          pl.inputQty != null ? `투입 ${pl.inputQty.toLocaleString()} ${unit}` : null,
-          outs.length > 0 ? `산출 ${formatMaterials(outs)}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ') || '포장 실적을 입력하세요';
+        subtitle =
+          [
+            pl.inputQty != null ? `투입 ${pl.inputQty.toLocaleString()} ${unit}` : null,
+            outs.length > 0 ? `산출 ${formatMaterials(outs)}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') || '포장 실적을 입력하세요';
         break;
       case 'DONE':
         subtitle =
@@ -1900,17 +1688,17 @@ export function WorkOrderListPage() {
         .join(' · ');
     }
 
-    const isOpenStatus = pl.status !== 'LOCKED' && pl.status !== 'DONE';
-    const canEnter = pretreat ? isOpenStatus : isOpenStatus && !!line && actionable !== null;
-    // 현황상 입력 가능한데 연결할 라인을 못 찾은 경우 안내
-    if (!pretreat && !canEnter && isOpenStatus && !line) {
-      subtitle = `${subtitle} · 연결된 작업지시 라인을 찾을 수 없습니다`;
+    const open = isOpenStatus(pl.status);
+    const canEnter = open && (pretreat || hasLineId(pl));
+    // 입력 가능한 상태인데 라인 ID 가 아직 안 오는 경우 안내 (백엔드 연결 전)
+    if (open && !pretreat && !hasLineId(pl)) {
+      subtitle = `${subtitle} · 입력 연결 준비 중`;
     }
 
     const handleClick = () => {
       if (!canEnter) return;
       if (pretreat) openPretreatment(pl);
-      else if (line && actionable) openEntry(line, actionable.step, actionable.mode, pl.seq);
+      else openEntry(pl);
     };
 
     return (
@@ -1935,9 +1723,7 @@ export function WorkOrderListPage() {
         <div className="woLineInfo">
           <div className="woLineNameRow">
             <span className="woLineName">{pl.itemNm}</span>
-            {pl.operNm && (
-              <span className={`woLineOperChip woLineOperChip--${meta.variant}`}>{pl.operNm}</span>
-            )}
+            {pl.operNm && <span className={`woLineOperChip woLineOperChip--${meta.variant}`}>{pl.operNm}</span>}
           </div>
           <div className="woLineMeta">{subtitle}</div>
         </div>
@@ -2003,7 +1789,7 @@ export function WorkOrderListPage() {
                 key={order.workId}
                 type="button"
                 className="woCard"
-                onClick={() => openDetail(order.workId)}
+                onClick={() => openDetail(order)}
                 aria-label={`${order.workId} 상세 보기`}
               >
                 <div className="woCardMain">
@@ -2043,70 +1829,47 @@ export function WorkOrderListPage() {
     </div>
   );
 
-  /* ── 상세 화면 ── */
+  /* ── 상세 화면 (상단: 목록 데이터, 라인: production-lines) ── */
   const renderDetailView = () => {
-    if (detailLoading && !detail) {
-      return (
-        <div className="woState">
-          <span className="woSpinner" aria-hidden="true" />
-          <p>작업지시를 불러오는 중...</p>
-        </div>
-      );
-    }
+    if (!selectedOrder) return null;
 
-    if (detailError && !detail) {
-      return (
-        <div className="woState woState--error">
-          <ExclamationTriangleIcon className="woStateIcon" aria-hidden="true" />
-          <p>{detailError}</p>
-          <button
-            type="button"
-            className="workScanCancelBtn"
-            onClick={() => selectedWorkId && loadDetail(selectedWorkId)}
-          >
-            다시 불러오기
-          </button>
-        </div>
-      );
-    }
-
-    if (!detail) return null;
-
-    const hasActionable = useProductionView
-      ? productionLines!.some(
-          (pl) =>
-            pl.status !== 'LOCKED' &&
-            pl.status !== 'DONE' &&
-            (isPretreatmentLine(pl) || !!findWorkOrderLine(pl, detail.lines)),
-        )
-      : detail.lines.some((line) => getActionableStep(line.routingSteps) !== null);
+    const lines = productionLines ?? [];
+    const hasActionable = lines.some(
+      (pl) => isOpenStatus(pl.status) && (isPretreatmentLine(pl) || hasLineId(pl)),
+    );
 
     // 상태별 개수 (요약 칩)
-    const statusCounts = (productionLines ?? []).reduce<Record<string, number>>((acc, pl) => {
+    const statusCounts = lines.reduce<Record<string, number>>((acc, pl) => {
       acc[pl.status] = (acc[pl.status] ?? 0) + 1;
       return acc;
     }, {});
     const doneLineCount = statusCounts.DONE ?? 0;
-    const totalLineCount = productionLines?.length ?? 0;
+    const totalLineCount = lines.length;
 
     return (
       <div className="workOrderResult">
         <div className="workOrderItemCard">
           <div className="workOrderCardHead">
-            <span className="workOrderId">{detail.workId}</span>
-            <span className={`workOrderStatusChip workOrderStatusChip--${detail.status}`}>
-              {STATUS_LABEL[detail.status] ?? detail.status}
+            <span className="workOrderId">{selectedOrder.workId}</span>
+            <span className={`workOrderStatusChip workOrderStatusChip--${selectedOrder.status}`}>
+              {STATUS_LABEL[selectedOrder.status] ?? selectedOrder.status}
             </span>
           </div>
           <div className="workScanInfoGrid">
             <div className="workScanInfoItem">
               <span>작업일</span>
-              <strong>{detail.workDate}</strong>
+              <strong>{selectedOrder.workDate}</strong>
             </div>
             <div className="workScanInfoItem">
               <span>담당자</span>
-              <strong>{detail.managerNm || '미지정'}</strong>
+              <strong>{selectedOrder.managerNm || '미지정'}</strong>
             </div>
+            {selectedOrder.orderCode && (
+              <div className="workScanInfoItem">
+                <span>수주</span>
+                <strong>{selectedOrder.orderCode}</strong>
+              </div>
+            )}
           </div>
         </div>
 
@@ -2123,60 +1886,67 @@ export function WorkOrderListPage() {
             <button
               type="button"
               className="woRefreshBtn"
-              onClick={() => selectedWorkId && loadDetail(selectedWorkId, true)}
+              onClick={() => loadLines(selectedOrder.workId, productionLines !== null)}
+              disabled={linesLoading}
             >
-              <ArrowPathIcon aria-hidden="true" />
+              <ArrowPathIcon className={linesLoading ? 'woSpin' : ''} aria-hidden="true" />
               새로고침
             </button>
           </div>
 
-          {/* 생산라인 진행 요약 (완료 n/전체 m + 상태별 개수) */}
-          {useProductionView && (
-            <div className="woLineSummary">
-              <div className="woLineSummaryProgress">
-                <div className="woLineSummaryText">
-                  <span>전체 진행</span>
-                  <strong>
-                    {doneLineCount}/{totalLineCount}
-                  </strong>
-                </div>
-                <div className="woLineSummaryBar">
-                  <div
-                    className="woLineSummaryBarFill"
-                    style={{ width: `${totalLineCount > 0 ? (doneLineCount / totalLineCount) * 100 : 0}%` }}
-                  />
-                </div>
-              </div>
-              <div className="woLineSummaryChips">
-                {PRODUCTION_SUMMARY_ORDER.filter(({ status }) => (statusCounts[status] ?? 0) > 0).map(
-                  ({ status, label }) => (
-                    <span
-                      key={status}
-                      className={`woLineSummaryChip woLineSummaryChip--${getProductionMeta(status).variant}`}
-                    >
-                      {label} {statusCounts[status]}
-                    </span>
-                  ),
-                )}
-              </div>
+          {linesLoading && productionLines === null ? (
+            <div className="woState">
+              <span className="woSpinner" aria-hidden="true" />
+              <p>생산라인 현황을 불러오는 중...</p>
             </div>
-          )}
-
-          {/* 현황 API 실패 → 공정 기준으로 표시 중이라는 안내 */}
-          {productionLinesError && !useProductionView && (
-            <div className="workOrderNextStepBanner workOrderNextStepBanner--error">
-              {productionLinesError} 공정 기준으로 표시합니다.
+          ) : linesError && productionLines === null ? (
+            <div className="woState woState--error">
+              <ExclamationTriangleIcon className="woStateIcon" aria-hidden="true" />
+              <p>{linesError}</p>
+              <button
+                type="button"
+                className="workScanCancelBtn"
+                onClick={() => loadLines(selectedOrder.workId)}
+              >
+                다시 불러오기
+              </button>
             </div>
-          )}
-
-          {useProductionView ? (
-            <div className="woLineList">
-              {productionLines!.map((pl) => renderProductionLine(pl, detail.lines))}
-            </div>
-          ) : detail.lines.length === 0 ? (
+          ) : lines.length === 0 ? (
             <div className="workOrderRoutingEmpty">등록된 라인이 없습니다.</div>
           ) : (
-            <div className="woLineList">{detail.lines.map((line, idx) => renderLine(line, idx))}</div>
+            <>
+              {/* 생산라인 진행 요약 (완료 n/전체 m + 상태별 개수) */}
+              <div className="woLineSummary">
+                <div className="woLineSummaryProgress">
+                  <div className="woLineSummaryText">
+                    <span>전체 진행</span>
+                    <strong>
+                      {doneLineCount}/{totalLineCount}
+                    </strong>
+                  </div>
+                  <div className="woLineSummaryBar">
+                    <div
+                      className="woLineSummaryBarFill"
+                      style={{ width: `${totalLineCount > 0 ? (doneLineCount / totalLineCount) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="woLineSummaryChips">
+                  {PRODUCTION_SUMMARY_ORDER.filter(({ status }) => (statusCounts[status] ?? 0) > 0).map(
+                    ({ status, label }) => (
+                      <span
+                        key={status}
+                        className={`woLineSummaryChip woLineSummaryChip--${getProductionMeta(status).variant}`}
+                      >
+                        {label} {statusCounts[status]}
+                      </span>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              <div className="woLineList">{lines.map((pl) => renderProductionLine(pl))}</div>
+            </>
           )}
         </div>
       </div>
@@ -2185,16 +1955,13 @@ export function WorkOrderListPage() {
 
   /* ── 공정 입력 화면 ── */
   const renderEntryView = () => {
-    if (!detail || !entryTarget || !entryLine || !entryStep) return null;
+    if (!selectedWorkId || !entryLine) return null;
 
     return (
       <PerformanceEntryView
-        key={`${entryTarget.workOrderLineId}:${entryTarget.operCode}:${entryTarget.mode}`}
-        workId={detail.workId}
-        line={entryLine}
-        step={entryStep}
-        initialMode={entryTarget.mode}
-        productionLine={entryProductionLine}
+        key={`${selectedWorkId}:${entryLine.seq}`}
+        workId={selectedWorkId}
+        productionLine={entryLine}
         onCancel={closeEntry}
         onDone={handlePerformanceDone}
         onDirtyChange={handleDirtyChange}
@@ -2239,11 +2006,11 @@ export function WorkOrderListPage() {
               <span className={`workTabletScanProcessBadge workTabletScanProcessBadge--${zoneVariant}`}>
                 작업지시
               </span>
-              {viewMode === 'entry' && entryTarget && (
+              {viewMode === 'entry' && (
                 <>
                   <ChevronRightIcon className="workTabletScanArrow" aria-hidden="true" />
                   <span className={`workTabletScanProcessBadge workTabletScanProcessBadge--${zoneVariant}`}>
-                    {ENTRY_LABEL[entryTarget.mode]}
+                    공정 입력
                   </span>
                 </>
               )}
