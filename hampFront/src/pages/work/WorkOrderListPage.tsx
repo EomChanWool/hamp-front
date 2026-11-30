@@ -20,7 +20,7 @@ import type {
   WorkOrderPerformanceReadyResponse,
   WorkOrderProductionLineResponse,
 } from '@/api/WorkPerformance';
-import { WorkPretreatmentApi } from '@/api/WorkPretreatment';
+import { WorkPretreatmentApi, WORK_PRETREATMENT_SCAN_ERROR_MESSAGE } from '@/api/WorkPretreatment';
 import type { WorkPretreatmentDetailResponse } from '@/api/WorkPretreatment';
 import type { ItemOptionResponse } from '@/api/master/Item';
 import { DefectApi, type DefectOptionResponse } from '@/api/master/Defect';
@@ -33,7 +33,6 @@ import '@/pages/work/WorkOrderListPage.css';
 
 /* ================================================================
    타입 / 상수 / 헬퍼
-   - 태블릿 화면은 웹용 작업지시 상세(라우팅)를 쓰지 않는다
    - 라인 카드: GET /work-performances/{workId}/production-lines
    - 입력 화면: GET /work-performances/lines/{workOrderLineId}/performance-status
      → POST start / finish
@@ -70,6 +69,19 @@ const KEYPAD_KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', 'bac
 
 const getErrorMessage = (err: unknown, fallback: string) =>
   (axios.isAxiosError(err) ? err.response?.data?.message : undefined) || fallback;
+
+/** 백엔드 공통 응답의 에러 코드 */
+const getErrorCode = (err: unknown): string | undefined =>
+  axios.isAxiosError(err) ? err.response?.data?.code : undefined;
+
+/** 입고라벨 스캔 실패 문구: 알려진 에러 코드 → 정해진 문구, 그 외 → 서버 message */
+const getScanErrorMessage = (err: unknown, code: string) => {
+  const errorCode = getErrorCode(err);
+  const message =
+    (errorCode && WORK_PRETREATMENT_SCAN_ERROR_MESSAGE[errorCode]) ||
+    getErrorMessage(err, '입고라벨을 처리하지 못했습니다.');
+  return `${code} · ${message}`;
+};
 
 /** 키패드 입력을 문자열에 반영 (소수점 1개, 최대 10자리) */
 const applyKeypad = (prev: string, key: string) => {
@@ -882,10 +894,14 @@ function PerformanceEntryView({
 
 /* ================================================================
    전처리 화면 (탈각씨드 라인)
-   - 진입 시 전처리 작업지시 단건조회 → 상태별로
-     WAITING : 입고라벨 QR 스캔 → 스캔할 때마다 투입 누적이 올라감 → 목표와 같아지면 작업 시작
+   - 진입 시 GET /work-performances/pretreatment/{workId} 로 화면을 채운다
+     · 목표치 instructQtySum / 누적 inputQty / 스캔된 입고건 receipts → 재진입해도 그대로 복원
+   - 상태별로
+     WAITING : 입고라벨 QR 스캔(POST scan-receipt) → 응답 inputQty/canStart 로 즉시 갱신
+               → canStart 가 true 면 작업 시작(POST start) → PROGRESS 로 전환 (화면에 그대로 머문다)
      PROGRESS: 계량 결과(탈각씨드 / 껍질) 입력 → 작업 완료
      DONE    : 결과만 표시
+   - 스캔은 한 건씩 독립 호출. 실패(중복/형식오류/수주불일치 등)는 알림만 띄우고 화면 상태는 유지
    - 스캔 UX 는 전처리 신고 화면(WorkSeedReportScanPage)과 같은 구성/클래스를 쓴다
      (키보드형 스캐너 입력칸 + 앱 카메라 스캔 + 스캔 대기 프레임)
 ================================================================ */
@@ -914,8 +930,10 @@ function PretreatmentView({
 
   /* ── 스캔 ── */
   const [codeInput, setCodeInput] = useState('');
-  const [isScanning, setIsScanning] = useState(false);
-  const [scanToast, setScanToast] = useState<string | null>(null);
+  /** 처리 대기 + 처리 중인 스캔 건수 (스캐너로 연속으로 찍으면 1보다 커질 수 있음) */
+  const [pendingScans, setPendingScans] = useState(0);
+  const isScanning = pendingScans > 0;
+  const [toast, setToast] = useState<string | null>(null);
   const [scanFailure, setScanFailure] = useState<string | null>(null);
   /** 마지막 스캔 응답의 canStart (스캔 전이면 null → 단건조회 수량으로 판단) */
   const [lastCanStart, setLastCanStart] = useState<boolean | null>(null);
@@ -930,9 +948,14 @@ function PretreatmentView({
 
   const loadInfo = useCallback(
     async (silent = false) => {
-      if (!silent) setIsLoading(true);
+      if (!silent) {
+        setIsLoading(true);
+        // 새로 불러오면 서버 수량 기준으로 다시 판단
+        setLastCanStart(null);
+      }
       try {
         const res = await WorkPretreatmentApi.getDetail(workId);
+        if (!res.data) throw new Error('empty pretreatment detail');
         setInfo(res.data);
         setLoadError(null);
       } catch (err) {
@@ -951,14 +974,15 @@ function PretreatmentView({
 
   const status = info?.status ?? '';
   const targetQty = info?.instructQtySum ?? 0;
-  /** 투입 누적 = 이번 작업지시에 스캔한 입고건 수량 합계 */
+  /** 투입 누적 = 이번 작업지시에 스캔한 입고건 수량 합계 (서버 inputQty) */
   const inputQty = info?.inputQty ?? 0;
   const receipts = info?.receipts ?? [];
   const remainQty = Math.max(targetQty - inputQty, 0);
   const isOver = inputQty > targetQty + QTY_EPS;
-  const canStart =
-    status === 'WAITING' &&
-    (lastCanStart ?? (targetQty > 0 && Math.abs(inputQty - targetQty) < QTY_EPS));
+  /** 목표 수량과 정확히 일치하는지: 마지막 스캔 응답의 canStart 우선, 없으면(재진입 등) 단건조회 수량으로 판단 */
+  const isTargetMet = lastCanStart ?? (targetQty > 0 && Math.abs(inputQty - targetQty) < QTY_EPS);
+  /** 작업시작 가능: 대기 상태 + 목표 일치 + 처리 중인 스캔 없음 */
+  const canStart = status === 'WAITING' && isTargetMet && !isScanning;
 
   // 입력 중이면 뒤로가기 시 확인 (스캔은 서버에 바로 저장되므로 제외)
   const isDirty =
@@ -970,10 +994,10 @@ function PretreatmentView({
 
   // 토스트 3초 / 스캔 실패 5초 후 자동 닫힘 (전처리 신고 화면과 동일)
   useEffect(() => {
-    if (!scanToast) return;
-    const timer = setTimeout(() => setScanToast(null), 3000);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3000);
     return () => clearTimeout(timer);
-  }, [scanToast]);
+  }, [toast]);
 
   useEffect(() => {
     if (!scanFailure) return;
@@ -981,57 +1005,82 @@ function PretreatmentView({
     return () => clearTimeout(timer);
   }, [scanFailure]);
 
-  /* ── 스캔 처리 (POST /work-performances/{workId}/pretreatment/scan-receipt) ──
-     스캐너로 연속으로 찍어도 순서가 꼬이지 않게 promise chain 으로 한 건씩 처리한다 */
+  /* ── 스캔 처리 ──
+     - 스캐너로 연속으로 찍어도 순서가 꼬이지 않게 promise chain 으로 한 건씩 처리한다
+     - 각 스캔은 독립 호출: 한 건 실패해도 화면 상태(누적/목록)는 그대로, 다음 스캔은 계속 처리 */
   const statusRef = useRef(status);
   statusRef.current = status;
+  const submittingRef = useRef(isSubmitting);
+  submittingRef.current = isSubmitting;
+  /** 성공했거나 처리 대기 중인 라벨 (같은 라벨이 연속으로 읽히는 경우 서버 호출 없이 막음) */
   const scannedCodesRef = useRef<Set<string>>(new Set());
   const scanChain = useRef<Promise<void>>(Promise.resolve());
 
+  /** 한 건 처리. 성공하면 true */
   const processScan = useCallback(
-    async (rawCode: string) => {
-      const code = rawCode.trim();
-      if (!code) return;
-
+    async (code: string): Promise<boolean> => {
       if (statusRef.current !== 'WAITING') {
         setScanFailure('작업 시작 전(대기) 상태에서만 입고라벨을 스캔할 수 있습니다.');
-        return;
+        return false;
+      }
+      if (submittingRef.current) {
+        setScanFailure('작업 시작 처리 중에는 스캔할 수 없습니다.');
+        return false;
       }
 
-      // 이 화면에서 이미 찍은 라벨이면 서버 호출 없이 안내 (중복 투입 방지)
-      if (scannedCodesRef.current.has(code)) {
-        setScanFailure(`${code} 는 이미 스캔한 입고라벨입니다.`);
-        return;
-      }
-
-      setIsScanning(true);
       setScanFailure(null);
       setError(null);
       try {
         const res = await WorkPretreatmentApi.scanReceipt(workId, code);
-        const { inputQty: nextInput, instructQtySum, canStart: next } = res.data;
-        scannedCodesRef.current.add(code);
-        setLastCanStart(next);
-        setInfo((prev) => (prev ? { ...prev, inputQty: nextInput, instructQtySum } : prev));
-        setScanToast(
-          next
-            ? `${code} 스캔됨 · 목표 수량을 채웠습니다`
-            : `${code} 스캔됨 · 투입 누적 ${nextInput.toLocaleString()} / ${instructQtySum.toLocaleString()} ${unit}`,
+        const data = res.data;
+        if (!data) throw new Error('empty scan-receipt response');
+
+        // 응답으로 즉시 갱신 (누적 수량 / 목표 / 작업시작 가능 여부)
+        setLastCanStart(data.canStart);
+        setInfo((prev) =>
+          prev ? { ...prev, inputQty: data.inputQty, instructQtySum: data.instructQtySum } : prev,
         );
-        // 입고건 목록 갱신
+        setToast(
+          data.canStart
+            ? `${code} 스캔됨 · 목표 수량을 채웠습니다`
+            : `${code} 스캔됨 · 투입 누적 ${data.inputQty.toLocaleString()} / ${data.instructQtySum.toLocaleString()} ${unit}`,
+        );
+
+        // 스캔된 입고건 목록(receipts) 갱신 — 실패해도 위에서 반영한 수량은 유지
         await loadInfo(true);
+        return true;
       } catch (err) {
-        setScanFailure(getErrorMessage(err, '입고라벨을 조회하지 못했습니다.'));
-      } finally {
-        setIsScanning(false);
+        // 중복 / 형식 오류 / 수주 불일치 등 → 알림만, 화면 상태는 그대로
+        setScanFailure(getScanErrorMessage(err, code));
+        return false;
       }
     },
     [workId, unit, loadInfo],
   );
 
   const enqueueScan = useCallback(
-    (code: string) => {
-      scanChain.current = scanChain.current.then(() => processScan(code)).catch(() => undefined);
+    (rawCode: string) => {
+      const code = rawCode.trim();
+      if (!code) return;
+
+      // 이 화면에서 이미 찍었거나 처리 대기 중인 라벨이면 서버 호출 없이 안내
+      if (scannedCodesRef.current.has(code)) {
+        setScanFailure(`${code} · 이미 스캔한 입고라벨입니다.`);
+        return;
+      }
+      scannedCodesRef.current.add(code);
+      setPendingScans((n) => n + 1);
+
+      scanChain.current = scanChain.current
+        .then(() => processScan(code))
+        .then((ok) => {
+          // 실패한 라벨은 다시 찍을 수 있게 풀어준다 (서버가 다시 판단)
+          if (!ok) scannedCodesRef.current.delete(code);
+        })
+        .catch(() => {
+          scannedCodesRef.current.delete(code);
+        })
+        .finally(() => setPendingScans((n) => Math.max(n - 1, 0)));
     },
     [processScan],
   );
@@ -1049,12 +1098,15 @@ function PretreatmentView({
     enqueueScan(barcode);
   });
 
-  /* ── 작업 시작 ── */
+  /* ── 작업 시작 ──
+     성공하면 WAITING → PROGRESS. 상세로 돌아가지 않고 이 화면에서 PROGRESS 상태로 다시 그린다 */
   const handleStart = async () => {
-    if (!canStart) return;
+    if (!canStart || isSubmitting) return;
     if (
       !window.confirm(
-        `전처리 작업을 시작하시겠습니까?\n\n투입 ${inputQty.toLocaleString()} ${unit} (입고건 ${receipts.length}건)`,
+        `전처리 작업을 시작하시겠습니까?\n\n` +
+          `투입 ${inputQty.toLocaleString()} / 목표 ${targetQty.toLocaleString()} ${unit}\n` +
+          `(입고건 ${receipts.length}건)`,
       )
     ) {
       return;
@@ -1062,11 +1114,20 @@ function PretreatmentView({
 
     setIsSubmitting(true);
     setError(null);
+    setScanFailure(null);
     try {
       await WorkPretreatmentApi.start(workId);
-      onDone('전처리 작업이 시작되었습니다.');
+      setLastCanStart(null);
+      // 재조회가 실패해도 화면은 진행중으로 넘어가도록 먼저 반영
+      setInfo((prev) => (prev ? { ...prev, status: 'PROGRESS' } : prev));
+      setToast('전처리 작업이 시작되었습니다.');
+      await loadInfo(true); // startAt 등 서버 값으로 갱신
     } catch (err) {
       setError(getErrorMessage(err, '전처리 작업 시작에 실패했습니다.'));
+      // 다른 태블릿에서 바뀌었을 수 있으니 서버 기준으로 다시 맞춘다
+      setLastCanStart(null);
+      await loadInfo(true);
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -1172,7 +1233,8 @@ function PretreatmentView({
       {receipts.map((r) => (
         <div className="workPtKvRow" key={r.receiptId}>
           <span className="k">
-            입고건 #{r.receiptId} · {formatDateTime(r.scannedAt)}
+            입고건 #{r.receiptId}
+            {r.itemCode ? ` · ${r.itemCode}` : ''} · {formatDateTime(r.scannedAt)}
           </span>
           <span className="v">
             {r.inputQty.toLocaleString()} {unit}
@@ -1245,10 +1307,10 @@ function PretreatmentView({
             )}
 
             {/* 투입 누적 / 목표 진행 */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="woPtProgress">
               <div className="woLineSummaryText">
                 <span>
-                  {canStart
+                  {isTargetMet
                     ? '목표 수량을 채웠습니다 · 작업 시작 가능'
                     : isOver
                       ? '목표 수량 초과'
@@ -1286,8 +1348,9 @@ function PretreatmentView({
                   }
                 }}
               />
-              <button type="button" disabled={!codeInput.trim() || isScanning || isSubmitting} onClick={submitCodeInput}>
-                {isScanning ? '조회 중...' : '조회'}
+              {/* 스캔 처리 중에도 다음 라벨은 계속 입력 가능 (큐로 순서대로 처리) */}
+              <button type="button" disabled={!codeInput.trim() || isSubmitting} onClick={submitCodeInput}>
+                {isScanning ? `처리 중(${pendingScans})` : '스캔'}
               </button>
             </div>
 
@@ -1310,7 +1373,7 @@ function PretreatmentView({
                     type="button"
                     className={`workPtCamBtn workPtCamBtn--${zoneVariant}`}
                     onClick={startScan}
-                    disabled={isSubmitting || isScanning}
+                    disabled={isSubmitting}
                     aria-label="QR 카메라로 스캔"
                   >
                     <QrCodeIcon aria-hidden="true" />
@@ -1325,7 +1388,7 @@ function PretreatmentView({
                     type="button"
                     className={`workPtCamBtn workPtCamBtn--${zoneVariant} workPtCamBtn--compact`}
                     onClick={startScan}
-                    disabled={isSubmitting || isScanning}
+                    disabled={isSubmitting}
                     aria-label="QR 카메라로 스캔"
                   >
                     <QrCodeIcon aria-hidden="true" />
@@ -1348,9 +1411,9 @@ function PretreatmentView({
                 type="button"
                 className="workScanSubmitBtn"
                 onClick={handleStart}
-                disabled={!canStart || isSubmitting || isScanning}
+                disabled={!canStart || isSubmitting}
               >
-                {isSubmitting ? '시작 중...' : '작업 시작'}
+                {isSubmitting ? '시작 중...' : isScanning ? '스캔 처리 중...' : '작업 시작'}
               </button>
             </div>
           </div>
@@ -1430,7 +1493,7 @@ function PretreatmentView({
         )}
       </div>
 
-      {scanToast && <div className="workScanSuccessToast">{scanToast}</div>}
+      {toast && <div className="workScanSuccessToast">{toast}</div>}
     </div>
   );
 }
@@ -1580,7 +1643,10 @@ export function WorkOrderListPage() {
   /** 입력 화면 / 전처리 화면 → 상세 (취소 버튼 / 상단 뒤로가기) */
   const closeEntry = () => {
     if (!confirmLeaveEntry()) return;
+    const wasPretreat = pretreatLine !== null;
     resetEntry();
+    // 전처리 화면에서 스캔/작업시작을 했을 수 있으니 라인 현황을 조용히 다시 불러온다
+    if (wasPretreat && selectedWorkId) loadLines(selectedWorkId, true);
   };
 
   /* ── 자동으로 사라지는 안내/토스트 ── */
