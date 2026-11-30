@@ -406,7 +406,7 @@ export const routeObj: RouteObject[] = [
         children: [
           { path: '/work', element: <WorkTabletType /> },
           { path: '/work/home', element: <WorkTabletHome /> },
-          { path: '/work/work-order-scan', element: <WorkOrderListPage /> },
+          { path: '/work/work-order-list', element: <WorkOrderListPage /> },
           { path: '/work-pc', element: <WorkPcHome /> },
           { path: '/work-pc/outbound-scan', element: <WorkOutboundScanPage /> },
         ],
