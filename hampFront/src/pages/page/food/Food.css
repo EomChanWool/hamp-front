@@ -4301,3 +4301,259 @@ table.wocm-cmp {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   작업지시 상세 - 수정 모드 라인 편집기 (FoodWorkOrderLineEditor)
+   - 등록 페이지(.woc / .woc-step / .woc-line ...) 스타일을 그대로 쓰고, 추가분만 wocx- 접두사
+   ========================================================================== */
+
+/* 상세 카드 안에 들어가므로 페이지용 바깥 여백 제거 */
+.woc.woc--embedded {
+  padding: 0;
+}
+
+.wocx-notice {
+  margin: 0 0 16px;
+}
+
+/* 연결 수주 요약 띠 */
+.wocx-orderBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  background: var(--woc-bg-soft);
+  border: 1px solid var(--woc-border);
+  border-radius: 10px;
+}
+
+.wocx-orderBar > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wocx-orderBar dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--woc-muted-2);
+}
+
+.wocx-orderBar dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--woc-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wocx-orderBar dd small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--woc-amber-dark);
+}
+
+.wocx-orderBar dd small.is-ok {
+  color: var(--woc-green-dark);
+}
+
+/* 빠른 채우기 / 자동 배정 */
+.wocx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+}
+
+.wocx-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wocx-toolbar__label {
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--woc-muted);
+}
+
+.wocx-chipBtn {
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--woc-muted);
+  background: var(--woc-surface);
+  border: 1px solid var(--woc-border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wocx-chipBtn:hover:not(:disabled) {
+  color: var(--woc-primary-dark);
+  border-color: var(--woc-primary);
+}
+
+.wocx-chipBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wocx-chipBtn:focus-visible,
+.wocx-toggle:focus-visible {
+  outline: 2px solid var(--woc-primary);
+  outline-offset: 2px;
+}
+
+.wocx-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--woc-muted);
+  cursor: pointer;
+}
+
+.wocx-switch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--woc-primary);
+}
+
+/* 라인 포함 / 제외 토글 (태블릿 터치 크기) */
+.wocx-toggle {
+  margin-left: auto;
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--woc-surface);
+  border: 1px solid var(--woc-border-strong);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wocx-toggle.is-remove {
+  color: var(--woc-error-dark);
+  border-color: var(--woc-error-line);
+}
+
+.wocx-toggle.is-remove:hover:not(:disabled) {
+  background: var(--woc-error-soft);
+}
+
+.wocx-toggle.is-add {
+  color: var(--woc-primary-dark);
+  border-color: rgba(37, 99, 235, 0.35);
+  border-color: color-mix(in srgb, var(--woc-primary) 40%, transparent);
+}
+
+.wocx-toggle.is-add:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.wocx-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 제외된 라인 */
+.woc-line.is-excluded .woc-line__name,
+.woc-line.is-excluded .woc-line__code {
+  color: var(--woc-muted-2);
+}
+
+.woc-line.is-excluded .woc-line__name::before {
+  background: var(--woc-border-strong);
+}
+
+.woc-line.is-excluded .woc-line__head {
+  margin-bottom: 10px;
+}
+
+.wocx-excludedNote {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--woc-muted-2);
+  background: var(--woc-bg-soft);
+  border: 1px dashed var(--woc-border-strong);
+  border-radius: 8px;
+}
+
+/* STEP 박스 하단: 그룹 사용량 */
+.wocx-stepFoot {
+  padding: 14px 20px 16px;
+  background: var(--woc-bg-soft);
+  border-top: 1px solid var(--woc-border);
+}
+
+.wocx-stepFoot__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+  color: var(--woc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wocx-stepFoot__row strong {
+  color: var(--woc-text);
+}
+
+.wocx-stepFoot .woc-meter {
+  margin-top: 8px;
+}
+
+.wocx-stepFoot.is-full .wocx-stepFoot__row > span:last-child {
+  font-weight: 600;
+  color: var(--woc-green-dark);
+}
+
+.wocx-stepFoot.is-over {
+  background: var(--woc-error-soft);
+  border-top-color: var(--woc-error-line);
+}
+
+.wocx-stepFoot.is-over .wocx-stepFoot__row > span:last-child {
+  font-weight: 700;
+  color: var(--woc-error-dark);
+}
+
+.wocx-stepFoot.is-over .woc-meter span {
+  background: var(--woc-error);
+}
+
+.wocx-error {
+  margin: 16px 0 0;
+}
+
+@container woc (max-width: 560px) {
+  .wocx-stepFoot {
+    padding: 12px 14px;
+  }
+
+  .wocx-toggle {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+[data-theme="dark"] .wocx-toggle.is-add:hover:not(:disabled) {
+  background: rgba(147, 197, 253, 0.12);
+}
