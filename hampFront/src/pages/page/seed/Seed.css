@@ -232,47 +232,6 @@
 }
 
 /* =========================================================================
-   탭
-   ========================================================================= */
-.seedTabGroup {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 36px;
-  box-sizing: border-box;
-  background: var(--bg-subtle, #f1f5f9);
-  padding: 3px;
-  border-radius: 10px;
-  flex-shrink: 0;
-}
-
-.seedTabButton {
-  height: 100%;
-  padding: 0 14px;
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 500;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  background: transparent;
-  color: var(--text-muted, #94a3b8);
-  white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.seedTabButton:hover {
-  color: var(--text-body, #475569);
-}
-
-.seedTabButton.active {
-  background: var(--bg-card, #ffffff);
-  color: var(--text-heading, #0f172a);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-/* =========================================================================
    품목별 현재 재고 패널
    ========================================================================= */
 .seedStatusPanel {
@@ -1016,15 +975,6 @@
 
   .seedItemRow__stockValue {
     font-size: 20px;
-  }
-
-  .seedTabGroup {
-    height: 32px;
-  }
-
-  .seedTabButton {
-    padding: 0 10px;
-    font-size: 12px;
   }
 
   .seedChartArea {

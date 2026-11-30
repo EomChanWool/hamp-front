@@ -7,12 +7,9 @@ import { CusTable } from "@components/table/CusTable";
 import Spinner from "@/components/common/Spinner";
 import { Badge } from "@/components/common/Badge";
 import type { StatusTone } from "@/types";
-import {
-  HullReportApi,
-  type HullReportResponse,
-  type HullReportStatus,
-} from "@/api/seed/HullReport";
+import { HullReportApi, type HullReportResponse, type HullReportStatus } from "@/api/seed/HullReport";
 import "@pages/page/seed/Seed.css";
+import "@/App.css";
 
 type StatusFilter = "ALL" | HullReportStatus;
 
@@ -40,6 +37,13 @@ type KpiCounts = {
   pending: number;
   approved: number;
   rejected: number;
+};
+
+const FILTER_COUNT_KEY: Record<StatusFilter, keyof KpiCounts> = {
+  ALL: "total",
+  PENDING: "pending",
+  APPROVED: "approved",
+  REJECTED: "rejected",
 };
 
 function getServerErrorMessage(error: unknown, fallback: string): string {
@@ -134,11 +138,7 @@ export function SeedReportReturnManagePage() {
         meta: { width: "16%" },
         cell: ({ row }) => {
           const status = row.original.status;
-          return (
-            <Badge tone={STATUS_TONE[status] ?? "muted"}>
-              {STATUS_LABEL[status] ?? status}
-            </Badge>
-          );
+          return <Badge tone={STATUS_TONE[status] ?? "muted"}>{STATUS_LABEL[status] ?? status}</Badge>;
         },
       },
       {
@@ -189,27 +189,35 @@ export function SeedReportReturnManagePage() {
         </div>
       </div>
 
-      {/* 상태 필터 칩 */}
-      <div className="hullFilterRow" role="group" aria-label="상태 필터">
-        <span className="hullFilterLabel">상태</span>
-        {FILTER_OPTIONS.map((opt) => (
-          <button
-            key={opt.key}
-            type="button"
-            className={`hullFilterChip${statusFilter === opt.key ? " active" : ""}`}
-            aria-pressed={statusFilter === opt.key}
-            onClick={() => handleSelectFilter(opt.key)}
-          >
-            {opt.label}
-          </button>
-        ))}
+      {/* 상태 탭 (건수 포함) */}
+      <div className="toggleGroup" role="group" aria-label="상태 필터">
+        {FILTER_OPTIONS.map((opt) => {
+          const count = kpiCounts[FILTER_COUNT_KEY[opt.key]];
+          const isActive = statusFilter === opt.key;
+
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              className={`toggleButton${isActive ? " isActive" : ""}`}
+              aria-pressed={isActive}
+              aria-label={`${opt.label} ${count}건`}
+              onClick={() => handleSelectFilter(opt.key)}
+            >
+              {opt.label}
+              <b className={`toggleCount${opt.key === "PENDING" && count > 0 ? " warn" : ""}`}>
+                {count.toLocaleString()}
+              </b>
+            </button>
+          );
+        })}
       </div>
 
       {/* 신고 목록 */}
       <Panel
         title={`신고 목록 · ${reports.length}건`}
         action={
-          <button type="button" className="hullPrimaryBtn" onClick={handleClickCreate}>
+          <button type="button" className="ghostButton" onClick={handleClickCreate}>
             + 신고 등록
           </button>
         }

@@ -352,59 +352,6 @@
 }
 
 /* ══════════════════════════════════════════
-   공용 세그먼트 토글
-   수주실적(상단)과 기간별 현황(차트 패널)이 같은 클래스를 쓰므로 디자인이 항상 같다.
-   OrderPerformanceDashboard.css 에 있던 기존 .orderPerfDashboard__toggle 규칙은
-   겹치면 지우고 이 블록을 단일 기준으로 쓴다.
-══════════════════════════════════════════ */
-.orderPerfDashboard__toggle {
-  display: inline-flex;
-  gap: 4px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 3px;
-  border-radius: 8px;
-  background: var(--border);
-  overflow-x: auto;
-}
-
-.orderPerfDashboard__toggle button {
-  flex-shrink: 0;
-  height: 32px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 0.15s, background 0.15s, box-shadow 0.15s;
-}
-
-.orderPerfDashboard__toggle button:hover:not(.isActive):not(:disabled) {
-  color: var(--text-heading);
-}
-
-.orderPerfDashboard__toggle button.isActive {
-  background: var(--bg-card, #fff);
-  color: var(--text-heading);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.orderPerfDashboard__toggle button:focus-visible {
-  outline: 2px solid #f59e0b;
-  outline-offset: 2px;
-}
-
-.orderPerfDashboard__toggle button:disabled {
-  cursor: default;
-}
-
-/* ══════════════════════════════════════════
    KPI 카드
    4장 모두 같은 뼈대(라벨 → 값 → 서브). 톤 색(--k)만 바꿔서 아이콘 칩이 같이 바뀐다.
    진행률 카드만 오른쪽에 링(.opKpi__chart)이 붙는다.

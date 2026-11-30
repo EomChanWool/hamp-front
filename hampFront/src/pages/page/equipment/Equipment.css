@@ -282,34 +282,6 @@
   text-align: center;
 }
 
-/* 탭 (세그먼트) */
-.eqTabs {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--eq-line) 55%, transparent);
-}
-.eqTab {
-  height: 32px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--eq-text-2);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: color 0.15s, background 0.15s, box-shadow 0.15s;
-}
-.eqTab:hover:not(.eqTab--on) { color: var(--eq-text); }
-.eqTab--on {
-  background: var(--eq-surface);
-  color: var(--eq-text);
-  box-shadow: var(--eq-shadow-node);
-}
-.eqTab:focus-visible { outline: 2px solid var(--eq-run); outline-offset: 2px; }
-
 /* 상태 필터 칩 */
 .eqFilters {
   display: flex;

@@ -13,6 +13,7 @@ import {
   LabelList,
 } from "recharts";
 import "./OrderPerformanceDashboard.css";
+import "@/App.css";
 
 const TREND_COLORS = ["#6366f1", "#a855f7", "#06b6d4", "#ec4899", "#f59e0b", "#10b981"];
 
@@ -337,7 +338,7 @@ function PerformanceBarCard({
         <h4 className="orderPerfDashboard__title">기간별 현황</h4>
 
         {isFiltered && (
-          <div className="orderPerfDashboard__toggle">
+          <div className="toggleGroup" role="tablist" aria-label="그룹 필터">
             <button
               type="button"
               className="isActive"

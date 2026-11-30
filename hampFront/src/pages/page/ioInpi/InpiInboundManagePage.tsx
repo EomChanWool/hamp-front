@@ -15,6 +15,7 @@ import { ItemApi, type ItemOptionResponse } from '@/api/master/Item'
 import { FiberReceiptFormModal } from '@/pages/page/ioInpi/FiberReceiptFormModal'
 import '@components/table/Custable.css'
 import '@/pages/page/ioInpi/ioInpi.css'
+import '@/App.css'
 
 const PAGE_SIZE = 10
 /** 헤더 정렬을 고르지 않았을 때의 기본 정렬 */
@@ -614,18 +615,18 @@ export function InpiInboundManagePage() {
 
       <Panel title="인피 입고 목록" action={panelActions}>
         <div className="inpiListBar">
-          <div className="inpiTabs" role="group" aria-label="라벨 인쇄여부 빠른 필터">
+          <div className="toggleGroup" role="group" aria-label="라벨 인쇄여부 빠른 필터">
             {LABEL_PRINTED_OPTIONS.map((option) => (
               <button
                 key={option.value || 'all'}
                 type="button"
-                className="inpiTab"
+                className={`toggleButton${activeTab === option.value ? ' isActive' : ''}`}
                 aria-pressed={activeTab === option.value}
                 title={countFailed ? '건수를 불러오지 못했습니다.' : undefined}
                 onClick={() => handleTabChange(option.value)}
               >
                 {option.label}
-                <b>{tabCounts ? tabCounts[option.value].toLocaleString() : '-'}</b>
+                <b className="toggleCount"> {tabCounts ? tabCounts[option.value].toLocaleString() : '-'}</b>
               </button>
             ))}
           </div>

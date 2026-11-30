@@ -17,6 +17,7 @@ import {
   type ItemStockSummaryResponse,
 } from "@/api/seed/ItemStock";
 import "@pages/page/seed/Seed.css";
+import "@/App.css";
 
 type SeedCategory = "원료" | "완제품";
 
@@ -560,12 +561,12 @@ export function SeedInventoryStatusPage() {
         title={
           <div className="seedStatusPanel__titleRow">
             <span>품목별 현재 재고</span>
-            <div className="seedTabGroup">
+            <div className="toggleGroup">
               {(["전체", "원료", "완제품"] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
-                  className={`seedTabButton${activeTab === tab ? " active" : ""}`}
+                  className={`toggleButton${activeTab === tab ? " isActive" : ""}`}
                   onClick={() => {
                     setActiveTab(tab);
                   }}
@@ -684,12 +685,12 @@ export function SeedInventoryStatusPage() {
                 disabled={loading}
               />
 
-              <div className="seedTabGroup">
+              <div className="toggleGroup">
                 {(["월별", "분기별", "연도별"] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
-                    className={`seedTabButton${trendTab === tab ? " active" : ""}`}
+                    className={`toggleButton${trendTab === tab ? " isActive" : ""}`}
                     onClick={() => setTrendTab(tab)}
                     disabled={loading}
                   >

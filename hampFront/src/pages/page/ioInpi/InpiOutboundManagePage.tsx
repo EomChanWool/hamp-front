@@ -24,6 +24,7 @@ import '@components/table/Custable.css'
 import '@/pages/page/ioInpi/ioInpi.css'
 import '@/pages/page/inpi/Inpi.css'
 import '@/pages/page/ioInpi/InpiOutbound.css'
+import '@/App.css'
 
 const LIST_PATH = '/io/inpi-outbound-manage'
 const PAGE_SIZE = 10
@@ -547,17 +548,17 @@ export function InpiOutboundManagePage() {
 
       <Panel title="섬유 출고지시서 목록" action="등록" onAction={goCreate}>
         <div className="inpiListBar">
-          <div className="inpiTabs" role="group" aria-label="출고상태 빠른 필터">
+          <div className="toggleGroup" role="group" aria-label="출고상태 빠른 필터">
             {TABS.map((tab) => (
               <button
                 key={tab.value || 'all'}
                 type="button"
-                className="inpiTab"
+                className={`toggleButton${queryStatus === tab.value ? ' isActive' : ''}`}
                 aria-pressed={queryStatus === tab.value}
                 onClick={() => handleTabChange(tab.value)}
               >
                 {tab.label}
-                <b>{tabCounts ? (tabCounts[tab.value] ?? 0).toLocaleString() : '-'}</b>
+                <b className="toggleCount"> {tabCounts ? (tabCounts[tab.value] ?? 0).toLocaleString() : '-'}</b>
               </button>
             ))}
           </div>
