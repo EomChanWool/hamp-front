@@ -23,6 +23,7 @@ import {
 import '@components/table/Custable.css'
 import '@/pages/page/ioInpi/ioInpi.css'
 import '@/pages/page/inpi/Inpi.css'
+import '@/App.css'
 
 const LIST_PATH = '/inpi/work-orders'
 const PAGE_SIZE = 10
@@ -361,17 +362,16 @@ export function InpiWorkOrdersPage() {
 
       <Panel title="섬유 작업지시 목록" action="등록" onAction={goCreate}>
         <div className="inpiListBar">
-          <div className="inpiTabs" role="group" aria-label="작업상태 빠른 필터">
+          <div className="toggleGroup" role="group" aria-label="작업상태 빠른 필터">
             {TABS.map((tab) => (
               <button
                 key={tab.value || 'all'}
                 type="button"
-                className="inpiTab"
-                aria-pressed={queryStatus === tab.value}
+                className={`toggleButton${queryStatus === tab.value ? ' isActive' : ''}`}
                 onClick={() => handleTabChange(tab.value)}
               >
                 {tab.label}
-                <b>{tabCounts ? tabCounts[tab.value].toLocaleString() : '-'}</b>
+                <b className="toggleCount"> {tabCounts ? tabCounts[tab.value].toLocaleString() : '-'}</b>
               </button>
             ))}
           </div>

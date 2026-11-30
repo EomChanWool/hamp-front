@@ -11,6 +11,7 @@ import { OrderPerformanceDashboard } from '@pages/page/dashboard/OrderPerformanc
 import { ProgressRadialChart } from '@components/chart/ProgressRadialChart';
 import { Panel } from '@/components/card/Panel';
 import './InpiSales.css'; // 반드시 OrderPerformanceDashboard import 보다 아래에 둘 것 (토글 스타일 덮어쓰기)
+import '@/App.css';
 
 type PeriodUnit = 'month' | 'quarter' | 'year';
 type GroupByType = 'item' | 'bp' | 'order';
@@ -250,14 +251,14 @@ export function InpiOrderPerformancePage() {
       <Panel title="수주실적 현황">
         <div className="opBar">
           {/* 기간별 현황 패널의 토글과 같은 클래스를 써서 디자인을 통일 */}
-          <div className="orderPerfDashboard__toggle" role="tablist" aria-label="집계 기간 선택">
+          <div className="toggleGroup" role="tablist" aria-label="집계 기간 선택">
             {PERIOD_TABS.map((tab) => (
               <button
                 key={tab.key}
                 type="button"
                 role="tab"
                 aria-selected={period === tab.key}
-                className={period === tab.key ? 'isActive' : ''}
+                className={`toggleButton${period === tab.key ? ' isActive' : ''}`}
                 onClick={() => setPeriod(tab.key)}
                 // 로딩 중 연타로 인한 중복 요청/깜빡임 방지
                 disabled={isLoading}

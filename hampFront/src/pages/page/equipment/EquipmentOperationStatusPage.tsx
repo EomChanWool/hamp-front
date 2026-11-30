@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "./Equipment.css";
+import "@/App.css";
 
 type TabId = "food" | "fiber";
 
@@ -235,11 +236,11 @@ export function EquipmentOperationStatusPage() {
 
       <div className="eqCard">
         <div className="eqCard__bar">
-          <div className="eqTabs" role="tablist">
+          <div className="toggleGroup" role="tablist">
             <button
               role="tab"
               aria-selected={tab === "food"}
-              className={`eqTab${tab === "food" ? " eqTab--on" : ""}`}
+              className={`toggleButton${tab === "food" ? " isActive" : ""}`}
               onClick={() => setTab("food")}
             >
               식품 가공공정
@@ -247,7 +248,7 @@ export function EquipmentOperationStatusPage() {
             <button
               role="tab"
               aria-selected={tab === "fiber"}
-              className={`eqTab${tab === "fiber" ? " eqTab--on" : ""}`}
+              className={`toggleButton${tab === "fiber" ? " isActive" : ""}`}
               onClick={() => setTab("fiber")}
             >
               단섬유 가공공정

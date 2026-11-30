@@ -42,46 +42,6 @@
   margin: 0;
 }
 
-/* 품목별 / 거래처별 pill 토글 버튼 그룹 */
-.orderPerfDashboard__toggle {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--border);
-  border-radius: 8px;
-}
-
-.orderPerfDashboard__toggle button {
-  border: none;
-  background: transparent;
-  padding: 4px 12px;
-  font-size: 13px;
-  border-radius: 6px;
-  cursor: pointer;
-  color: #475569;
-}
-
-.orderPerfDashboard__toggle button.isActive {
-  background: #fff;
-  font-weight: 500;
-  color: #0f172a;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-/* 범례 필터 모드 배너 (PerformanceBarCard) */
-.orderPerfDashboard__filterBanner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
-  border-radius: 8px;
-  padding: 8px 12px;
-  margin-bottom: 12px;
-  font-size: 12px;
-}
-
 /* 필터 모드 라벨 pill */
 .orderPerfDashboard__filterBadge {
   display: inline-flex;
@@ -205,20 +165,6 @@
   background: var(--bg-card) !important;
   border-color: var(--border) !important;
   color: var(--text-body) !important;
-}
-
-/* 다크모드에서 토글 배경/활성 버튼 색 대응 */
-[data-theme="dark"] .orderPerfDashboard__toggle {
-  background: var(--bg-card);
-}
-
-[data-theme="dark"] .orderPerfDashboard__toggle button {
-  color: var(--text-muted);
-}
-
-[data-theme="dark"] .orderPerfDashboard__toggle button.isActive {
-  background: var(--border);
-  color: var(--text-heading);
 }
 
 /* 다크모드 필터 배너 - 배경/보더는 투명도 있는 인디고 톤 */

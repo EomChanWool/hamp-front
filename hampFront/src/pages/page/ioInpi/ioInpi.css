@@ -90,9 +90,6 @@
 }
 
 .inpiLotCode {
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  font-size: 13px;
-  font-weight: 600;
   color: var(--text-heading);
 }
 

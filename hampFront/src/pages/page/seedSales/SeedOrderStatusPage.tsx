@@ -11,6 +11,7 @@ import { BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sa
 import { SalesOrderApi, type SalesOrderStatusLineResponse, type SalesOrderStatusGroupResponse } from "@/api/sales/SalesOrder";
 import { Badge } from "@/components/common/Badge";
 import "./SeedSales.css";
+import "@/App.css";
 import { ItemApi, type ItemOptionResponse } from "@/api/master/Item";
 
 // 진행률 구간 임계값 — 로직(getProgressToneClass)과 범례 텍스트가 이 값을 함께 참조하므로
@@ -380,7 +381,7 @@ export function SeedOrderStatusPage() {
                     </div>
                 </div>
 
-                <div className="tabGroup" role="tablist" aria-label="그룹 집계 기준">
+                <div className="toggleGroup" role="tablist" aria-label="그룹 집계 기준">
                     {(['item', 'bp', 'order'] as const).map((tab) => (
                         <button
                             key={tab}
@@ -388,7 +389,7 @@ export function SeedOrderStatusPage() {
                             role="tab"
                             aria-selected={groupTab === tab}
                             onClick={() => setGroupTab(tab)}
-                            className={`tabButton${groupTab === tab ? ' tabButtonActive' : ''}`}
+                            className={`toggleButton${groupTab === tab ? ' isActive' : ''}`}
                         >
                             {tab === 'item' ? '품목별' : tab === 'bp' ? '거래처별' : '수주번호별'}
                         </button>
