@@ -41,6 +41,8 @@ export interface WorkOrderLineResponse {
     itemCode: string;
     itemNm: string;
     unit: string;
+    /** 투입량(=지시수량) 단위 - RAW=수주 투입원료 단위, PARK=KG. 백엔드 추가 전까지 optional */
+    inputUnit?: string | null;
     instructQty: number;
     createdAt: string;
     updatedAt: string;
@@ -71,6 +73,9 @@ export interface WorkOrderDetailResponse {
     status: string;
     managerId: string;
     managerNm: string;
+    /** 연결된 수주 코드 (수주 하나 = 작업지시 하나). 백엔드 추가 전까지 optional - 없으면 라인의 orderCode 사용 */
+    orderCode?: string | null;
+    instructQtySum?: number; // 이 수주에 입고된 원물 총량 - 전처리 입고라벨 누적 스캔 완료 판정 기준
     createdAt: string;
     updatedAt: string;
     lines: WorkOrderLineResponse[];
