@@ -74,7 +74,7 @@ export function WorkTabletHome() {
                 <button
                   type="button"
                   className={`workTabletBtn workTabletBtn--${zoneVariant}`}
-                  onClick={() => navigate(`/work/work-order-scan?zone=${zone}`)}
+                  onClick={() => navigate(`/work/work-order-list?zone=${zone}`)}
                 >
                   <ClipboardDocumentListIcon className="workTabletBtnIcon" aria-hidden="true" />
                   <span className="workTabletBtnText">
