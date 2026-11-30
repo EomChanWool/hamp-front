@@ -8,16 +8,12 @@ import Spinner from '@/components/common/Spinner'
 import { SelectBox, type SelectBoxOption } from '@/components/common/SelectBox'
 import { formatDateTime } from '@/utils/common'
 import { UserApi, type UserOptionResponse } from '@/api/User'
-import {
-  FiberShipmentApi,
-  type FiberShipmentDetailResponse,
-  type FiberShippableLotResponse,
-} from '@/api/ioInpi/FiberShipment'
+import { FiberShipmentApi, type FiberShipmentDetailResponse } from '@/api/ioInpi/FiberShipment'
 import { fmtKg, getErrorMessage } from '@/utils/fiberWorkOrder'
 import {
   FIBER_SHIP_STATUS_LABEL,
   FIBER_SHIP_STATUS_TONE,
-  buildShipLines,
+  buildPackageIds,
   canCancelShip,
   canConfirmShip,
   canDeleteShip,
@@ -25,18 +21,26 @@ import {
   canPrintShip,
   canRevertScan,
   canRevertShip,
+  groupPackagesByLot,
+  lineItems,
+  pickedItems,
+  round2,
+  shortTime,
+  showsCheckRecord,
   sumByProduct,
-  sumPicks,
-  validateShipLines,
-  type LotPicks,
+  validateShipPackages,
+  type PackagePicks,
+  type ShippableLotGroup,
 } from '@/utils/fiberShipment'
-import { FiberShipmentLotPicker } from '@/pages/page/ioInpi/FiberShipmentLotPicker'
+import { FiberShipmentPackagePicker } from '@/pages/page/ioInpi/FiberShipmentPackagePicker'
 import '@/pages/layout/Layout.css'
 import '@/pages/page/inpiSales/InpiSales.css'
 import '@/pages/page/inpi/Inpi.css'
 import '@/pages/page/ioInpi/InpiOutbound.css'
 
 const LIST_PATH = '/io/inpi-outbound-manage'
+/** 현장 검수 중일 때 상세 화면 자동 새로고침 간격 */
+const CHECKING_POLL_MS = 15000
 
 const esc = (value: unknown) =>
   String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string)
@@ -69,11 +73,11 @@ async function printShipmentSheet(detail: FiberShipmentDetailResponse) {
     ? lines
         .map(
           (l) =>
-            `<tr><td></td><td class="mono">${esc(l.productLotCode)}</td><td>${esc(l.productItemNm || l.productItemCode)}</td>` +
-            `<td class="num">${fmtKg(l.shipQty)} kg${l.shipQty < l.outputQty ? ` <small>(LOT ${fmtKg(l.outputQty)} kg 중 일부)</small>` : ''}</td></tr>`,
+            `<tr><td></td><td class="mono">${esc(l.packageCode)}</td><td>${esc(l.productItemNm || l.productItemCode)}</td>` +
+            `<td class="num">${fmtKg(l.shipQty)} kg</td></tr>`,
         )
         .join('')
-    : '<tr><td colspan="4">실을 제품 LOT 없음</td></tr>'
+    : '<tr><td colspan="4">실을 포장 없음</td></tr>'
 
   const win = window.open('', '_blank', 'width=860,height=960')
   if (!win) {
@@ -96,14 +100,16 @@ async function printShipmentSheet(detail: FiberShipmentDetailResponse) {
   .bp small { color: #555; }
   .bp strong { display: block; font-size: 24px; margin: 2px 0; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+  tr { page-break-inside: avoid; break-inside: avoid; }
   th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; }
   th { background: #eee; }
   td.num { text-align: right; }
   td.mono { font-family: monospace; }
-  td small { color: #555; }
   tfoot td { font-weight: 700; }
   ol { line-height: 1.7; padding-left: 18px; }
-  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; page-break-inside: avoid; }
   .sign div { border: 1px solid #999; height: 56px; padding: 6px 8px; font-size: 12px; color: #666; }
 </style></head><body>
   <h1>섬유동 출고지시서</h1>
@@ -115,14 +121,15 @@ async function printShipmentSheet(detail: FiberShipmentDetailResponse) {
     <tr><th style="width:110px">인도 장소</th><td>${esc(s.shipDest) || '-'}</td></tr>
     <tr><th>인수자 · 특이사항</th><td>${esc(s.note) || '-'}</td></tr>
   </tbody></table>
-  <table><thead><tr><th style="width:40px">확인</th><th>제품 LOT</th><th>제품</th><th>출고 중량</th></tr></thead>
+  <table><thead><tr><th style="width:40px">확인</th><th>포장 바코드</th><th>제품</th><th>무게</th></tr></thead>
     <tbody>${lineRows}</tbody>
-    <tfoot><tr><td colspan="3">합계 ${lines.length}개</td><td class="num">${fmtKg(s.totalShipQty)} kg</td></tr></tfoot>
+    <tfoot><tr><td colspan="3">합계 포장 ${lines.length}개</td><td class="num">${fmtKg(s.totalShipQty)} kg</td></tr></tfoot>
   </table>
   <ol>
-    <li>위 표의 제품 LOT 라벨과 실물을 대조하고 확인란에 체크합니다.</li>
-    <li>차량에 다 실었으면 <b>위 바코드를 한 번</b> 스캔합니다. 사무실 PC의 출고 확인 대기 목록에 올라갑니다.</li>
-    <li>일부 LOT이 못 나갔으면 스캔하지 말고 사무실에 알려 지시서를 고친 뒤 출고합니다.</li>
+    <li>차에 싣기 전에 <b>위 바코드를 한 번</b> 찍습니다 (검수 시작).</li>
+    <li>포대를 실을 때마다 <b>포대 라벨 바코드</b>를 찍습니다. 지시서에 없는 포대나 이미 찍은 포대는 바로 오류로 알려 줍니다.</li>
+    <li>다 실었으면 <b>위 바코드를 다시</b> 찍습니다. 빠진 포대가 없으면 검수 완료되어 사무실 PC의 출고 확인 대기 목록에 올라갑니다.</li>
+    <li>못 싣는 포대가 있으면 사무실에 알려 지시서를 고친 뒤(PC에서 스캔 취소 → 수정) 다시 찍습니다.</li>
   </ol>
   <div class="sign"><div>출고 담당자</div><div>인수자 서명</div></div>
 </body></html>`)
@@ -158,9 +165,9 @@ export function InpiOutboundManageDetailPage() {
 
   // 수정 모드
   const [editing, setEditing] = useState(false)
-  const [lots, setLots] = useState<FiberShippableLotResponse[]>([])
+  const [lots, setLots] = useState<ShippableLotGroup[]>([])
   const [isLotLoading, setIsLotLoading] = useState(false)
-  const [picks, setPicks] = useState<LotPicks>({})
+  const [picks, setPicks] = useState<PackagePicks>(new Set())
 
   const goList = () => navigate({ pathname: LIST_PATH, search: location.search })
 
@@ -172,23 +179,31 @@ export function InpiOutboundManageDetailPage() {
       note: data.shipment.note ?? '',
     })
 
-  const load = useCallback(async () => {
-    if (!shipId) return
-    setIsLoading(true)
-    setLoadError(null)
-    try {
-      const res = await FiberShipmentApi.getDetail(shipId)
-      setDetail(res.data)
-      fillForm(res.data)
-      setEditing(false)
-      setFormError('')
-    } catch (error) {
-      console.error('섬유 출고지시서 상세 조회 실패:', error)
-      setLoadError(getErrorMessage(error, '출고지시서 상세 정보를 불러오는 중 오류가 발생했습니다.'))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [shipId])
+  /** silent = 자동 새로고침 (스피너 없이, 실패해도 조용히) */
+  const load = useCallback(
+    async (silent = false) => {
+      if (!shipId) return
+      if (!silent) {
+        setIsLoading(true)
+        setLoadError(null)
+      }
+      try {
+        const res = await FiberShipmentApi.getDetail(shipId)
+        setDetail(res.data)
+        fillForm(res.data)
+        if (!silent) {
+          setEditing(false)
+          setFormError('')
+        }
+      } catch (error) {
+        console.error('섬유 출고지시서 상세 조회 실패:', error)
+        if (!silent) setLoadError(getErrorMessage(error, '출고지시서 상세 정보를 불러오는 중 오류가 발생했습니다.'))
+      } finally {
+        if (!silent) setIsLoading(false)
+      }
+    },
+    [shipId],
+  )
 
   useEffect(() => {
     load()
@@ -199,6 +214,16 @@ export function InpiOutboundManageDetailPage() {
       .then((res) => setUserOptions(res.data ?? []))
       .catch((error) => console.error('회원 옵션 조회 실패:', error))
   }, [])
+
+  // 현장 검수 중이면 포대 확인 진행을 따라가도록 주기적으로 다시 읽는다
+  const liveStatus = detail?.shipment.status
+  useEffect(() => {
+    if (liveStatus !== 'CHECKING' || editing || isBusy) return
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') load(true)
+    }, CHECKING_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [liveStatus, editing, isBusy, load])
 
   const managerOptions = useMemo<SelectBoxOption[]>(
     () => [
@@ -251,7 +276,7 @@ export function InpiOutboundManageDetailPage() {
           <p style={{ margin: '16px 0' }}>{loadError ?? '출고지시서를 찾을 수 없습니다.'}</p>
           <div className="formActions">
             <button type="button" className="ghostButton" onClick={goList}>목록으로</button>
-            <button type="button" className="primaryButton" onClick={load}>다시 시도</button>
+            <button type="button" className="primaryButton" onClick={() => load()}>다시 시도</button>
           </div>
         </div>
       </section>
@@ -261,22 +286,25 @@ export function InpiOutboundManageDetailPage() {
   const { shipment: s, lines } = detail
   const status = s.status
   const fieldsDisabled = !editing || isBusy
+  const pkgTotal = lines.length
+  const pkgChecked = lines.filter((l) => !!l.checkedAt).length
+  const showCheck = showsCheckRecord(status)
 
   // ── 수정 ──
   const startEdit = async () => {
     if (isBusy) return
     setEditing(true)
     setFormError('')
-    setPicks(Object.fromEntries(lines.map((l) => [l.perfId, String(l.shipQty)])))
+    setPicks(new Set(lines.map((l) => l.packageId)))
     setLots([])
     setIsLotLoading(true)
     try {
-      // 자기 지시서에 잡힌 양은 빼고 계산해야 기존 수량을 그대로 둘 수 있다
-      const res = await FiberShipmentApi.getShippableLots(s.orderCode, s.shipId)
-      setLots(res.data ?? [])
+      // 자기 지시서에 들어 있는 포장도 같이 받아야 기존 선택을 그대로 둘 수 있다
+      const res = await FiberShipmentApi.getShippablePackages(s.orderCode, s.shipId)
+      setLots(groupPackagesByLot(res.data ?? []))
     } catch (error) {
-      console.error('출고 가능 제품 LOT 조회 실패:', error)
-      window.alert(getErrorMessage(error, '제품 LOT 목록을 불러오지 못했습니다.'))
+      console.error('출고 가능 포장 조회 실패:', error)
+      window.alert(getErrorMessage(error, '포장 목록을 불러오지 못했습니다.'))
       setEditing(false)
     } finally {
       setIsLotLoading(false)
@@ -294,9 +322,9 @@ export function InpiOutboundManageDetailPage() {
       setFormError('출고 예정일을 입력해 주세요.')
       return
     }
-    const lineError = validateShipLines(lots, picks)
-    if (lineError) {
-      setFormError(lineError)
+    const pickError = validateShipPackages(lots, picks)
+    if (pickError) {
+      setFormError(pickError)
       return
     }
     setFormError('')
@@ -308,7 +336,7 @@ export function InpiOutboundManageDetailPage() {
           shipDest: form.shipDest.trim() || undefined,
           managerId: form.managerId || undefined,
           note: form.note.trim() || undefined,
-          lines: buildShipLines(picks),
+          packageIds: buildPackageIds(lots, picks),
         }),
       '수정되었습니다. (지시서 번호는 그대로)',
     )
@@ -325,30 +353,32 @@ export function InpiOutboundManageDetailPage() {
 
   const handleCancel = () =>
     runAction(
-      `${s.shipId} 출고지시서를 취소할까요?\n기록은 남고, 이 지시서에 잡혀 있던 제품 LOT 양은 다른 지시서에 다시 넣을 수 있게 풀립니다.`,
+      `${s.shipId} 출고지시서를 취소할까요?\n기록은 남고, 이 지시서에 들어 있던 포장 ${pkgTotal}개는 다른 지시서에 다시 넣을 수 있게 풀립니다.`,
       () => FiberShipmentApi.cancel(s.shipId),
       '취소되었습니다.',
     )
 
   const handleConfirm = () =>
     runAction(
-      `${s.shipId} (${fmtKg(s.totalShipQty)} kg)를 출고 처리할까요?\n제품 재고가 빠지고, 출고일시는 스캔 시각(${s.scannedAt ? formatDateTime(s.scannedAt) : '-'}), 출고자는 지금 로그인한 사람으로 기록됩니다.`,
+      `${s.shipId} (포장 ${pkgTotal}개 · ${fmtKg(s.totalShipQty)} kg)를 출고 처리할까요?\n제품 재고가 빠지고, 출고일시는 검수 마감 시각(${s.scannedAt ? formatDateTime(s.scannedAt) : '-'}), 출고자는 지금 로그인한 사람으로 기록됩니다.`,
       () => FiberShipmentApi.confirm([s.shipId]),
       '출고 처리했습니다.',
     )
 
-  const handleRevertScan = () =>
-    runAction(
-      `${s.shipId}를 출고 대기로 되돌릴까요?\n현장에서 잘못 찍은 경우입니다. 재고는 아직 안 빠졌으므로 변동이 없습니다.`,
+  const handleRevertScan = () => {
+    const what = status === 'CHECKING' ? `현장 검수 중(포대 ${pkgChecked}/${pkgTotal})` : '검수 완료'
+    return runAction(
+      `${s.shipId}를 ${what}에서 출고 대기로 되돌릴까요?\n찍은 포대 기록이 지워져 현장에서 처음부터 다시 찍어야 합니다. 재고는 아직 안 빠졌으므로 변동이 없습니다.`,
       () => FiberShipmentApi.revertScan(s.shipId),
       '출고 대기로 되돌렸습니다.',
     )
+  }
 
   const handleRevertShip = () =>
     runAction(
-      `${s.shipId}를 스캔됨(출고 확인 대기)으로 되돌릴까요?\n빠졌던 제품 재고 ${fmtKg(s.totalShipQty)} kg이 다시 들어오고, 출고일시와 확인자가 지워집니다.\n스캔 자체가 잘못이었다면 이어서 스캔 취소를 누르세요.`,
+      `${s.shipId}를 검수 완료(출고 확인 대기)로 되돌릴까요?\n빠졌던 제품 재고 ${fmtKg(s.totalShipQty)} kg이 다시 들어오고, 출고일시와 확인자가 지워집니다.\n검수 자체가 잘못이었다면 이어서 스캔 취소를 누르세요.`,
       () => FiberShipmentApi.revertShip(s.shipId),
-      '스캔됨으로 되돌렸습니다.',
+      '검수 완료로 되돌렸습니다.',
     )
 
   // ── 진행 단계 ──
@@ -356,15 +386,18 @@ export function InpiOutboundManageDetailPage() {
     { name: '① 지시서 등록', desc: s.createdAt ? formatDateTime(s.createdAt) : '-', tone: 'done' },
     {
       name: '② 인쇄 · 작업자 전달',
-      desc: status === 'WAITING' ? '현장 스캔 대기 중' : '전달 완료',
+      desc: status === 'WAITING' ? '현장 검수 대기 중' : '전달 완료',
       tone: status === 'WAITING' ? 'now' : 'done',
     },
     {
-      name: '③ 현장 바코드 스캔',
-      desc: s.scannedAt
-        ? `${formatDateTime(s.scannedAt)}${status === 'SCANNED' ? ' · PC 확인 대기' : ''}`
-        : '재고 변동 없음',
-      tone: status === 'WAITING' ? 'off' : status === 'SCANNED' ? 'now' : 'done',
+      name: '③ 현장 검수',
+      desc:
+        status === 'WAITING'
+          ? '지시서 → 포대 라벨들 → 지시서'
+          : status === 'CHECKING'
+            ? `포대 ${pkgChecked} / ${pkgTotal} 확인 중`
+            : `완료 ${s.scannedAt ? formatDateTime(s.scannedAt) : '-'}${status === 'SCANNED' ? ' · PC 확인 대기' : ''}`,
+      tone: status === 'WAITING' ? 'off' : status === 'CHECKING' ? 'now' : 'done',
     },
     {
       name: '④ PC 출고 확인',
@@ -378,20 +411,10 @@ export function InpiOutboundManageDetailPage() {
 
   // ── 요약 ──
   const selectedManager = userOptions.find((u) => u.userId === form.managerId)
-  const lineCount = editing ? Object.keys(picks).length : lines.length
-  const totalQty = editing ? sumPicks(picks) : s.totalShipQty ?? 0
-  const productSums = editing
-    ? sumByProduct(
-        Object.entries(picks).map(([perfId, qty]) => {
-          const lot = lots.find((l) => l.perfId === Number(perfId))
-          const line = lines.find((l) => l.perfId === Number(perfId))
-          return {
-            name: lot?.productItemNm || line?.productItemNm || lot?.productItemCode || line?.productItemCode || '-',
-            qty: Number(qty),
-          }
-        }),
-      )
-    : sumByProduct(lines.map((l) => ({ name: l.productItemNm || l.productItemCode, qty: l.shipQty })))
+  const items = editing ? pickedItems(lots, picks) : lineItems(lines)
+  const pkgCount = items.length
+  const totalQty = editing ? round2(items.reduce((sum, i) => sum + i.qty, 0)) : s.totalShipQty ?? 0
+  const productSums = sumByProduct(items)
 
   const summaryRows: { label: string; value: string }[] = [
     { label: '지시서', value: s.shipId },
@@ -399,7 +422,8 @@ export function InpiOutboundManageDetailPage() {
     { label: '수주', value: s.orderCode },
     { label: '예정일', value: form.shipDate },
     { label: '담당자', value: selectedManager ? selectedManager.userNm ?? selectedManager.userId : s.managerNm ?? '' },
-    { label: '제품 LOT', value: lineCount ? `${lineCount}개` : '' },
+    { label: '포장', value: pkgCount ? `${pkgCount}개` : '' },
+    ...(!editing && showCheck ? [{ label: '현장 확인', value: `${pkgChecked} / ${pkgTotal}` }] : []),
     ...(s.shippedAt
       ? [{ label: '출고', value: `${formatDateTime(s.shippedAt)} · ${s.shippedByNm || s.shippedBy || '-'}` }]
       : []),
@@ -430,7 +454,7 @@ export function InpiOutboundManageDetailPage() {
           {status === 'CANCELLED' ? (
             <div className="fwo-flowStep is-off" style={{ gridColumn: '1 / -1' }}>
               <b>취소된 출고지시서</b>
-              <span>잡혀 있던 제품 LOT 양이 풀려 다른 지시서에 다시 넣을 수 있습니다.</span>
+              <span>들어 있던 포장이 풀려 다른 지시서에 다시 넣을 수 있습니다.</span>
             </div>
           ) : (
             steps.map((step) => (
@@ -456,29 +480,37 @@ export function InpiOutboundManageDetailPage() {
                 <div><dt>수주</dt><dd className="fwo-code">{s.orderCode}</dd></div>
                 <div><dt>거래처</dt><dd>{s.bpNm || '-'}</dd></div>
                 <div><dt>거래처 코드</dt><dd>{s.bpCode || '-'}</dd></div>
-                <div><dt>제품 LOT</dt><dd>{s.lineCount ?? lines.length}개</dd></div>
+                <div><dt>포장</dt><dd>{s.lineCount ?? pkgTotal}개</dd></div>
                 <div><dt>출고 중량</dt><dd>{fmtKg(s.totalShipQty)} kg</dd></div>
-                <div><dt>스캔 시각</dt><dd>{s.scannedAt ? formatDateTime(s.scannedAt) : '-'}</dd></div>
+                <div><dt>검수 마감</dt><dd>{s.scannedAt ? formatDateTime(s.scannedAt) : '-'}</dd></div>
               </dl>
             </section>
 
-            {/* 제품 LOT */}
+            {/* 포장 */}
             <section className="formCard">
               <div className="formCardHead">
                 <div>
-                  <h2 className="formCardTitle">실을 제품 LOT</h2>
+                  <h2 className="formCardTitle">실을 포장</h2>
                   <p className="formCardDesc">
-                    {editing
-                      ? '체크하면 남은 양 전부가 채워지고, 일부만 보낼 때는 kg을 줄이면 됩니다. 이 지시서에 원래 잡혀 있던 양은 남은 양에 다시 포함됩니다. 저장하면 기존 라인이 이 목록으로 바뀝니다.'
-                      : canEditShip(status)
-                        ? '이 지시서에 실린 제품 LOT입니다. 출고 대기일 때 수정할 수 있습니다.'
-                        : '이 지시서에 실린 제품 LOT입니다. 현장 스캔 후에는 고칠 수 없습니다.'}
+                    {editing ? (
+                      '실적 화면에서 나눈 포장(베일·캔)입니다. LOT을 체크하면 그 LOT 포장 전부, 펼치기로 포장별로 고를 수 있습니다. 이 지시서에 원래 들어 있던 포장도 다시 고를 수 있습니다. 저장하면 기존 포장 목록이 이 선택으로 바뀝니다.'
+                    ) : (
+                      <>
+                        이 지시서에 실린 포장{showCheck ? '과 현장 확인 기록' : ''}입니다.
+                        {showCheck && (
+                          <>
+                            {' '}현장 확인 <b>{pkgChecked} / {pkgTotal}</b>.
+                          </>
+                        )}
+                        {canEditShip(status) ? ' 출고 대기일 때 수정할 수 있습니다.' : ' 현장 검수가 시작되면 고칠 수 없습니다(스캔 취소 후 수정).'}
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
 
               {editing ? (
-                <FiberShipmentLotPicker
+                <FiberShipmentPackagePicker
                   lots={lots}
                   picks={picks}
                   onChange={(next) => {
@@ -493,29 +525,36 @@ export function InpiOutboundManageDetailPage() {
                   <table className="fwo-table">
                     <thead>
                       <tr>
+                        <th>포장 바코드</th>
                         <th>제품 LOT · 작업일</th>
                         <th>제품</th>
-                        <th className="is-num">LOT 생산량</th>
-                        <th className="is-num">이번 출고</th>
+                        <th className="is-num">무게</th>
+                        <th>현장 확인</th>
                       </tr>
                     </thead>
                     <tbody>
                       {lines.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="fwo-empty">실린 제품 LOT이 없습니다.</td>
+                          <td colSpan={5} className="fwo-empty">실린 포장이 없습니다.</td>
                         </tr>
                       ) : (
                         lines.map((l) => (
                           <tr key={l.shipLineId}>
+                            <td><span className="fwo-code">{l.packageCode}</span></td>
                             <td>
-                              <span className="fwo-code">{l.productLotCode}</span>
+                              <span className="fwo-code" style={{ fontWeight: 500 }}>{l.productLotCode}</span>
                               <span className="fwo-sub">{l.workDate || '-'}</span>
                             </td>
                             <td>{l.productItemNm || l.productItemCode}</td>
-                            <td className="is-num">{fmtKg(l.outputQty)} kg</td>
-                            <td className="is-num">
-                              <b>{fmtKg(l.shipQty)} kg</b>
-                              {l.shipQty < l.outputQty && <span className="fsh-partial">일부</span>}
+                            <td className="is-num"><b>{fmtKg(l.shipQty)} kg</b></td>
+                            <td>
+                              {!showCheck ? (
+                                <span className="fwo-sub" style={{ margin: 0 }}>-</span>
+                              ) : l.checkedAt ? (
+                                <span className="fsh-okText">✓ {shortTime(l.checkedAt)}</span>
+                              ) : (
+                                <span className="fsh-noText">미확인</span>
+                              )}
                             </td>
                           </tr>
                         ))
@@ -524,8 +563,9 @@ export function InpiOutboundManageDetailPage() {
                     {lines.length > 0 && (
                       <tfoot>
                         <tr className="fsh-tfoot">
-                          <td colSpan={3}>합계 {lines.length}개</td>
+                          <td colSpan={3}>합계 포장 {lines.length}개</td>
                           <td className="is-num">{fmtKg(s.totalShipQty)} kg</td>
+                          <td>{showCheck ? `확인 ${pkgChecked} / ${pkgTotal}` : ''}</td>
                         </tr>
                       </tfoot>
                     )}
@@ -613,12 +653,12 @@ export function InpiOutboundManageDetailPage() {
 
             <ul className="fsh-prodSum">
               {productSums.length === 0 ? (
-                <li className="is-empty">고른 제품 LOT이 없습니다.</li>
+                <li className="is-empty">고른 포장이 없습니다.</li>
               ) : (
                 productSums.map((p) => (
                   <li key={p.name}>
                     <span>{p.name}</span>
-                    <b>{fmtKg(p.qty)} kg</b>
+                    <b>{p.count}포장 · {fmtKg(p.qty)} kg</b>
                   </li>
                 ))
               )}
@@ -630,19 +670,28 @@ export function InpiOutboundManageDetailPage() {
 
             {!editing && status === 'WAITING' && (
               <div className="fwo-info">
-                인쇄해서 작업자에게 주면, 작업자가 출고할 때 지시서 바코드를 한 번 찍습니다. 찍으면 출고 확인 대기 목록에
-                올라가고, 재고는 PC에서 출고 확인할 때 빠집니다.
+                인쇄해서 작업자에게 주면, 현장에서 <b>지시서 바코드 → 포대 라벨 하나씩 → 지시서 바코드 다시</b> 순서로
+                찍습니다. 빠진 포대가 없으면 출고 확인 대기로 올라가고, 재고는 PC에서 출고 확인할 때 빠집니다.
+              </div>
+            )}
+            {!editing && status === 'CHECKING' && (
+              <div className="fwo-info">
+                현장에서 검수 중입니다 - 포대 <b>{pkgChecked} / {pkgTotal}</b> 확인. 남은 포대를 찍고 지시서 바코드를 다시
+                찍으면 검수 완료(출고 확인 대기)가 됩니다. 검수 중에는 수정·삭제·취소가 안 되고, 고치려면 먼저 스캔
+                취소합니다. (이 화면은 {CHECKING_POLL_MS / 1000}초마다 새로 읽습니다)
               </div>
             )}
             {!editing && status === 'SCANNED' && (
               <div className="fwo-info">
-                현장에서 {s.scannedAt ? formatDateTime(s.scannedAt) : '-'}에 스캔했습니다. 아직 재고는 그대로입니다. 실제로
-                나갔으면 <b>출고 확인</b>을 누르세요. 목록 화면 맨 위에서 여러 건을 한꺼번에 확인할 수도 있습니다.
+                현장 검수를 {s.scannedAt ? formatDateTime(s.scannedAt) : '-'}에 마쳤습니다(포대 {pkgTotal}개 모두 확인). 아직
+                재고는 그대로입니다. 실제로 나갔으면 <b>출고 확인</b>을 누르세요. 목록 화면 맨 위에서 여러 건을 한꺼번에
+                확인할 수도 있습니다.
               </div>
             )}
             {!editing && status === 'SHIPPED' && (
               <div className="fwo-info">
-                제품 재고에서 빠졌습니다. 실제로 안 나갔거나 확인을 잘못 눌렀으면 출고 취소로 스캔됨 상태로 되돌립니다.
+                제품 재고에서 빠졌습니다(구분 <b>출고</b>). 실제로 안 나갔거나 확인을 잘못 눌렀으면 출고 취소로 검수 완료
+                상태로 되돌립니다.
               </div>
             )}
             {status === 'CANCELLED' && (
@@ -675,17 +724,17 @@ export function InpiOutboundManageDetailPage() {
                   )}
                   {canPrintShip(status) && (
                     <button type="button" className="ghostButton" onClick={() => printShipmentSheet(detail)} disabled={isBusy}>
-                      출고지시서 출력
+                      {status === 'WAITING' ? '출고지시서 출력' : '지시서 다시 출력'}
                     </button>
                   )}
                   {canRevertScan(status) && (
                     <button type="button" className="ghostButton" onClick={handleRevertScan} disabled={isBusy}>
-                      스캔 취소 (잘못 찍음)
+                      {status === 'CHECKING' ? '스캔 취소 (처음부터 다시)' : '스캔 취소 (다시 검수)'}
                     </button>
                   )}
                   {canRevertShip(status) && (
                     <button type="button" className="ghostButton" onClick={handleRevertShip} disabled={isBusy}>
-                      출고 취소 (스캔됨으로)
+                      출고 취소 (검수 완료로)
                     </button>
                   )}
                   {canCancelShip(status) && (
