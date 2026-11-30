@@ -673,35 +673,12 @@
   color: var(--text-body, #5b6472);
 }
 
-.facilityHeaderCard .barcodeActionBtn {
-  height: 34px;
-  margin-left: auto;
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-heading, #14181f);
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-strong, #c7cdd5);
-  border-radius: 8px;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.facilityHeaderCard .barcodeActionBtn:hover:not(:disabled) {
-  background: var(--bg-subtle, #f4f6f8);
-  border-color: var(--text-muted, #9aa3b0);
-}
-
-.facilityHeaderCard .barcodeActionBtn:focus-visible,
 .facilityHeaderCard .facilityEmptyImageBtn:focus-visible,
 .facilityHeaderCard .facilityImageCol .file-drop-zone__btn:focus-visible {
   outline: 2px solid var(--primary, #17875f);
   outline-offset: 2px;
 }
 
-.facilityHeaderCard .barcodeActionBtn:disabled,
 .facilityHeaderCard .facilityEmptyImageBtn:disabled,
 .facilityHeaderCard .facilityImageCol .file-drop-zone__btn:disabled {
   opacity: 0.5;
@@ -980,10 +957,5 @@
 @media (max-width: 480px) {
   .facilityHeaderCard .detailGrid {
     grid-template-columns: 1fr;
-  }
-
-  .facilityHeaderCard .barcodeActionBtn {
-    width: 100%;
-    margin-left: 0;
   }
 }
