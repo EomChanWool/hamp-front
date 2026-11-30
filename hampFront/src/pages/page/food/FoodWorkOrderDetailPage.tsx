@@ -9,8 +9,11 @@ import Spinner from "@/components/common/Spinner";
 import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
 import { WorkOrderApi, type WorkOrderRoutingStepResponse, type WorkOrderRoutingStepMaterialResponse } from "@/api/WorkOrder";
 import { UserApi, type UserOptionResponse } from "@/api/User";
-import { SalesOrderApi, type SalesOrderStatusLineResponse } from "@/api/sales/SalesOrder";
-import { SalesOrderModal } from "@/components/modal/SalesOrderModal";
+import {
+  FoodWorkOrderLineEditor,
+  type EditorInitialLine,
+  type EditorResult,
+} from "@/pages/page/food/FoodWorkOrderLineEditor";
 import "@/pages/layout/Layout.css";
 import "@/pages/page/food/Food.css";
 
@@ -30,7 +33,8 @@ interface WorkOrderLine {
   itemCode: string;
   itemNm: string;
   instructQty: number;
-  unit: string;
+  unit: string; // 산출 품목 단위
+  inputUnit: string; // 투입량(=지시수량) 단위 - 백엔드가 안 주면 ""
 }
 
 interface WorkOrderMaster {
@@ -40,6 +44,7 @@ interface WorkOrderMaster {
   status: WorkOrderStatus;
   managerId: string;
   managerNm: string;
+  orderCode: string; // 연결 수주 (수주 하나 = 작업지시 하나)
   lines: WorkOrderLine[];
 }
 
@@ -69,6 +74,9 @@ const formatQty = (v: number | string | null | undefined) => {
   if (Number.isNaN(n)) return String(v);
   return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 };
+
+// 지시수량(=투입량) 단위: 투입 단위를 우선, 없으면 품목 단위
+const qtyUnitOf = (l: WorkOrderLine) => l.inputUnit || l.unit;
 
 // 자재들의 단위가 전부 같을 때만 그 단위를 반환 (섞여 있으면 빈 문자열)
 const getCommonUnit = (items: WorkOrderRoutingStepMaterialResponse[]) => {
@@ -274,15 +282,17 @@ export function FoodWorkOrderDetailPage() {
     status: "WAIT",
     managerId: "",
     managerNm: "",
+    orderCode: "",
     lines: [],
   };
   const [workOrder, setWorkOrder] = useState<WorkOrderMaster>(emptyMaster);
   const [editForm, setEditForm] = useState<WorkOrderMaster>(emptyMaster);
   const [isEditing, setIsEditing] = useState(false);
-  const [isSalesOrderModalOpen, setIsSalesOrderModalOpen] = useState(false);
 
-  // 지시수량 임시 저장소 (lineId 키) — 입력 중 리렌더로 포커스가 튀지 않게 ref 로 관리
-  const editQuantitiesRef = useRef<Record<string, number | "">>({});
+  // 수정 모드 라인 편집기 상태 (편집기가 계산해서 올려준다)
+  const [editorResult, setEditorResult] = useState<EditorResult | null>(null);
+  // 수정 시작할 때마다 편집기를 새로 마운트 (저장된 값으로 초기화)
+  const [editSession, setEditSession] = useState(0);
 
   // 조회 요청 순번 (이전 요청의 응답/에러가 최신 상태를 덮어쓰지 않게)
   const fetchSeqRef = useRef(0);
@@ -329,6 +339,21 @@ export function FoodWorkOrderDetailPage() {
       setRoutingStepsByLineId(routingMap);
       setExpandedRoutingLineId(null);
 
+      const lines: WorkOrderLine[] = (data.lines || []).map((l: any, idx: number) => ({
+        id: l.workOrderLineId ? String(l.workOrderLineId) : `line-${idx}`,
+        salesOrderLineId: l.salesOrderLineId || 0,
+        orderCode: l.orderCode || "",
+        lineId: `#${l.workOrderLineId}`,
+        bpCode: l.bpCode || "",
+        bpNm: l.bpNm || "",
+        dueDate: l.dueDate || "",
+        itemCode: l.itemCode || "",
+        itemNm: l.itemNm || "",
+        instructQty: Number(l.instructQty || 0),
+        unit: l.unit || "",
+        inputUnit: l.inputUnit || "",
+      }));
+
       const mapped: WorkOrderMaster = {
         workOrderNo: data.workId || workId,
         title: data.title || data.workName || "",
@@ -336,19 +361,9 @@ export function FoodWorkOrderDetailPage() {
         status: toStatus(data.status),
         managerId: data.managerId || "",
         managerNm: data.managerNm || "",
-        lines: (data.lines || []).map((l: any, idx: number) => ({
-          id: l.workOrderLineId ? String(l.workOrderLineId) : `line-${idx}`,
-          salesOrderLineId: l.salesOrderLineId || 0,
-          orderCode: l.orderCode || "",
-          lineId: `#${l.workOrderLineId}`,
-          bpCode: l.bpCode || "",
-          bpNm: l.bpNm || "",
-          dueDate: l.dueDate || "",
-          itemCode: l.itemCode || "",
-          itemNm: l.itemNm || "",
-          instructQty: Number(l.instructQty || 0),
-          unit: l.unit || "",
-        })),
+        // 헤더에 orderCode 가 없으면 첫 라인의 수주 코드로 대체
+        orderCode: data.orderCode || lines.find((l) => l.orderCode)?.orderCode || "",
+        lines,
       };
 
       setWorkOrder(mapped);
@@ -376,34 +391,51 @@ export function FoodWorkOrderDetailPage() {
   }, [fetchWorkOrderDetail]);
 
   // ---------- 수정 모드 ----------
+
+  /** 공정이 시작/완료된 라인 (수정 시 제외 불가) */
+  const isLineLocked = useCallback(
+    (lineId: string) => (routingStepsByLineId[lineId] ?? []).some((s) => s.done || s.inProgress),
+    [routingStepsByLineId],
+  );
+
+  /** 편집기 초기 라인 - 수정 시작 시점의 저장값 */
+  const editorInitialLines = useMemo<EditorInitialLine[]>(
+    () =>
+      workOrder.lines.map((l) => ({
+        salesOrderLineId: l.salesOrderLineId,
+        instructQty: l.instructQty,
+        itemCode: l.itemCode,
+        itemNm: l.itemNm,
+        unit: l.unit,
+        inputUnit: l.inputUnit || null,
+        locked: isLineLocked(l.id),
+      })),
+    [workOrder.lines, isLineLocked],
+  );
+
   const handleStartEdit = () => {
     setEditForm(workOrder);
-    const qtyMap: Record<string, number | ""> = {};
-    workOrder.lines.forEach((l) => {
-      qtyMap[l.id] = l.instructQty;
-    });
-    editQuantitiesRef.current = qtyMap;
+    setEditorResult(null);
+    setEditSession((n) => n + 1);
     setExpandedRoutingLineId(null);
     setFormError("");
     setIsEditing(true);
   };
 
   const handleCancelEdit = () => {
+    if (editorResult?.dirty && !window.confirm("변경한 라인 내용이 사라집니다. 수정을 취소할까요?")) return;
     setIsEditing(false);
     setEditForm(workOrder);
+    setEditorResult(null);
     setFormError("");
-    editQuantitiesRef.current = {};
   };
 
   const validateEditForm = (): string => {
     if (!editForm.workDate) return "작업일자를 입력해 주세요.";
     if (!editForm.managerId) return "담당자를 선택해 주세요.";
-    if (editForm.lines.length === 0) return "수주라인을 최소 1개 이상 추가해야 합니다.";
-    for (const line of editForm.lines) {
-      const qty = Number(editQuantitiesRef.current[line.id] ?? line.instructQty);
-      if (!Number.isFinite(qty) || qty <= 0) return `${line.itemNm}: 지시수량은 0보다 큰 숫자를 입력해 주세요.`;
-      if (!Number.isInteger(qty)) return `${line.itemNm}: 지시수량은 정수로 입력해 주세요.`;
-    }
+    if (!editForm.orderCode) return "연결된 수주를 찾을 수 없어 라인을 저장할 수 없습니다.";
+    if (!editorResult) return "작업지시 라인을 불러오는 중입니다.";
+    if (editorResult.error) return editorResult.error;
     return "";
   };
 
@@ -411,7 +443,7 @@ export function FoodWorkOrderDetailPage() {
     if (isBusy) return;
     const error = validateEditForm();
     setFormError(error);
-    if (error) return;
+    if (error || !editorResult) return;
 
     setIsBusy(true);
     try {
@@ -419,13 +451,11 @@ export function FoodWorkOrderDetailPage() {
         workDate: editForm.workDate,
         status: editForm.status,
         managerId: editForm.managerId,
-        lines: editForm.lines.map((l) => ({
-          salesOrderLineId: l.salesOrderLineId,
-          instructQty: Number(editQuantitiesRef.current[l.id] ?? l.instructQty) || 0,
-        })),
+        lines: editorResult.lines, // 투입량(=지시수량), 소수 3자리까지
       };
       await WorkOrderApi.update(editForm.workOrderNo, payload);
       setIsEditing(false);
+      setEditorResult(null);
       window.alert("수정되었습니다.");
       await fetchWorkOrderDetail();
     } catch (err) {
@@ -452,58 +482,12 @@ export function FoodWorkOrderDetailPage() {
     }
   };
 
-  const handleDeleteLine = useCallback((lineId: string) => {
-    delete editQuantitiesRef.current[lineId];
-    setEditForm((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.id !== lineId) }));
-  }, []);
-
-  const handleSelectSalesOrderLine = (selectedLine: SalesOrderStatusLineResponse) => {
-    const newId = `line-${Date.now()}`;
-    const defaultQty = Number(selectedLine.orderQty || 0);
-    editQuantitiesRef.current[newId] = defaultQty;
-
-    const newLine: WorkOrderLine = {
-      id: newId,
-      salesOrderLineId: selectedLine.salesOrderLineId,
-      orderCode: selectedLine.orderCode,
-      lineId: `#NEW-${editForm.lines.length + 1}`,
-      itemCode: selectedLine.itemCode,
-      itemNm: selectedLine.itemNm,
-      instructQty: defaultQty,
-      unit: (selectedLine as any).unit || "",
-    };
-
-    setEditForm((prev) => ({ ...prev, lines: [...prev.lines, newLine] }));
-
-    // 수주라인 목록 응답에는 거래처·납기일자가 없어 수주 상세로 채운다.
-    SalesOrderApi.getDetail(selectedLine.orderCode)
-      .then((res) => {
-        const order = res.data;
-        if (!order) return;
-        setEditForm((prev) => ({
-          ...prev,
-          lines: prev.lines.map((l) =>
-            l.id === newId
-              ? { ...l, bpCode: order.bpCode ?? "", bpNm: order.bpNm ?? "", dueDate: order.dueDate ?? "" }
-              : l,
-          ),
-        }));
-      })
-      .catch((error) => {
-        console.error("수주 정보 조회 실패:", error);
-        window.alert("수주 정보를 불러오지 못했습니다.");
-      });
-  };
-
   // 행 터치/클릭 → 공정순서도 아코디언
   const handleRowClick = (line: WorkOrderLine, event: MouseEvent<HTMLTableRowElement>) => {
-    if (isEditing) return;
     const target = event.target as HTMLElement;
     if (target.closest("input, button, select, a, label")) return;
     setExpandedRoutingLineId((prev) => (prev === line.id ? null : line.id));
   };
-
-  const activeLines = isEditing ? editForm.lines : workOrder.lines;
 
   // ---------- 파생 값 ----------
   const managerOptions = useMemo<SelectBoxOption[]>(
@@ -524,15 +508,19 @@ export function FoodWorkOrderDetailPage() {
     return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
   }, [workOrder.lines, routingStepsByLineId]);
 
-  // 단위별 지시수량 합계 (예: 1,200 kg · 30 EA)
+  // 단위별 지시수량 합계 (예: 268.7 kg · 30 kg)
   const qtyByUnitText = useMemo(() => {
     const map = new Map<string, number>();
-    workOrder.lines.forEach((l) => map.set(l.unit, (map.get(l.unit) ?? 0) + (l.instructQty || 0)));
+    workOrder.lines.forEach((l) => {
+      const u = qtyUnitOf(l);
+      map.set(u, (map.get(u) ?? 0) + (l.instructQty || 0));
+    });
     return Array.from(map.entries())
       .map(([unit, qty]) => `${formatQty(qty)}${unit ? ` ${unit}` : ""}`)
       .join(" · ");
   }, [workOrder.lines]);
 
+  // 읽기 모드 테이블 (수정은 아래 라인 편집기에서)
   const columns = useMemo<ColumnDef<WorkOrderLine>[]>(
     () => [
       {
@@ -567,9 +555,7 @@ export function FoodWorkOrderDetailPage() {
                 {line.itemNm}
                 {line.itemCode && <span className="food-cell-item-code">({line.itemCode})</span>}
               </span>
-              {!isEditing && (
-                <ChevronDownIcon className={`food-item-chevron ${isExpanded ? "is-open" : ""}`} aria-hidden="true" />
-              )}
+              <ChevronDownIcon className={`food-item-chevron ${isExpanded ? "is-open" : ""}`} aria-hidden="true" />
             </div>
           );
         },
@@ -581,54 +567,19 @@ export function FoodWorkOrderDetailPage() {
       },
       {
         accessorKey: "instructQty",
-        header: "지시수량",
+        header: "지시수량(투입량)",
         cell: ({ row }) => {
           const item = row.original;
           return (
-            <div className="food-qty-unit-wrapper">
-              {isEditing ? (
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  className="formInput fwd-qtyInput"
-                  aria-label={`${item.itemNm} 지시수량`}
-                  defaultValue={editQuantitiesRef.current[item.id] ?? item.instructQty}
-                  onChange={(e) => {
-                    editQuantitiesRef.current[item.id] = e.target.value === "" ? "" : Number(e.target.value);
-                  }}
-                />
-              ) : (
-                <div className="food-cell-qty">{Number(item.instructQty ?? 0).toLocaleString()}</div>
-              )}
-              <span className="food-qty-unit">{item.unit || ""}</span>
+            <div className="food-cell-qty-readonly">
+              <span className="food-cell-qty">{formatQty(item.instructQty ?? 0)}</span>
+              <span className="food-qty-unit">{qtyUnitOf(item)}</span>
             </div>
           );
         },
       },
-      ...(isEditing
-        ? [
-            {
-              id: "manage",
-              header: "관리",
-              cell: ({ row }: { row: { original: WorkOrderLine } }) => (
-                <div className="food-cell-center">
-                  <button
-                    type="button"
-                    className="fwd-lineRemove"
-                    onClick={() => handleDeleteLine(row.original.id)}
-                  >
-                    삭제
-                  </button>
-                </div>
-              ),
-              meta: { width: "110px" },
-            } as ColumnDef<WorkOrderLine>,
-          ]
-        : []),
     ],
-    [isEditing, expandedRoutingLineId, handleDeleteLine],
+    [expandedRoutingLineId],
   );
 
   // ==========================================
@@ -699,12 +650,18 @@ export function FoodWorkOrderDetailPage() {
       : ""
     : workOrder.managerNm || workOrder.managerId;
 
+  // 저장을 한 번 시도한 뒤에는 고칠 때마다 오류 문구를 다시 계산한다 (고치면 바로 사라지게)
+  const liveError = formError ? validateEditForm() : "";
+
   const summaryRows: { label: string; value: string }[] = [
     { label: "작업일자", value: isEditing ? editForm.workDate : workOrder.workDate },
     { label: "상태", value: STATUS_META[isEditing ? editForm.status : status].label },
     { label: "담당자", value: managerText },
-    { label: "라인 수", value: `${activeLines.length}건` },
-    { label: "지시수량", value: qtyByUnitText },
+    {
+      label: "라인 수",
+      value: isEditing ? (editorResult?.ready ? `${editorResult.activeCount}건` : "") : `${workOrder.lines.length}건`,
+    },
+    { label: "지시수량", value: isEditing ? (editorResult?.ready ? editorResult.qtyText : "") : qtyByUnitText },
     {
       label: "공정 진행",
       value: routingProgress.total ? `${routingProgress.done}/${routingProgress.total} (${routingProgress.pct}%)` : "",
@@ -751,31 +708,38 @@ export function FoodWorkOrderDetailPage() {
                   <h2 className="formCardTitle">작업지시 라인</h2>
                   <p className="formCardDesc">
                     {isEditing
-                      ? "수주라인을 추가·삭제하고 지시수량을 고칠 수 있습니다. 저장을 눌러야 반영됩니다."
+                      ? "수주에 배분된 라인 기준으로 투입량(= 지시수량)을 고칩니다. 라인은 ‘포함 / 제외’로 추가·삭제하며, 저장을 눌러야 반영됩니다."
                       : "행을 누르면 해당 품목의 공정순서도(투입·산출 실적, 자재)가 펼쳐집니다."}
                   </p>
                 </div>
-                {isEditing && (
-                  <button
-                    type="button"
-                    className="primaryButton fwd-addBtn"
-                    onClick={() => setIsSalesOrderModalOpen(true)}
-                    disabled={isBusy}
-                  >
-                    + 수주라인 추가
-                  </button>
-                )}
               </div>
 
-              <CusTable
-                data={activeLines}
-                columns={columns}
-                noDataMessage="등록된 작업지시 라인이 없습니다."
-                getRowId={(line) => line.id}
-                onRowClick={!isEditing ? handleRowClick : undefined}
-                expandedRowId={!isEditing ? expandedRoutingLineId : null}
-                renderExpandedRow={(line) => <RoutingTimeline steps={routingStepsByLineId[line.id] ?? []} />}
-              />
+              {isEditing ? (
+                editForm.orderCode ? (
+                  <FoodWorkOrderLineEditor
+                    key={editSession}
+                    orderCode={editForm.orderCode}
+                    initialLines={editorInitialLines}
+                    disabled={isBusy}
+                    showErrors={!!formError}
+                    onChange={setEditorResult}
+                  />
+                ) : (
+                  <p className="fwd-formError">
+                    연결된 수주를 찾을 수 없어 라인을 수정할 수 없습니다. (작업일자·상태·담당자만 확인 가능)
+                  </p>
+                )
+              ) : (
+                <CusTable
+                  data={workOrder.lines}
+                  columns={columns}
+                  noDataMessage="등록된 작업지시 라인이 없습니다."
+                  getRowId={(line) => line.id}
+                  onRowClick={handleRowClick}
+                  expandedRowId={expandedRoutingLineId}
+                  renderExpandedRow={(line) => <RoutingTimeline steps={routingStepsByLineId[line.id] ?? []} />}
+                />
+              )}
             </section>
 
             {/* 지시 내용 */}
@@ -803,7 +767,7 @@ export function FoodWorkOrderDetailPage() {
                       className="formInput"
                       value={editForm.workDate}
                       disabled={isBusy}
-                      aria-invalid={(!!formError && !editForm.workDate) || undefined}
+                      aria-invalid={(!!liveError && !editForm.workDate) || undefined}
                       onChange={(e) => setEditForm((prev) => ({ ...prev, workDate: e.target.value }))}
                     />
                   </div>
@@ -885,9 +849,13 @@ export function FoodWorkOrderDetailPage() {
               <div className="fwd-info is-warn">납기 대비 지연된 작업지시입니다. 공정순서도에서 멈춘 공정을 확인하세요.</div>
             )}
 
-            {formError && (
+            {isEditing && editorResult?.dirty && !liveError && (
+              <div className="fwd-info">라인 투입량이 변경되었습니다. 저장을 눌러야 반영됩니다.</div>
+            )}
+
+            {liveError && (
               <p className="fwd-formError" role="alert">
-                {formError}
+                {liveError}
               </p>
             )}
 
@@ -918,12 +886,6 @@ export function FoodWorkOrderDetailPage() {
           </aside>
         </div>
       </div>
-
-      <SalesOrderModal
-        isOpen={isSalesOrderModalOpen}
-        onClose={() => setIsSalesOrderModalOpen(false)}
-        onSelect={handleSelectSalesOrderLine}
-      />
     </section>
   );
 }
