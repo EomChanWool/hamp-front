@@ -3,10 +3,12 @@
 
    [규격] 지브라 라벨 100mm x 100mm  (가로 x 세로)
 
-   [레이아웃]  위 → 아래 :  텍스트(제목 + 이름/수량 한 줄) / QR(가운데) / 바코드
+   [레이아웃]  위 → 아래 :  제목(+배지) / 안내 줄 / 이름·수량 한 줄 / 바코드
 
    - @page label 에 라벨 크기 + margin 0 → 크롬 머리글/바닥글이 그려질 자리가 없어짐
    - 인쇄 시 그리드를 풀고 "카드 1개 = 페이지 1장"
+   - 페이지 나눔은 break-before 방식 (첫 출력 카드만 제외)
+     → "고른 라벨만" 인쇄로 중간 카드가 빠져도 빈 페이지가 생기지 않음
    - 카드 높이를 라벨보다 0.5mm 작게 잡아 빈 페이지 방지
    - 카드 내용은 높이 고정 + overflow hidden 으로 쪽 분리 차단
 
@@ -18,13 +20,12 @@
    [크롬 인쇄창] 여백 "없음" / 배율 100% / "머리글 및 바닥글" 체크 해제
 
    [증상별 조정표]
-   - 2장으로 나뉨            → 드라이버 용지 100x100 확인 → --label-barcode-h, --label-qr-size 줄이기 → 글자 크기, --label-pad-y 줄이기
+   - 2장으로 나뉨            → 드라이버 용지 100x100 확인 → --label-barcode-h 줄이기 → 글자 크기, --label-pad-y 줄이기
    - 아래쪽이 잘림           → --label-barcode-h 를 가장 먼저 줄임
    - 내용이 위쪽에 몰림      → --label-pad-y 키움
    - 좌우 잘림/치우침        → --label-pad-x, 드라이버 용지 가로 확인
    - 빈 라벨이 1장 더 나옴   → 카드 높이 보정값(0.5mm)을 1mm 로
    - 바코드가 안 읽힘        → TSX 의 Barcode width 값을 키움 / --label-barcode-h 키움
-   - QR 이 안 읽힘           → --label-qr-size 키움 (최소 25mm 권장), QR 값이 너무 길면 짧게
    - 이름이 너무 많이 잘림   → .label-card__name 의 line-clamp 를 2 로 (높이 약 5.5mm 추가 필요)
    - 머리글/바닥글이 나옴    → 크롬 인쇄창에서 체크 해제 (CSS 로 완전 차단 불가)
    ========================================================================== */
@@ -42,18 +43,22 @@
   --label-pad-y: 4mm;
 
   /* 글자 크기 */
-  --label-font-title: 14pt;
-  --label-font-body: 11pt;
-  --label-font-qty: 11pt;
+  --label-font-title: 18pt;
+  --label-font-badge: 13pt;
+  --label-font-sub: 10pt;
+  --label-font-body: 13pt;
+  --label-font-qty: 13pt;
+  --label-font-qty-strong: 20pt;
 
-  /* QR 한 변 길이 (정사각형, 흰 여백 1mm 는 별도) */
-  --label-qr-size: 30mm;
-
-  /* 바코드 영역 높이 */
-  --label-barcode-h: 26mm;
+  /* 바코드 영역 높이 (QR 이 빠져서 넉넉하게) */
+  --label-barcode-h: 38mm;
 
   /* 각 블록 사이 간격 */
-  --label-gap: 2mm;
+  --label-gap: 3mm;
+
+  /* 화면 미리보기 라벨 색 (실물 라벨처럼 다크모드에서도 흰 바탕) */
+  --label-ink: #111111;
+  --label-ink-soft: #4b5563;
 }
 
 
@@ -64,19 +69,21 @@
 .label-modal__overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: rgba(15, 23, 42, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1100;
+  padding: 16px;
 }
 
 .label-modal {
   background-color: #f8fafc;
-  width: 850px;
-  max-width: 95vw;
-  max-height: 85vh;
-  border-radius: 12px;
+  width: 820px;
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -89,7 +96,7 @@
 }
 
 .label-modal__header {
-  padding: 20px 24px;
+  padding: 18px 22px;
   background-color: #ffffff;
   display: flex;
   justify-content: space-between;
@@ -99,10 +106,15 @@
   gap: 10px;
 }
 
+.label-modal__heading {
+  min-width: 0;
+}
+
 .label-modal__title {
   margin: 0 0 4px 0;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
+  color: #0f172a;
 }
 
 .label-modal__subtitle {
@@ -122,40 +134,203 @@
   padding: 6px 14px;
 }
 
+/* 출력 범위 (selectable) */
+.label-modal__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 22px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.label-modal__range {
+  display: flex;
+  gap: 8px;
+}
+
+.label-modal__range label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.label-modal__range input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary, #57d3a1);
+  box-shadow: none;
+}
+
+.label-modal__range label:has(input:checked) {
+  border-color: var(--primary, #57d3a1);
+  background-color: var(--primary-light, #dff7ec);
+}
+
+.label-modal__range label:has(input:focus-visible) {
+  outline: 2px solid var(--primary, #57d3a1);
+  outline-offset: 2px;
+}
+
+.label-modal__pickActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.label-modal__linkBtn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--blue, #2563eb);
+  cursor: pointer;
+}
+
+.label-modal__linkBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .label-modal__body {
-  padding: 24px;
+  padding: 20px 22px;
   overflow-y: auto;
   flex: 1;
 }
 
 .label-modal__grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
   justify-content: center;
 }
 
 .label-modal__grid--single {
   grid-template-columns: 1fr;
-  max-width: 400px;
+  max-width: 380px;
   margin: 0 auto;
 }
 
-/* ---- 라벨 카드 (화면 미리보기) ---- */
+.label-modal__note {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  background-color: #e9f0fa;
+  color: #2a5da8;
+}
+
+/* ---- 라벨 카드 (화면 미리보기: 실물 라벨처럼) ---- */
 
 .label-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   background-color: #ffffff;
-  border: 1px dashed #cbd5e1;
-  border-radius: 8px;
-  padding: 20px;
+  border: 1.5px solid var(--label-ink);
+  border-radius: 6px;
+  padding: 14px 16px;
+  color: var(--label-ink);
+  transition: opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.label-card--pickable {
+  cursor: pointer;
+}
+
+.label-card--pickable:focus-visible {
+  outline: 2px solid var(--primary, #57d3a1);
+  outline-offset: 2px;
+}
+
+.label-card.is-excluded {
+  opacity: 0.32;
+}
+
+.label-card.is-picked {
+  box-shadow: 0 0 0 3px var(--primary, #57d3a1);
+}
+
+/* 고른 카드 체크 표시 */
+.label-card--pickable::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background-color: #cbd5e1;
+}
+
+.label-card.is-picked::after {
+  background: var(--primary, #57d3a1)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+}
+
+.label-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
 }
 
 .label-card__title {
-  font-size: 14px;
+  min-width: 0;
+  font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 4px;
+  color: var(--label-ink);
   word-break: break-all;
+}
+
+.label-card__badge {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--label-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.label-card__sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--label-ink-soft);
+  min-width: 0;
+}
+
+.label-card__subLeft {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label-card__subRight {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 /* 이름(좌) + 수량(우) 한 줄 */
@@ -164,15 +339,14 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
 }
 
 .label-card__name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
-  color: #334155;
+  color: var(--label-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -180,46 +354,31 @@
 
 .label-card__code {
   font-weight: 400;
-  color: #64748b;
+  color: var(--label-ink-soft);
 }
 
 .label-card__qty {
   flex: 0 0 auto;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--label-ink);
   white-space: nowrap;
 }
 
 .label-card__qty strong {
-  font-weight: 700;
-}
-
-/* QR: 가운데 정렬, 다크모드에서도 인식되도록 항상 흰 배경 + 여백(quiet zone) */
-.label-card__qr {
-  width: 120px;
-  height: 120px;
-  margin: 0 auto 10px;
-  padding: 6px;
-  box-sizing: border-box;
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 4px;
-}
-
-.label-card__qr svg {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .label-card__barcode {
+  padding-top: 6px;
   border-top: 1px dashed #cbd5e1;
-  padding-top: 8px;
 }
 
 .label-card__barcode svg {
   /* 짧은 바코드도 카드 가로폭만큼 늘어남 */
+  display: block;
   width: 100% !important;
   height: auto;
 }
@@ -229,46 +388,54 @@
    반응형
    ========================================== */
 
-@media (max-width: 1024px) {
-  .label-modal__body {
-    padding: 20px;
-  }
-}
-
 @media (max-width: 640px) {
   .label-modal__grid {
     grid-template-columns: 1fr;
   }
 
-  .label-modal__header {
-    padding: 16px 18px;
+  .label-modal__header,
+  .label-modal__toolbar {
+    padding: 14px 16px;
   }
 
   .label-modal__title {
-    font-size: 17px;
+    font-size: 16px;
   }
 
   .label-modal__body {
     padding: 16px;
   }
 
+  .label-modal__range {
+    width: 100%;
+  }
+
+  .label-modal__range label {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .label-modal,
   .label-card {
-    padding: 16px;
+    transition: none;
   }
 }
 
 
 /* ==========================================
-   다크모드
+   다크모드 (모달 틀만 바꾸고, 라벨 카드는 실물처럼 흰 바탕 유지)
    ========================================== */
 
 [data-theme="dark"] .label-modal {
   background-color: var(--bg-app);
-  border: 1px solid var(--border);
+  border-color: var(--border);
   box-shadow: var(--shadow);
 }
 
-[data-theme="dark"] .label-modal__header {
+[data-theme="dark"] .label-modal__header,
+[data-theme="dark"] .label-modal__toolbar {
   background-color: var(--bg-card);
   border-bottom-color: var(--border);
 }
@@ -277,33 +444,33 @@
   color: var(--text-heading);
 }
 
-[data-theme="dark"] .label-modal__subtitle {
+[data-theme="dark"] .label-modal__subtitle,
+[data-theme="dark"] .label-modal__pickActions {
   color: var(--text-muted);
 }
 
-[data-theme="dark"] .label-card {
-  background-color: var(--bg-card);
+[data-theme="dark"] .label-modal__range label {
+  background-color: var(--bg-subtle);
   border-color: var(--border);
-}
-
-[data-theme="dark"] .label-card__title {
   color: var(--text-heading);
 }
 
-[data-theme="dark"] .label-card__name {
-  color: var(--text-body);
+[data-theme="dark"] .label-modal__range label:has(input:checked) {
+  border-color: var(--primary);
+  background-color: var(--primary-light);
 }
 
-[data-theme="dark"] .label-card__code {
-  color: var(--text-muted);
+[data-theme="dark"] .label-modal__note {
+  background-color: rgba(96, 140, 230, 0.18);
+  color: #a9c4ff;
 }
 
-[data-theme="dark"] .label-card__qty {
-  color: var(--text-main);
+[data-theme="dark"] .label-card {
+  border-color: transparent;
 }
 
-[data-theme="dark"] .label-card__barcode {
-  border-top-color: var(--border);
+[data-theme="dark"] .label-card--pickable::after {
+  border-color: var(--bg-app);
 }
 
 
@@ -375,8 +542,10 @@
     overflow: visible !important;
   }
 
-  /* 3. 모달 헤더(제목/버튼) 인쇄 제외 */
-  .label-modal__header {
+  /* 3. 모달 헤더 / 출력 범위 / 안내 문구 인쇄 제외 */
+  .label-modal__header,
+  .label-modal__toolbar,
+  .label-modal__note {
     display: none !important;
   }
 
@@ -394,6 +563,11 @@
     gap: 0 !important;
   }
 
+  /* 고르지 않은 라벨은 인쇄하지 않음 */
+  .label-card.is-excluded {
+    display: none !important;
+  }
+
   /* 5. 라벨 카드: 크기 고정 + 넘치면 잘림 + 카드마다 새 페이지 */
   .label-card {
     page: label;
@@ -406,36 +580,66 @@
     overflow: hidden !important;
     border: none !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
     background-color: #ffffff !important;
     color: #000000 !important;
 
     display: flex !important;
     flex-direction: column !important;
     justify-content: center !important;
+    gap: 0 !important;
 
-    break-after: page;
-    page-break-after: always;
+    /* 앞에서 끊는 방식: 첫 출력 카드만 끊지 않음 → 마지막 빈 페이지 없음 */
+    break-before: page;
+    page-break-before: always;
+    break-after: auto;
+    page-break-after: auto;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  /* 마지막 라벨 뒤 빈 페이지 방지 */
-  .label-card:last-child {
-    break-after: auto;
-    page-break-after: auto;
+  .label-card.is-print-first {
+    break-before: auto;
+    page-break-before: auto;
   }
 
-  /* 라벨 내부 글자 (크기는 :root 변수로 조정) */
+  .label-card::after {
+    display: none !important;
+  }
+
+  /* 제목 + 배지 */
+  .label-card .label-card__head {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: baseline !important;
+    gap: 3mm !important;
+    margin-bottom: 1mm !important;
+  }
+
   .label-card .label-card__title {
+    min-width: 0 !important;
     font-size: var(--label-font-title) !important;
     line-height: 1.2 !important;
-    margin-bottom: 1mm !important;
     color: #000000 !important;
     /* 제목은 1줄 고정 (넘치면 …) */
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     word-break: normal !important;
+  }
+
+  .label-card .label-card__badge {
+    font-size: var(--label-font-badge) !important;
+    color: #000000 !important;
+  }
+
+  /* 작은 안내 줄 */
+  .label-card .label-card__sub {
+    font-size: var(--label-font-sub) !important;
+    line-height: 1.2 !important;
+    color: #000000 !important;
+    margin-bottom: 1.5mm !important;
   }
 
   /* 이름(좌) + 수량(우) 한 줄 */
@@ -472,24 +676,8 @@
     color: #000000 !important;
   }
 
-  /* QR: 가운데 + 크기 고정 (흰 여백 1mm 가 quiet zone 역할) */
-  .label-card .label-card__qr {
-    flex: 0 0 auto !important;
-    box-sizing: border-box !important;
-    width: calc(var(--label-qr-size) + 2mm) !important;
-    height: calc(var(--label-qr-size) + 2mm) !important;
-    margin: 0 auto var(--label-gap) !important;
-    padding: 1mm !important;
-    border: none !important;
-    border-radius: 0 !important;
-    background-color: #ffffff !important;
-  }
-
-  .label-card .label-card__qr svg {
-    display: block !important;
-    visibility: visible !important;
-    width: var(--label-qr-size) !important;
-    height: var(--label-qr-size) !important;
+  .label-card .label-card__qty strong {
+    font-size: var(--label-font-qty-strong) !important;
   }
 
   /* 바코드: 화면용 height:auto 는 라벨 높이를 넘기기 쉬워 인쇄 시 높이 고정 */
@@ -497,6 +685,7 @@
     flex: 0 0 auto !important;
     border-top: none !important;
     padding-top: 0 !important;
+    margin-bottom: 0 !important;
   }
 
   .label-card .label-card__barcode svg {
