@@ -622,11 +622,22 @@ export interface WorkPretreatmentCompleteRequest {
   semiSeedQty: number;
 }
 
+/**
+ * 입고라벨 스캔 실패 시 백엔드 에러 코드(ApiResponse.code) → 화면 안내 문구.
+ * 모르는 코드면 서버 message 를 그대로 보여준다.
+ */
+export const WORK_PRETREATMENT_SCAN_ERROR_MESSAGE: Record<string, string> = {
+  WORK_PRETREATMENT_RECEIPT_ALREADY_USED: '이미 스캔(사용)된 입고라벨입니다.',
+  INVALID_BARCODE: '입고라벨 형식이 올바르지 않습니다.',
+  WORK_PRETREATMENT_RECEIPT_ORDER_MISMATCH: '이 작업지시의 수주와 다른 입고건입니다.',
+  WORK_PRETREATMENT_RECEIPT_ITEM_NOT_IN_LINES: '이 작업지시에 없는 품목의 입고건입니다.',
+};
+
 const WORK_PT_BASE = '/work-performances';
 const enc = encodeURIComponent;
 
 export const WorkPretreatmentApi = {
-  /** 전처리 대기중/작업중 작업지시 목록: GET /work-performances/pretreatment?status= */
+  /** 전처리 대기중/작업중 작업지시 목록 */
   getList: async (status: string) => {
     const res = await apiClient.get<ApiResponse<WorkPretreatmentListItemResponse[]>>(`${WORK_PT_BASE}/pretreatment`, {
       params: { status },
@@ -634,7 +645,7 @@ export const WorkPretreatmentApi = {
     return res.data;
   },
 
-  /** 전처리 작업지시 단건 조회: GET /work-performances/pretreatment/{workId} */
+  /** 전처리 작업지시 단건 조회 */
   getDetail: async (workId: string) => {
     const res = await apiClient.get<ApiResponse<WorkPretreatmentDetailResponse>>(
       `${WORK_PT_BASE}/pretreatment/${enc(workId)}`,
@@ -642,7 +653,7 @@ export const WorkPretreatmentApi = {
     return res.data;
   },
 
-  /** 입고라벨 스캔: POST /work-performances/{workId}/pretreatment/scan-receipt */
+  /** 입고라벨 스캔 */
   scanReceipt: async (workId: string, code: string) => {
     // QR/키보드 입력 끝에 공백·개행이 섞여 들어오는 경우가 있어 trim
     const body: WorkPretreatmentScanReceiptRequest = { code: code.trim() };
@@ -653,15 +664,18 @@ export const WorkPretreatmentApi = {
     return res.data;
   },
 
-  /** 전처리 작업시작: POST /work-performances/{workId}/pretreatment/start */
+  /**
+   * 전처리 작업시작
+   * 성공하면 상태가 WAITING → PROGRESS 로 바뀐다. (응답 data 는 Void)
+   */
   start: async (workId: string) => {
-    const res = await apiClient.post<ApiResponse<string>>(`${WORK_PT_BASE}/${enc(workId)}/pretreatment/start`);
+    const res = await apiClient.post<ApiResponse<unknown>>(`${WORK_PT_BASE}/${enc(workId)}/pretreatment/start`);
     return res.data;
   },
 
-  /** 전처리 작업완료 (계량 결과 입력): POST /work-performances/{workId}/pretreatment/complete */
+  /** 전처리 작업완료 (계량 결과 입력) */
   complete: async (workId: string, req: WorkPretreatmentCompleteRequest) => {
-    const res = await apiClient.post<ApiResponse<string>>(`${WORK_PT_BASE}/${enc(workId)}/pretreatment/complete`, req);
+    const res = await apiClient.post<ApiResponse<unknown>>(`${WORK_PT_BASE}/${enc(workId)}/pretreatment/complete`, req);
     return res.data;
   },
 };
