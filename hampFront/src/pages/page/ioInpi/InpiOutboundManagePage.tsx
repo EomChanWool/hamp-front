@@ -15,6 +15,7 @@ import { FiberShipmentApi, type FiberShipmentResponse } from '@/api/ioInpi/Fiber
 import { fmtKg, getErrorMessage } from '@/utils/fiberWorkOrder'
 import { todayString } from '@/utils/fiberSalesOrderAllocation'
 import {
+  FIBER_SHIP_STATUS_BAR,
   FIBER_SHIP_STATUS_LABEL,
   FIBER_SHIP_STATUS_OPTIONS,
   FIBER_SHIP_STATUS_TONE,
@@ -28,10 +29,38 @@ import '@/App.css'
 
 const LIST_PATH = '/io/inpi-outbound-manage'
 const PAGE_SIZE = 10
-/** 출고 확인 대기 패널은 한 번에 이만큼만 (현장 스캔 건은 많지 않음) */
+/** 출고 확인 대기 패널은 한 번에 이만큼만 (현장 검수 완료 건은 많지 않음) */
 const SCANNED_SIZE = 100
+/** 현장 검수 중 띠 (보통 1장) */
+const CHECKING_SIZE = 5
+/** 검수 중 / 확인 대기 패널 자동 새로고침 간격 */
+const LIVE_POLL_MS = 15000
+/** PC 대체 스캔 기록 표시 개수 */
+const SCAN_LOG_MAX = 8
 
 const TABS = [{ label: '전체', value: '' }, ...FIBER_SHIP_STATUS_OPTIONS]
+
+/** 포장 확인 진행 (확인 / 전체) */
+function PackageProgress({ checked, total, status }: { checked: number; total: number; status: string }) {
+  const pct = total ? Math.min(100, (checked / total) * 100) : 0
+  return (
+    <span className="fsh-pg">
+      <span className="fsh-ckBar is-sm">
+        <span style={{ width: `${pct}%`, background: FIBER_SHIP_STATUS_BAR[status] }} />
+      </span>
+      {checked} / {total}
+    </span>
+  )
+}
+
+type ScanLog = { key: number; ok: boolean; code: string; message: string; detail: string; at: string }
+
+/** 스캔 결과 구분 라벨 */
+const SCAN_ACTION_LABEL: Record<string, string> = {
+  CHECK_STARTED: '검수 시작',
+  PACKAGE_CHECKED: '포대 확인',
+  CHECK_FINISHED: '검수 완료',
+}
 
 export function InpiOutboundManagePage() {
   const navigate = useNavigate()
@@ -43,12 +72,16 @@ export function InpiOutboundManagePage() {
   const [isLoading, setIsLoading] = useState(false)
   const [isReady, setIsReady] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [liveTick, setLiveTick] = useState(0)
 
   const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null)
   const [bpOptions, setBpOptions] = useState<BusinessPartnerOptionResponse[]>([])
   const [userOptions, setUserOptions] = useState<UserOptionResponse[]>([])
 
-  // 출고 확인 대기 (현장에서 스캔된 지시서)
+  // 현장 검수 중 (지시서 바코드를 찍고 포대를 찍는 중)
+  const [checking, setChecking] = useState<FiberShipmentResponse[]>([])
+
+  // 출고 확인 대기 (현장 검수를 마친 지시서)
   const [scanned, setScanned] = useState<FiberShipmentResponse[]>([])
   const [isScannedLoading, setIsScannedLoading] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -57,6 +90,8 @@ export function InpiOutboundManagePage() {
   // PC 대체 스캔 입력
   const [scanCode, setScanCode] = useState('')
   const [isScanning, setIsScanning] = useState(false)
+  const [scanLog, setScanLog] = useState<ScanLog[]>([])
+  const scanInputRef = useRef<HTMLInputElement>(null)
 
   const { sorting, sortParams, handleSortingChange } = useTableSorting()
   const today = todayString()
@@ -216,7 +251,32 @@ export function InpiOutboundManagePage() {
     }
   }, [isReady, baseParams, refreshKey])
 
-  // 출고 확인 대기 (검색 조건과 무관하게 스캔됨 전체, 스캔 순)
+  // 현장 검수 중 / 출고 확인 대기 - 현장 진행을 따라가도록 주기적으로 다시 읽는다 (화면이 보일 때만)
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setLiveTick((t) => t + 1)
+    }, LIVE_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  // 현장 검수 중 (검색 조건과 무관)
+  useEffect(() => {
+    let ignore = false
+    FiberShipmentApi.getList({ status: 'CHECKING', page: 0, size: CHECKING_SIZE, sort: 'updatedAt,desc' })
+      .then((res) => {
+        if (!ignore) setChecking(res.data?.content ?? [])
+      })
+      .catch((error) => {
+        if (ignore) return
+        console.error('현장 검수 중 목록 조회 실패:', error)
+        setChecking([])
+      })
+    return () => {
+      ignore = true
+    }
+  }, [refreshKey, liveTick])
+
+  // 출고 확인 대기 (검색 조건과 무관하게 검수 완료 전체, 검수 마감 순)
   useEffect(() => {
     let ignore = false
     setIsScannedLoading(true)
@@ -239,7 +299,7 @@ export function InpiOutboundManagePage() {
     return () => {
       ignore = true
     }
-  }, [refreshKey])
+  }, [refreshKey, liveTick])
 
   const refresh = () => setRefreshKey((key) => key + 1)
 
@@ -309,7 +369,7 @@ export function InpiOutboundManagePage() {
     if (ids.length === 0 || isBusy) return
     const ok = window.confirm(
       `${ids.join(', ')}\n(${ids.length}건 · ${fmtKg(selectedQty)} kg)를 출고 처리할까요?\n\n` +
-        '제품 재고가 빠지고, 출고일시는 각 지시서를 스캔한 시각, 출고자는 지금 로그인한 사람으로 기록됩니다.',
+        '제품 재고가 빠지고(구분 출고), 출고일시는 각 지시서의 검수 마감 시각, 출고자는 지금 로그인한 사람으로 기록됩니다.',
     )
     if (!ok) return
     setIsBusy(true)
@@ -326,10 +386,13 @@ export function InpiOutboundManagePage() {
     }
   }
 
+  // 스캔 취소 - 검수 중/검수 완료 → 출고 대기. 포대 확인 기록도 지워진다(현장에서 처음부터 다시)
   const handleRevertScan = async (ship: FiberShipmentResponse) => {
     if (isBusy) return
+    const what =
+      ship.status === 'CHECKING' ? `현장 검수 중(포대 ${ship.checkedCount ?? 0}/${ship.lineCount ?? 0})` : '검수 완료'
     const ok = window.confirm(
-      `${ship.shipId}를 출고 대기로 되돌릴까요?\n현장에서 잘못 찍은 경우입니다. 재고는 아직 안 빠졌으므로 변동이 없습니다.`,
+      `${ship.shipId}를 ${what}에서 출고 대기로 되돌릴까요?\n찍은 포대 기록이 지워져 현장에서 처음부터 다시 찍어야 합니다. 재고는 아직 안 빠졌으므로 변동이 없습니다.`,
     )
     if (!ok) return
     setIsBusy(true)
@@ -345,22 +408,45 @@ export function InpiOutboundManagePage() {
     }
   }
 
-  // 출고지시서 바코드 스캔 (현장은 공용 바코드 프로그램이 같은 API를 호출한다. 여기는 PC 대체 입력용)
+  // 바코드 스캔 (현장은 공용 바코드 프로그램이 같은 API를 호출한다. 여기는 PC 대체 입력용)
+  // 지시서 바코드(FSH-…)와 포대 라벨(FP-…-01) 모두 같은 API로 보내고, 서버가 구분해서 처리한다
+  // 스캐너는 연속으로 찍으므로 alert 대신 아래 기록에 쌓고 입력칸에 포커스를 유지한다
   const handleScan = async (e: FormEvent) => {
     e.preventDefault()
     const code = scanCode.trim()
     if (!code || isScanning) return
     setIsScanning(true)
+    const push = (ok: boolean, message: string, detail = '') =>
+      setScanLog((prev) =>
+        [
+          { key: Date.now() + Math.random(), ok, code, message, detail, at: new Date().toTimeString().slice(0, 8) },
+          ...prev,
+        ].slice(0, SCAN_LOG_MAX),
+      )
     try {
       const res = await FiberShipmentApi.scan(code)
-      window.alert(res.data?.message || res.message || '스캔되었습니다. 출고 확인 대기 목록에 올라갔습니다.')
+      const d = res.data
+      const detail = d
+        ? [
+            SCAN_ACTION_LABEL[d.action] ?? d.action,
+            d.shipId,
+            d.packageCode && d.packageQty != null ? `${d.packageCode} ${fmtKg(d.packageQty)} kg` : '',
+            `포대 ${d.checkedCount ?? 0} / ${d.lineCount ?? 0}`,
+            d.action === 'CHECK_FINISHED' && d.scannedAt ? `마감 ${formatDateTime(d.scannedAt)}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : ''
+      push(true, d?.message || res.message || '처리되었습니다.', detail)
       setScanCode('')
       refresh()
     } catch (error) {
-      console.error('섬유 출고지시서 스캔 실패:', error)
-      window.alert(getErrorMessage(error, '스캔 처리에 실패했습니다.'))
+      console.error('섬유 출고 바코드 스캔 실패:', error)
+      push(false, getErrorMessage(error, '스캔 처리에 실패했습니다.'))
+      setScanCode('')
     } finally {
       setIsScanning(false)
+      window.setTimeout(() => scanInputRef.current?.focus(), 0)
     }
   }
 
@@ -384,9 +470,15 @@ export function InpiOutboundManagePage() {
       },
       {
         accessorKey: 'lineCount',
-        header: '제품 LOT',
+        header: '포장 (확인 / 전체)',
         enableSorting: false,
-        cell: ({ getValue }) => <span className="fsh-num">{getValue<number>() ?? 0}개</span>,
+        cell: ({ row }) => (
+          <PackageProgress
+            checked={row.original.checkedCount ?? 0}
+            total={row.original.lineCount ?? 0}
+            status={row.original.status}
+          />
+        ),
       },
       {
         accessorKey: 'totalShipQty',
@@ -451,12 +543,52 @@ export function InpiOutboundManagePage() {
 
   return (
     <section className="screenStack">
+      {/* 현장 검수 중 (있을 때만) */}
+      {checking.length > 0 && (
+        <section className="fsh-checkPanel" aria-label="현장 검수 중인 출고지시서">
+          {checking.map((s) => {
+            const total = s.lineCount ?? 0
+            const done = s.checkedCount ?? 0
+            return (
+              <div className="fsh-checkRow" key={s.shipId}>
+                <Badge tone={FIBER_SHIP_STATUS_TONE.CHECKING}>현장 검수 중</Badge>
+                <span className="fwo-code fsh-checkId">{s.shipId}</span>
+                <span>
+                  {s.bpNm || '-'} · {fmtKg(s.totalShipQty)} kg
+                </span>
+                <span className="fsh-ckBar">
+                  <span style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+                </span>
+                <b className="fsh-num">
+                  포대 {done} / {total}
+                </b>
+                <button type="button" className="fsh-linkBtn" onClick={() => goDetail(s.shipId)}>
+                  상세
+                </button>
+                <button
+                  type="button"
+                  className="fsh-linkBtn is-danger"
+                  disabled={isBusy}
+                  onClick={() => handleRevertScan(s)}
+                >
+                  스캔 취소
+                </button>
+              </div>
+            )
+          })}
+          <p className="fwo-hint" style={{ margin: '8px 0 0' }}>
+            현장에서 지시서 바코드를 찍고 포대 라벨을 하나씩 찍는 중입니다. 다 찍고 지시서를 다시 찍으면 아래 출고 확인
+            대기로 내려갑니다. ({LIVE_POLL_MS / 1000}초마다 새로 읽습니다)
+          </p>
+        </section>
+      )}
+
       {/* 출고 확인 대기 */}
       <Panel title={`출고 확인 대기 (${scanned.length}건)`}>
         <p className="fwo-hint">
-          현장에서 출고지시서 바코드를 찍은 건입니다. 아직 재고는 그대로입니다. 실제로 나간 건을 체크하고 <b>출고 확인</b>을
-          누르면 그때 제품 재고가 빠지고 출고 완료가 됩니다. 출고일시는 스캔한 시각으로, 출고자는 확인을 누른 사람으로
-          남습니다.
+          현장 검수를 마친 건입니다(포대를 모두 찍고 지시서를 다시 찍음). 아직 재고는 그대로입니다. 실제로 나간 건을
+          체크하고 <b>출고 확인</b>을 누르면 그때 제품 재고가 빠지고 출고 완료가 됩니다. 출고일시는 검수 마감 시각으로,
+          출고자는 확인을 누른 사람으로 남습니다.
         </p>
         <div className="fwo-tableWrap">
           <table className="fwo-table fsh-scanTable">
@@ -474,9 +606,9 @@ export function InpiOutboundManagePage() {
                 </th>
                 <th>출고지시서 번호</th>
                 <th>거래처 · 수주</th>
-                <th className="is-num">제품 LOT</th>
+                <th className="is-num">포장</th>
                 <th className="is-num">출고 중량</th>
-                <th>스캔 시각</th>
+                <th>검수 마감</th>
                 <th>출고 예정일</th>
                 <th />
               </tr>
@@ -489,7 +621,7 @@ export function InpiOutboundManagePage() {
               ) : scanned.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="fwo-empty">
-                    확인할 건이 없습니다. 현장에서 출고지시서 바코드를 찍으면 여기에 올라옵니다.
+                    확인할 건이 없습니다. 현장 검수(지시서 → 포대 → 지시서)를 마치면 여기에 올라옵니다.
                   </td>
                 </tr>
               ) : (
@@ -539,7 +671,11 @@ export function InpiOutboundManagePage() {
         <div className="fsh-confirmBar">
           <span>{selected.size > 0 ? `${selected.size}건 선택 · ${fmtKg(selectedQty)} kg` : '출고된 건을 체크하세요.'}</span>
           <button type="button" className="primaryButton" disabled={selected.size === 0 || isBusy} onClick={handleConfirm}>
-            {isBusy ? '처리 중...' : selected.size > 0 ? `선택 출고 확인 (${selected.size}건)` : '선택 출고 확인'}
+            {isBusy
+              ? '처리 중...'
+              : selected.size > 0
+                ? `선택 출고 확인 (${selected.size}건 · ${fmtKg(selectedQty)} kg)`
+                : '선택 출고 확인'}
           </button>
         </div>
       </Panel>
@@ -590,18 +726,19 @@ export function InpiOutboundManagePage() {
         </div>
       </Panel>
 
-      <Panel title="출고지시서 바코드 스캔 (현장 대체 입력)">
+      <Panel title="출고 바코드 스캔 (현장 대체 입력)">
         <p className="fwo-hint">
-          섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-shipments/scan</code>)를 호출합니다. 차량에
-          다 실은 뒤 출고 대기 지시서를 찍으면 스캔됨으로 바뀌고 위 출고 확인 대기 목록에 올라갑니다. 재고는 PC에서 출고
-          확인할 때 빠집니다.
+          섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-shipments/scan</code>)를 호출합니다. 순서는{' '}
+          <b>지시서 바코드(검수 시작) → 포대 라벨 하나씩 → 지시서 바코드 다시(검수 완료)</b>입니다. 지시서에 없는 포대나 이미
+          찍은 포대는 오류로 알려 줍니다. 재고는 PC에서 출고 확인할 때 빠집니다.
         </p>
         <form className="fwo-scan" onSubmit={handleScan}>
           <input
+            ref={scanInputRef}
             value={scanCode}
             onChange={(e) => setScanCode(e.target.value)}
-            placeholder="FSH-20261127-01"
-            aria-label="출고지시서 바코드 값"
+            placeholder="FSH-20261127-01 또는 FP-20261124-02-01"
+            aria-label="지시서 또는 포대 바코드 값"
             autoComplete="off"
             disabled={isScanning}
           />
@@ -609,6 +746,22 @@ export function InpiOutboundManagePage() {
             {isScanning ? '처리 중...' : '스캔'}
           </button>
         </form>
+        {scanLog.length > 0 && (
+          <ul className="fsh-scanFeed" aria-live="polite">
+            {scanLog.map((item) => (
+              <li key={item.key} className={item.ok ? 'is-ok' : 'is-err'}>
+                <i aria-hidden="true" />
+                <div>
+                  <span className="fwo-code">{item.code}</span> · {item.message}
+                  <small>
+                    {item.at}
+                    {item.detail && ` · ${item.detail}`}
+                  </small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </Panel>
     </section>
   )

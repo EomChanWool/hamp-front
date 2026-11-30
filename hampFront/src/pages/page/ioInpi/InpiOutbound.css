@@ -18,24 +18,47 @@
 .fsh-lotTable tbody tr.fsh-on td { background: var(--primary-light, #dff7ec); }
 .fsh-scanTable tbody tr.fsh-on td { background: var(--info-bg, #e9f0fa); }
 .fsh-lotTable td, .fsh-scanTable td { vertical-align: middle; }
-
-/* LOT 출고 중량 입력 */
-.fsh-qty {
-  width: 120px; height: 36px; padding: 0 10px;
-  text-align: right; font-variant-numeric: tabular-nums; font-size: 13.5px;
-  border-radius: 8px; border: 1px solid var(--border, #ebecee);
-  background: var(--bg-card, #fff); color: var(--text-heading, #0f172a);
-}
-.fsh-qty:focus-visible { outline: none; border-color: var(--primary, #57d3a1); box-shadow: 0 0 0 3px var(--primary-light, #dff7ec); }
-.fsh-qty:disabled { opacity: .4; cursor: not-allowed; }
-.fsh-qty[aria-invalid="true"] { border-color: var(--danger, #c0293d); }
-.fsh-partial { font-size: 11.5px; font-weight: 600; color: var(--warn-fg, #9a6410); margin-left: 6px; }
 .fsh-blockError { display: block; margin: 10px 0 0; }
+
+/* ---------- 포장 선택 (LOT 행 + 펼친 포장 칩) ---------- */
+.fsh-lotTable tbody tr { cursor: default; }
+.fsh-lotTable tr.fsh-lotRow td { background: var(--bg-subtle, #f8fafc); }
+.fsh-lotTable tr.fsh-lotRow.fsh-on td { background: var(--primary-light, #dff7ec); }
+.fsh-lotTable tr.fsh-pkgRow td { padding-top: 4px; background: transparent; }
+.fsh-pkgPick { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.fsh-pkChip {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border-radius: 8px; border: 1px solid var(--border, #ebecee); background: var(--bg-card, #fff);
+  cursor: pointer; font-size: 12.5px; white-space: nowrap;
+}
+.fsh-pkChip input { width: 16px; height: 16px; accent-color: var(--primary, #57d3a1); cursor: pointer; }
+.fsh-pkChip small { display: block; color: var(--text-muted, #64748b); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.fsh-pkChip.is-on { border-color: var(--primary, #57d3a1); background: var(--primary-light, #dff7ec); }
+.fsh-pkChip:has(input:disabled) { cursor: not-allowed; opacity: .6; }
+
+/* 현장 확인 표시 (상세 포장 표) */
+.fsh-okText { color: var(--good-fg, #1b7a52); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fsh-noText { color: var(--warn-fg, #9a6410); font-weight: 600; white-space: nowrap; }
 
 /* 서브 테이블 합계 줄 */
 .fsh-tfoot td { font-weight: 700; background: var(--bg-subtle, #f8fafc); }
 
-/* 출고 확인 대기 */
+/* ---------- 포장 확인 진행 막대 ---------- */
+.fsh-pg { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fsh-ckBar { flex: 1; min-width: 160px; height: 10px; border-radius: 999px; background: var(--seg-rest, #e3e6ea); overflow: hidden; display: block; }
+.fsh-ckBar > span { display: block; height: 100%; border-radius: inherit; background: var(--warn-fg, #9a6410); transition: width .25s; }
+.fsh-ckBar.is-sm { flex: none; width: 72px; min-width: 0; height: 7px; }
+
+/* ---------- 현장 검수 중 띠 (목록 맨 위) ---------- */
+.fsh-checkPanel {
+  padding: 16px 22px; border-radius: 12px;
+  border: 1px solid var(--warn-fg, #9a6410); background: var(--warn-bg, #fcf3e0);
+  display: grid; gap: 8px;
+}
+.fsh-checkRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; }
+.fsh-checkId { font-size: 15px; }
+
+/* ---------- 출고 확인 대기 ---------- */
 .fsh-confirmBar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .fsh-confirmBar > span { font-size: 13px; color: var(--text-muted, #64748b); font-variant-numeric: tabular-nums; }
 .fsh-linkBtn { background: transparent; border: none; color: var(--blue, #2563eb); font-size: 13px; font-weight: 600; padding: 0 4px; height: 28px; cursor: pointer; }
@@ -43,7 +66,20 @@
 .fsh-linkBtn.is-danger { color: var(--danger, #c0293d); }
 .fsh-linkBtn:disabled { opacity: .45; cursor: not-allowed; text-decoration: none; }
 
-/* 우측 요약: 제품별 합계 + 총합 */
+/* ---------- PC 대체 스캔 기록 ---------- */
+.fsh-scanFeed { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.fsh-scanFeed li {
+  display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; padding: 8px 12px;
+  border-radius: 10px; background: var(--bg-subtle, #f8fafc); border: 1px solid var(--border, #ebecee);
+  font-size: 13px; line-height: 1.5;
+}
+.fsh-scanFeed li i { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+.fsh-scanFeed li.is-ok i { background: var(--good-fg, #1b7a52); }
+.fsh-scanFeed li.is-err i { background: var(--danger, #c0293d); }
+.fsh-scanFeed li.is-err { border-color: var(--danger, #c0293d); }
+.fsh-scanFeed small { display: block; color: var(--text-muted, #64748b); font-variant-numeric: tabular-nums; }
+
+/* ---------- 우측 요약: 제품별 합계 + 총합 ---------- */
 .fsh-prodSum { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .fsh-prodSum li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
 .fsh-prodSum li.is-empty { color: var(--text-muted, #64748b); }
@@ -62,4 +98,8 @@
   .fwo-flow.fsh-flow4 { grid-template-columns: 1fr; }
   .fsh-confirmBar { flex-direction: column; align-items: stretch; }
   .fsh-confirmBar .primaryButton { width: 100%; }
+  .fsh-ckBar { min-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fsh-ckBar > span { transition: none; }
 }

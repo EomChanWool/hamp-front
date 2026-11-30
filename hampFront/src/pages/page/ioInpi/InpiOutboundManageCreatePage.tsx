@@ -2,20 +2,23 @@ import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { UserApi, type UserOptionResponse } from '@/api/User'
 import { FiberWorkOrderApi, type FiberWorkOrderResponse } from '@/api/FiberWorkOrder'
-import { FiberShipmentApi, type FiberShippableLotResponse } from '@/api/ioInpi/FiberShipment'
+import { FiberShipmentApi } from '@/api/ioInpi/FiberShipment'
 import { SelectBox, type SelectBoxOption } from '@/components/common/SelectBox'
 import { focusField, formatDateTime } from '@/utils/common'
 import { todayString } from '@/utils/fiberSalesOrderAllocation'
 import { fmtKg, getErrorMessage } from '@/utils/fiberWorkOrder'
 import {
-  buildShipLines,
+  buildPackageIds,
+  groupPackagesByLot,
+  pickedItems,
   round2,
   sumByProduct,
-  sumPicks,
-  validateShipLines,
-  type LotPicks,
+  sumPackageQty,
+  validateShipPackages,
+  type PackagePicks,
+  type ShippableLotGroup,
 } from '@/utils/fiberShipment'
-import { FiberShipmentLotPicker } from '@/pages/page/ioInpi/FiberShipmentLotPicker'
+import { FiberShipmentPackagePicker } from '@/pages/page/ioInpi/FiberShipmentPackagePicker'
 import '@/pages/layout/Layout.css'
 import '@/pages/page/inpiSales/InpiSales.css'
 import '@/pages/page/inpi/Inpi.css'
@@ -24,7 +27,7 @@ import '@/pages/page/ioInpi/InpiOutbound.css'
 const LIST_PATH = '/io/inpi-outbound-manage'
 /** 완료된 작업지시를 한 번에 가져올 개수 (출고 가능한 수주 후보) */
 const ORDER_FETCH_SIZE = 500
-// 필수: 수주 · 출고 예정일 · 제품 LOT
+// 필수: 수주 · 출고 예정일 · 포장
 const REQUIRED_TOTAL = 3
 
 export function InpiOutboundManageCreatePage() {
@@ -45,9 +48,9 @@ export function InpiOutboundManageCreatePage() {
   /** 출고 가능한 수주 = 작업지시가 완료된 수주 (완료된 작업지시 목록에서 뽑는다) */
   const [orders, setOrders] = useState<FiberWorkOrderResponse[]>([])
   const [userOptions, setUserOptions] = useState<UserOptionResponse[]>([])
-  const [lots, setLots] = useState<FiberShippableLotResponse[]>([])
+  const [lots, setLots] = useState<ShippableLotGroup[]>([])
   const [isLotLoading, setIsLotLoading] = useState(false)
-  const [picks, setPicks] = useState<LotPicks>({})
+  const [picks, setPicks] = useState<PackagePicks>(new Set())
 
   const orderSelectRef = useRef<HTMLButtonElement>(null)
   const shipDateRef = useRef<HTMLInputElement>(null)
@@ -78,9 +81,9 @@ export function InpiOutboundManageCreatePage() {
     }
   }, [])
 
-  // 수주 선택 시 실을 수 있는 제품 LOT 조회
+  // 수주 선택 시 실을 수 있는 포장 조회 (LOT별로 묶여 옴)
   useEffect(() => {
-    setPicks({})
+    setPicks(new Set())
     if (!form.orderCode) {
       setLots([])
       setIsLotLoading(false)
@@ -89,14 +92,14 @@ export function InpiOutboundManageCreatePage() {
     let ignore = false
     setLots([])
     setIsLotLoading(true)
-    FiberShipmentApi.getShippableLots(form.orderCode)
+    FiberShipmentApi.getShippablePackages(form.orderCode)
       .then((res) => {
-        if (!ignore) setLots(res.data ?? [])
+        if (!ignore) setLots(groupPackagesByLot(res.data ?? []))
       })
       .catch((error) => {
         if (ignore) return
-        console.error('출고 가능 제품 LOT 조회 실패:', error)
-        window.alert(getErrorMessage(error, '제품 LOT 목록을 불러오지 못했습니다.'))
+        console.error('출고 가능 포장 조회 실패:', error)
+        window.alert(getErrorMessage(error, '포장 목록을 불러오지 못했습니다.'))
       })
       .finally(() => {
         if (!ignore) setIsLotLoading(false)
@@ -127,16 +130,13 @@ export function InpiOutboundManageCreatePage() {
   const selectedOrder = orders.find((o) => o.orderCode === form.orderCode) ?? null
   const selectedManager = userOptions.find((u) => u.userId === form.managerId)
 
-  const pickCount = Object.keys(picks).length
-  const totalQty = sumPicks(picks)
-  const producedQty = round2(lots.reduce((sum, l) => sum + l.outputQty, 0))
-  const remainingQty = round2(lots.reduce((sum, l) => sum + Math.max(0, l.remainingQty), 0))
-  const productSums = sumByProduct(
-    Object.entries(picks).map(([perfId, qty]) => {
-      const lot = lots.find((l) => l.perfId === Number(perfId))
-      return { name: lot?.productItemNm || lot?.productItemCode || '-', qty: Number(qty) }
-    }),
-  )
+  const items = pickedItems(lots, picks)
+  const pickCount = items.length
+  const totalQty = round2(items.reduce((sum, i) => sum + i.qty, 0))
+  const productSums = sumByProduct(items)
+
+  const availablePkgs = lots.flatMap((l) => l.packages)
+  const availableQty = sumPackageQty(availablePkgs)
 
   const missing = { orderCode: !form.orderCode, shipDate: !form.shipDate, lines: pickCount === 0 }
   const isInvalid = (key: keyof typeof missing) => (showRequiredErrors && missing[key]) || undefined
@@ -162,11 +162,11 @@ export function InpiOutboundManageCreatePage() {
       }
       return
     }
-    const lineError = validateShipLines(lots, picks)
-    if (lineError) {
+    const pickError = validateShipPackages(lots, picks)
+    if (pickError) {
       setShowRequiredErrors(true)
-      setFormError(lineError)
-      window.alert(lineError)
+      setFormError(pickError)
+      window.alert(pickError)
       return
     }
 
@@ -178,10 +178,10 @@ export function InpiOutboundManageCreatePage() {
         shipDest: form.shipDest.trim() || undefined,
         managerId: form.managerId || undefined,
         note: form.note.trim() || undefined,
-        lines: buildShipLines(picks),
+        packageIds: buildPackageIds(lots, picks),
       })
       const shipId = res.data?.shipId
-      window.alert(`출고지시서${shipId ? ` ${shipId}` : ''}가 등록되었습니다. (출고 대기)`)
+      window.alert(`출고지시서${shipId ? ` ${shipId}` : ''}가 등록되었습니다. (출고 대기 · 포장 ${pickCount}개)`)
       navigate(shipId ? `${LIST_PATH}/${encodeURIComponent(shipId)}` : LIST_PATH, { replace: true })
     } catch (error) {
       console.error('섬유 출고지시서 등록 실패:', error)
@@ -199,7 +199,7 @@ export function InpiOutboundManageCreatePage() {
     { label: '수주', value: selectedOrder?.orderCode ?? '' },
     { label: '예정일', value: form.shipDate },
     { label: '담당자', value: selectedManager ? selectedManager.userNm ?? selectedManager.userId : '' },
-    { label: '제품 LOT', value: pickCount ? `${pickCount}개` : '' },
+    { label: '포장', value: pickCount ? `${pickCount}개` : '' },
   ]
 
   return (
@@ -262,27 +262,34 @@ export function InpiOutboundManageCreatePage() {
                   </div>
                   <div><dt>납기</dt><dd>{selectedOrder.dueDate || '-'}</dd></div>
                   <div><dt>투입원료</dt><dd>{selectedOrder.rawItemNm || selectedOrder.rawItemCode || '-'}</dd></div>
-                  <div><dt>제품 LOT 생산 합계</dt><dd>{isLotLoading ? '불러오는 중...' : `${fmtKg(producedQty)} kg`}</dd></div>
-                  <div><dt>더 출고할 수 있는 양</dt><dd>{isLotLoading ? '불러오는 중...' : `${fmtKg(remainingQty)} kg`}</dd></div>
+                  <div>
+                    <dt>고를 수 있는 LOT</dt>
+                    <dd>{isLotLoading ? '불러오는 중...' : `${lots.length}개`}</dd>
+                  </div>
+                  <div>
+                    <dt>고를 수 있는 포장</dt>
+                    <dd>{isLotLoading ? '불러오는 중...' : `${availablePkgs.length}개 · ${fmtKg(availableQty)} kg`}</dd>
+                  </div>
                 </dl>
               )}
             </section>
 
-            {/* 2. 제품 LOT */}
+            {/* 2. 포장 */}
             {selectedOrder && (
               <section className="formCard" aria-labelledby="fsh-sec-lot">
                 <div className="formCardHead">
                   <div>
                     <h2 className="formCardTitle" id="fsh-sec-lot">
-                      실을 제품 LOT <span className="required" aria-hidden="true">*</span>
+                      실을 포장 <span className="required" aria-hidden="true">*</span>
                     </h2>
                     <p className="formCardDesc">
-                      실적 줄마다 발급된 제품 LOT(베일·캔)입니다. 체크하면 남은 양 전부가 채워지고, 일부만 보낼 때는 kg을
-                      줄이면 됩니다. 다른 지시서에 잡힌 양은 남은 양에서 빠집니다.
+                      실적 화면에서 나눈 포장(베일·캔)입니다. LOT을 체크하면 그 LOT 포장 전부, <b>펼치기</b>로 포장별로 고를
+                      수 있습니다. 출고 중량은 입력하지 않습니다(포장 무게 합계). 다른 지시서(취소 제외)에 들어간 포장은
+                      나오지 않습니다.
                     </p>
                   </div>
                 </div>
-                <FiberShipmentLotPicker
+                <FiberShipmentPackagePicker
                   lots={lots}
                   picks={picks}
                   onChange={(next) => {
@@ -292,7 +299,7 @@ export function InpiOutboundManageCreatePage() {
                   loading={isLotLoading}
                   disabled={isSubmitting}
                 />
-                {isInvalid('lines') && <p className="fwo-fieldError fsh-blockError">출고할 제품 LOT을 1개 이상 선택해 주세요.</p>}
+                {isInvalid('lines') && <p className="fwo-fieldError fsh-blockError">출고할 포장을 1개 이상 선택해 주세요.</p>}
               </section>
             )}
 
@@ -399,12 +406,12 @@ export function InpiOutboundManageCreatePage() {
 
             <ul className="fsh-prodSum">
               {productSums.length === 0 ? (
-                <li className="is-empty">아직 고른 제품 LOT이 없습니다.</li>
+                <li className="is-empty">아직 고른 포장이 없습니다.</li>
               ) : (
                 productSums.map((p) => (
                   <li key={p.name}>
                     <span>{p.name}</span>
-                    <b>{fmtKg(p.qty)} kg</b>
+                    <b>{p.count}포장 · {fmtKg(p.qty)} kg</b>
                   </li>
                 ))
               )}

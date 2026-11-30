@@ -3,26 +3,24 @@ import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
 
 // ── 도메인 상수 및 타입 (Literal Types) ────────────────────────────────────────
 
-/** 섬유 출고지시서 상태 (WAITING: 대기 / SCANNED: 스캔됨 / SHIPPED: 출고완료 / CANCELLED: 취소) */
-export type FiberShipmentStatus = 'WAITING' | 'SCANNED' | 'SHIPPED' | 'CANCELLED';
+/**
+ * 섬유 출고지시서 상태
+ * WAITING: 출고 대기 / CHECKING: 현장 검수 중(지시서 바코드 → 포대 라벨 찍는 중)
+ * SCANNED: 검수 완료(포대를 다 찍고 지시서를 다시 찍음, PC 출고 확인 대기)
+ * SHIPPED: 출고 완료(재고 차감) / CANCELLED: 취소(들어 있던 포장이 풀림)
+ */
+export type FiberShipmentStatus = 'WAITING' | 'CHECKING' | 'SCANNED' | 'SHIPPED' | 'CANCELLED';
 
 /** 섬유 출고지시서 상태 → 화면 표시 라벨 */
 export const FIBER_SHIPMENT_STATUS_LABEL: Record<FiberShipmentStatus, string> = {
-    WAITING: '대기',
-    SCANNED: '스캔됨',
-    SHIPPED: '출고완료',
+    WAITING: '출고 대기',
+    CHECKING: '현장 검수 중',
+    SCANNED: '검수 완료',
+    SHIPPED: '출고 완료',
     CANCELLED: '취소',
 };
 
 // ── 요청 타입 ────────────────────────────────────────────────────────────────
-
-/** 섬유 출고지시서 라인 요청 (등록/수정 공용) */
-export interface FiberShipmentLineRequest {
-    /** 섬유 작업실적 ID - 제품 LOT(FP-) 1개 */
-    perfId: number;
-    /** 이 LOT에서 출고할 중량(kg) - LOT 일부만 나눠 출고 가능 */
-    shipQty: number;
-}
 
 /** 섬유 출고지시서 등록 요청 */
 export interface FiberShipmentCreateRequest {
@@ -36,11 +34,11 @@ export interface FiberShipmentCreateRequest {
     managerId?: string;
     /** 인수자 및 출고 특이사항 (최대 255자) */
     note?: string;
-    /** 실을 제품 LOT과 중량 (1개 이상) */
-    lines: FiberShipmentLineRequest[];
+    /** 실을 포장 ID (1개 이상, LOT·순번 순). 포장 하나는 취소 제외 지시서 1장에만 들어감 */
+    packageIds: number[];
 }
 
-/** 섬유 출고지시서 수정 요청 */
+/** 섬유 출고지시서 수정 요청 (출고 대기일 때만) */
 export interface FiberShipmentUpdateRequest {
     /** 출고 예정일 (지시서 번호는 처음 예정일 그대로 유지) */
     shipDate?: string;
@@ -50,8 +48,8 @@ export interface FiberShipmentUpdateRequest {
     managerId?: string;
     /** 인수자 및 출고 특이사항 (최대 255자) */
     note?: string;
-    /** 실을 제품 LOT과 중량 (기존 라인을 이 목록으로 교체, 1개 이상) */
-    lines: FiberShipmentLineRequest[];
+    /** 실을 포장 ID (기존 라인을 이 목록으로 교체, 1개 이상) */
+    packageIds: number[];
 }
 
 /** 섬유 출고지시서 목록 조회 파라미터 */
@@ -91,17 +89,19 @@ export interface FiberShipmentResponse {
     managerNm: string | null;
     /** 출고 상태 - FiberShipmentStatus 값이 오지만, 서버 값 확장에 대비해 string으로 받음 */
     status: string;
-    /** 현장 지시서 바코드 스캔 시각 (SCANNED부터) */
+    /** 현장 검수 마감 시각 (SCANNED부터) */
     scannedAt: string | null;
-    /** 실제 출고일시 (출고 확인 시 스캔 시각으로 기록) */
+    /** 실제 출고일시 (출고 확인 시 검수 마감 시각으로 기록) */
     shippedAt: string | null;
     /** 출고 확인 처리자 ID (PC에서 확인을 누른 사용자) */
     shippedBy: string | null;
     /** 출고 처리자명 */
     shippedByNm: string | null;
-    /** 실을 제품 LOT 수 */
+    /** 실을 포장 수 */
     lineCount: number;
-    /** 출고 중량 합계(kg) */
+    /** 현장에서 라벨을 찍어 확인한 포장 수 (검수 진행률) */
+    checkedCount: number;
+    /** 출고 중량 합계(kg) = 포장 무게 합계 */
     totalShipQty: number;
     /** 인수자 및 출고 특이사항 */
     note: string | null;
@@ -111,10 +111,16 @@ export interface FiberShipmentResponse {
     updatedAt: string;
 }
 
-/** 섬유 출고지시서 라인 응답 */
+/** 섬유 출고지시서 라인 응답 (라인 1개 = 포장 1개) */
 export interface FiberShipmentLineResponse {
     /** 출고지시서 라인 ID */
     shipLineId: number;
+    /** 포장 ID */
+    packageId: number;
+    /** 포장 바코드 (포대 라벨) 예: FP-20261124-02-01 */
+    packageCode: string;
+    /** 포장 순번 */
+    packageSeq: number;
     /** 섬유 작업실적 ID */
     perfId: number;
     /** 제품 LOT 번호(FP-) */
@@ -125,42 +131,61 @@ export interface FiberShipmentLineResponse {
     productItemNm: string;
     /** 작업일(생산일) */
     workDate: string;
-    /** 이 LOT 생산 중량(kg) */
-    outputQty: number;
-    /** 이번 출고 중량(kg) */
+    /** 출고 중량(kg) = 포장 무게 */
     shipQty: number;
+    /** 현장에서 포대 라벨을 찍은 시각 (안 찍었으면 null) */
+    checkedAt: string | null;
 }
 
 /** 섬유 출고지시서 단건 상세 응답 (헤더 + 라인) */
 export interface FiberShipmentDetailResponse {
     /** 출고지시서 헤더 */
     shipment: FiberShipmentResponse;
-    /** 실을 제품 LOT 목록 (제품 LOT 순) */
+    /** 실을 포장 목록 (제품 LOT·순번 순) */
     lines: FiberShipmentLineResponse[];
 }
 
-/** 섬유동 출고지시서 바코드 스캔 응답 */
+/** 바코드 스캔 결과 구분 */
+export type FiberShipmentScanAction = 'CHECK_STARTED' | 'PACKAGE_CHECKED' | 'CHECK_FINISHED';
+
+/** 섬유동 바코드 스캔 응답 (지시서 바코드 / 포대 라벨 공용) */
 export interface FiberShipmentScanResponse {
     /** 작업자에게 보여주거나 읽어줄 한 줄 안내 */
     message: string;
+    /** CHECK_STARTED: 검수 시작(지시서 첫 스캔) / PACKAGE_CHECKED: 포대 확인 / CHECK_FINISHED: 검수 마감(지시서 재스캔) */
+    action: FiberShipmentScanAction | string;
     /** 출고지시서 번호 */
     shipId: string;
-    /** 출고 상태 (스캔 성공이면 SCANNED) */
+    /** 출고 상태 (CHECKING 또는 SCANNED) */
     status: string;
     /** 섬유 수주번호 */
     orderCode: string;
     /** 거래처명 */
     bpNm: string;
-    /** 지시서의 제품 LOT 수 */
+    /** 방금 찍은 포장 바코드 (PACKAGE_CHECKED일 때만) */
+    packageCode: string | null;
+    /** 방금 찍은 포장 무게(kg) (PACKAGE_CHECKED일 때만) */
+    packageQty: number | null;
+    /** 지금까지 확인한 포장 수 */
+    checkedCount: number;
+    /** 지시서의 포장 수 */
     lineCount: number;
     /** 지시서 출고 중량 합계(kg) */
     totalShipQty: number;
-    /** 스캔 시각 (출고 확인 시 출고일시가 됨) */
-    scannedAt: string;
+    /** 검수 마감 시각 (CHECK_FINISHED일 때, 출고 확인 시 출고일시가 됨) */
+    scannedAt: string | null;
 }
 
-/** 출고지시서에 넣을 수 있는 제품 LOT 응답 */
-export interface FiberShippableLotResponse {
+/** 출고지시서에 넣을 수 있는 포장 1개 (다른 지시서(취소 제외)에 안 들어간 것 + excludeShipId 지시서의 포장) */
+export interface FiberShippablePackageResponse {
+    /** 섬유 포장 ID */
+    packageId: number;
+    /** 포장 바코드 (포대 라벨) */
+    packageCode: string;
+    /** 포장 순번 */
+    packageSeq: number;
+    /** 포장 무게(kg) */
+    packageQty: number;
     /** 섬유 작업실적 ID */
     perfId: number;
     /** 제품 LOT 번호(FP-) */
@@ -171,12 +196,6 @@ export interface FiberShippableLotResponse {
     productItemNm: string;
     /** 작업일(생산일) */
     workDate: string;
-    /** 이 LOT 생산 중량(kg) */
-    outputQty: number;
-    /** 다른 출고지시서에 이미 잡힌 중량(kg) */
-    reservedQty: number;
-    /** 추가로 출고 가능한 잔여 중량(kg) */
-    remainingQty: number;
 }
 
 // ── API 최종 응답 타입 ────────────────────────────────────────────────────────
@@ -196,11 +215,11 @@ export type ApiResponsePageFiberShipmentResponse = ApiResponsePage<FiberShipment
 /** 섬유 출고 확인(일괄) API 최종 응답 타입 */
 export type ApiResponseListFiberShipmentResponse = ApiResponse<FiberShipmentResponse[]>;
 
-/** 섬유 출고지시서 바코드 스캔 API 최종 응답 타입 */
+/** 섬유 바코드 스캔 API 최종 응답 타입 */
 export type ApiResponseFiberShipmentScanResponse = ApiResponse<FiberShipmentScanResponse>;
 
-/** 출고 가능 제품 LOT 목록 API 최종 응답 타입 */
-export type ApiResponseListFiberShippableLotResponse = ApiResponse<FiberShippableLotResponse[]>;
+/** 출고 가능 포장 목록 API 최종 응답 타입 */
+export type ApiResponseListFiberShippablePackageResponse = ApiResponse<FiberShippablePackageResponse[]>;
 
 /** 섬유 출고지시서 삭제 API 최종 응답 타입 */
 export type ApiResponseFiberShipmentDelete = ApiResponse<string>;
@@ -224,14 +243,15 @@ export const FiberShipmentApi = {
         return res.data;
     },
 
-    /** 출고지시서에 넣을 수 있는 제품 LOT 목록 조회 (수정 화면에서는 excludeShipId로 자기 지시서 예약분 제외) */
-    getShippableLots: async (
+    /** 출고지시서에 넣을 수 있는 포장 목록 조회 (수정 화면에서는 excludeShipId로 자기 지시서 포장 포함) */
+    getShippablePackages: async (
         orderCode: string,
         excludeShipId?: string,
-    ): Promise<ApiResponseListFiberShippableLotResponse> => {
-        const res = await apiClient.get<ApiResponseListFiberShippableLotResponse>(`${BASE_URL}/shippable-lots`, {
-            params: { orderCode, excludeShipId },
-        });
+    ): Promise<ApiResponseListFiberShippablePackageResponse> => {
+        const res = await apiClient.get<ApiResponseListFiberShippablePackageResponse>(
+            `${BASE_URL}/shippable-packages`,
+            { params: { orderCode, excludeShipId } },
+        );
         return res.data;
     },
 
@@ -241,7 +261,7 @@ export const FiberShipmentApi = {
         return res.data;
     },
 
-    /** 섬유 출고지시서 수정 (lines는 기존 라인을 통째로 교체) */
+    /** 섬유 출고지시서 수정 (packageIds는 기존 라인을 통째로 교체) */
     update: async (shipId: string, data: FiberShipmentUpdateRequest): Promise<ApiResponseFiberShipmentResponse> => {
         const res = await apiClient.put<ApiResponseFiberShipmentResponse>(
             `${BASE_URL}/${encodeURIComponent(shipId)}`,
@@ -264,7 +284,10 @@ export const FiberShipmentApi = {
         return res.data;
     },
 
-    /** [바코드] 섬유동 출고지시서 스캔 (대기 → 스캔됨, 이후 PC에서 출고 확인) */
+    /**
+     * [바코드] 섬유동 현장 검수 스캔 - 지시서 바코드와 포대 라벨 모두 이 API
+     * 대기 지시서 → 검수 중 / 포대 라벨 → 확인 기록 / 검수 중 지시서 다시 → 검수 완료(빠진 포대 없을 때)
+     */
     scan: async (code: string): Promise<ApiResponseFiberShipmentScanResponse> => {
         const res = await apiClient.post<ApiResponseFiberShipmentScanResponse>(`${BASE_URL}/scan`, null, {
             params: { code },
@@ -272,7 +295,7 @@ export const FiberShipmentApi = {
         return res.data;
     },
 
-    /** 섬유 출고지시서 스캔 취소 (스캔됨 → 대기) */
+    /** 섬유 출고지시서 스캔 취소 (검수 중/검수 완료 → 대기, 포대 확인 기록도 지움) */
     revertScan: async (shipId: string): Promise<ApiResponseFiberShipmentResponse> => {
         const res = await apiClient.post<ApiResponseFiberShipmentResponse>(
             `${BASE_URL}/${encodeURIComponent(shipId)}/revert-scan`,
@@ -280,13 +303,13 @@ export const FiberShipmentApi = {
         return res.data;
     },
 
-    /** 섬유 출고 확인 (스캔된 지시서 일괄 출고 처리 - 스캔됨 → 출고완료) */
+    /** 섬유 출고 확인 (검수 완료 지시서 일괄 출고 처리 - 검수 완료 → 출고 완료) */
     confirm: async (shipIds: string[]): Promise<ApiResponseListFiberShipmentResponse> => {
         const res = await apiClient.post<ApiResponseListFiberShipmentResponse>(`${BASE_URL}/confirm`, shipIds);
         return res.data;
     },
 
-    /** 섬유 출고 취소 (출고완료 → 스캔됨) */
+    /** 섬유 출고 취소 (출고 완료 → 검수 완료) */
     revertShip: async (shipId: string): Promise<ApiResponseFiberShipmentResponse> => {
         const res = await apiClient.post<ApiResponseFiberShipmentResponse>(
             `${BASE_URL}/${encodeURIComponent(shipId)}/revert-ship`,
