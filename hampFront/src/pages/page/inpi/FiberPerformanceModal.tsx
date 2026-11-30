@@ -11,15 +11,60 @@ import {
   FiberWorkPerformanceApi,
   type FiberWorkPerformanceResponse,
 } from '@/api/inpi/FiberWorkPerformance'
-import { formatKg, formatNum } from '@/pages/page/inpi/inpiPerfUtils'
+import {
+  MAX_PACKAGES,
+  countPackages,
+  formatKg,
+  formatNum,
+  packageCodeOf,
+  round2,
+  splitPackageQty,
+} from '@/pages/page/inpi/inpiPerfUtils'
 import { FIBER_WO_STATUS_LABEL, FIBER_WO_STATUS_TONE, getErrorMessage } from '@/utils/fiberWorkOrder'
 import type { StatusTone } from '@/types'
 import { formatDateTime } from '@/utils/common'
 import { todayString } from '@/utils/fiberSalesOrderAllocation'
 
 type ModalMode = 'view' | 'create' | 'edit'
-type FormField = 'productItemCode' | 'inputs' | 'outputQty' | 'residueQty' | 'workDate'
+type FormField = 'productItemCode' | 'inputs' | 'outputQty' | 'residueQty' | 'workDate' | 'packages'
 type FormErrors = Partial<Record<FormField, string>>
+
+/** 포장 나누기 한 줄 */
+interface PackageRow {
+  qty: number | null
+  /** 사용자가 직접 고친 줄 (자동 맞춤 대상에서 빠짐) */
+  edited: boolean
+  /** 생산 중량과의 차이를 자동으로 흡수한 마지막 줄 */
+  auto: boolean
+}
+
+/** 기존 실적의 포장 → 편집 줄. 포장이 1개뿐이면 "나누지 않음"과 같으므로 빈 목록 */
+function rowsFromPerformance(perf: FiberWorkPerformanceResponse | null): PackageRow[] {
+  if (!perf || !perf.packages || perf.packages.length <= 1) return []
+  return [...perf.packages]
+    .sort((a, b) => a.packageSeq - b.packageSeq)
+    .map((p) => ({ qty: Number(p.packageQty), edited: false, auto: false }))
+}
+
+function unitFromPerformance(perf: FiberWorkPerformanceResponse | null): number | null {
+  if (!perf || !perf.packages || perf.packages.length <= 1) return null
+  const first = [...perf.packages].sort((a, b) => a.packageSeq - b.packageSeq)[0]
+  return Number(first.packageQty)
+}
+
+/** 자동 맞춤: 마지막 포장(직접 고치지 않은 경우)이 생산 중량과의 차이를 흡수 */
+function rebalanceRows(rows: PackageRow[], outputQty: number | null, auto: boolean): PackageRow[] {
+  if (!auto || outputQty == null || rows.length < 2) return rows
+  const last = rows.length - 1
+  if (rows[last].edited) return rows
+  const rest = round2(outputQty - rows.slice(0, last).reduce((s, r) => s + (r.qty ?? 0), 0))
+  if (rows[last].qty === rest && rows[last].auto) return rows
+  const next = rows.slice()
+  next[last] = { qty: rest, edited: false, auto: true }
+  return next
+}
+
+const rowsKey = (rows: PackageRow[]) => JSON.stringify(rows.map((r) => r.qty))
 
 interface MassBreakdownBarProps {
   inputQty: number
@@ -107,7 +152,13 @@ interface FiberPerformanceModalProps {
   initialWorkOrderDetail?: FiberWorkOrderDetailResponse | null
   performance?: FiberWorkPerformanceResponse | null
   onClose: () => void
-  onSaved: () => void
+  /**
+   * 저장/삭제 후 호출. 등록·수정이면 서버가 돌려준 실적(포장 바코드 포함)을 넘긴다.
+   * 삭제면 null
+   */
+  onSaved: (saved: FiberWorkPerformanceResponse | null, action: 'create' | 'edit' | 'delete') => void
+  /** 상세 보기에서 [라벨 출력]을 누르면 호출 (없으면 버튼 숨김) */
+  onPrintLabels?: (performance: FiberWorkPerformanceResponse) => void
 }
 
 export function FiberPerformanceModal({
@@ -116,6 +167,7 @@ export function FiberPerformanceModal({
   performance = null,
   onClose,
   onSaved,
+  onPrintLabels,
 }: FiberPerformanceModalProps) {
   const [mode, setMode] = useState<ModalMode>(initialMode)
   const [editFetchResult, setEditFetchResult] = useState<{
@@ -126,48 +178,52 @@ export function FiberPerformanceModal({
   } | null>(null)
 
   const today = todayString()
+  const editPerf = initialMode === 'edit' ? performance : null
   const initialProductCode =
-    initialMode === 'edit' && performance
-      ? performance.productItemCode
+    editPerf
+      ? editPerf.productItemCode
       : initialMode === 'create' && initialWorkOrderDetail?.products.length === 1
         ? initialWorkOrderDetail.products[0].productItemCode
         : ''
   const [productItemCode, setProductItemCode] = useState(initialProductCode)
   const [lotInputs, setLotInputs] = useState<Record<number, number | null>>(() => {
-    if (initialMode === 'edit' && performance) {
-      return Object.fromEntries(performance.inputs.map((inp) => [inp.receiptId, inp.inputQty]))
+    if (editPerf) {
+      return Object.fromEntries(editPerf.inputs.map((inp) => [inp.receiptId, inp.inputQty]))
     }
     return {}
   })
-  const [outputQty, setOutputQty] = useState<number | null>(
-    initialMode === 'edit' && performance ? performance.outputQty : null,
+  const [outputQty, setOutputQty] = useState<number | null>(editPerf ? editPerf.outputQty : null)
+  const [residueQty, setResidueQty] = useState<number | null>(editPerf ? editPerf.residueQty : null)
+  const [workDate, setWorkDate] = useState(editPerf ? editPerf.workDate : today)
+  const [note, setNote] = useState(editPerf ? (editPerf.note ?? '') : '')
+
+  // 포장 나누기
+  const [pkRows, setPkRows] = useState<PackageRow[]>(() => rowsFromPerformance(editPerf))
+  const [pkUnit, setPkUnit] = useState<number | null>(() =>
+    unitFromPerformance(editPerf),
   )
-  const [residueQty, setResidueQty] = useState<number | null>(
-    initialMode === 'edit' && performance ? performance.residueQty : null,
-  )
-  const [workDate, setWorkDate] = useState(
-    initialMode === 'edit' && performance ? performance.workDate : today,
-  )
-  const [note, setNote] = useState(initialMode === 'edit' && performance ? (performance.note ?? '') : '')
+  const [pkAuto, setPkAuto] = useState(true)
+
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSaving, setIsSaving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
   const [initialSnapshot, setInitialSnapshot] = useState(() => ({
     productItemCode: initialProductCode,
-    lotInputs:
-      initialMode === 'edit' && performance
-        ? Object.fromEntries(performance.inputs.map((inp) => [inp.receiptId, inp.inputQty]))
-        : ({} as Record<number, number | null>),
-    outputQty: initialMode === 'edit' && performance ? performance.outputQty : null,
-    residueQty: initialMode === 'edit' && performance ? performance.residueQty : null,
-    workDate: initialMode === 'edit' && performance ? performance.workDate : today,
-    note: initialMode === 'edit' && performance ? (performance.note ?? '') : '',
+    lotInputs: editPerf
+      ? Object.fromEntries(editPerf.inputs.map((inp) => [inp.receiptId, inp.inputQty]))
+      : ({} as Record<number, number | null>),
+    outputQty: editPerf ? editPerf.outputQty : null,
+    residueQty: editPerf ? editPerf.residueQty : null,
+    workDate: editPerf ? editPerf.workDate : today,
+    note: editPerf ? (editPerf.note ?? '') : '',
+    packages: rowsKey(rowsFromPerformance(editPerf)),
   }))
 
   const outputRef = useRef<HTMLInputElement>(null)
   const residueRef = useRef<HTMLInputElement>(null)
   const workDateRef = useRef<HTMLInputElement>(null)
+  const pkUnitRef = useRef<HTMLInputElement>(null)
   const firstProductBtnRef = useRef<HTMLButtonElement>(null)
   const firstLotInputRef = useRef<HTMLInputElement>(null)
   const autoFocusedKeyRef = useRef<string | null>(null)
@@ -297,6 +353,9 @@ export function FiberPerformanceModal({
     [lotInputs],
   )
 
+  const pkTotal = useMemo(() => round2(pkRows.reduce((s, r) => s + (r.qty ?? 0), 0)), [pkRows])
+  const pkMatches = outputQty != null && Math.abs(pkTotal - outputQty) < 0.005
+
   const isDirty = useMemo(() => {
     if (mode === 'view') return false
     const init = initialSnapshot
@@ -305,7 +364,8 @@ export function FiberPerformanceModal({
       outputQty !== init.outputQty ||
       residueQty !== init.residueQty ||
       workDate !== init.workDate ||
-      note !== init.note
+      note !== init.note ||
+      rowsKey(pkRows) !== init.packages
     ) {
       return true
     }
@@ -315,7 +375,7 @@ export function FiberPerformanceModal({
       if ((lotInputs[id] ?? null) !== (init.lotInputs[id] ?? null)) return true
     }
     return false
-  }, [mode, initialSnapshot, productItemCode, lotInputs, outputQty, residueQty, workDate, note])
+  }, [mode, initialSnapshot, productItemCode, lotInputs, outputQty, residueQty, workDate, note, pkRows])
 
   const isBusy = isSaving || isDeleting
 
@@ -341,12 +401,16 @@ export function FiberPerformanceModal({
   const enterEditMode = () => {
     if (!performance) return
     const nextLotInputs = Object.fromEntries(performance.inputs.map((inp) => [inp.receiptId, inp.inputQty]))
+    const nextRows = rowsFromPerformance(performance)
     setProductItemCode(performance.productItemCode)
     setLotInputs(nextLotInputs)
     setOutputQty(performance.outputQty)
     setResidueQty(performance.residueQty)
     setWorkDate(performance.workDate)
     setNote(performance.note ?? '')
+    setPkRows(nextRows)
+    setPkUnit(unitFromPerformance(performance))
+    setPkAuto(true)
     setErrors({})
     setInitialSnapshot({
       productItemCode: performance.productItemCode,
@@ -355,6 +419,7 @@ export function FiberPerformanceModal({
       residueQty: performance.residueQty,
       workDate: performance.workDate,
       note: performance.note ?? '',
+      packages: rowsKey(nextRows),
     })
     setMode('edit')
   }
@@ -366,6 +431,61 @@ export function FiberPerformanceModal({
       delete next[field]
       return next
     })
+  }
+
+  const setFieldError = (field: FormField, message: string) => {
+    setErrors((prev) => ({ ...prev, [field]: message }))
+  }
+
+  /* ── 포장 나누기 핸들러 ── */
+  const handleOutputChange = (next: number | null) => {
+    setOutputQty(next)
+    setPkRows((prev) => rebalanceRows(prev, next, pkAuto))
+    clearFieldError('outputQty')
+    clearFieldError('packages')
+  }
+
+  const handleSplit = () => {
+    if (outputQty == null || outputQty <= 0) {
+      setFieldError('packages', '생산 중량을 먼저 입력해 주세요.')
+      outputRef.current?.focus()
+      return
+    }
+    if (pkUnit == null || pkUnit <= 0) {
+      setFieldError('packages', '포장 기준 무게를 입력해 주세요.')
+      pkUnitRef.current?.focus()
+      return
+    }
+    if (countPackages(outputQty, pkUnit) > MAX_PACKAGES) {
+      setFieldError('packages', `포장은 최대 ${MAX_PACKAGES}개까지 나눌 수 있습니다. 기준 무게를 늘려 주세요.`)
+      pkUnitRef.current?.focus()
+      return
+    }
+    const list = splitPackageQty(outputQty, pkUnit)
+    const hasRest = list.length > 1 && list[list.length - 1] !== pkUnit
+    setPkRows(list.map((qty, i) => ({ qty, edited: false, auto: hasRest && i === list.length - 1 })))
+    clearFieldError('packages')
+  }
+
+  const handleUnsplit = () => {
+    setPkRows([])
+    clearFieldError('packages')
+  }
+
+  const handleAutoChange = (checked: boolean) => {
+    setPkAuto(checked)
+    if (checked) setPkRows((prev) => rebalanceRows(prev, outputQty, true))
+  }
+
+  const handlePackageQtyChange = (index: number, next: number | null) => {
+    setPkRows((prev) =>
+      rebalanceRows(
+        prev.map((row, i) => (i === index ? { qty: next, edited: true, auto: false } : row)),
+        outputQty,
+        pkAuto,
+      ),
+    )
+    clearFieldError('packages')
   }
 
   const validateAll = (): FormErrors => {
@@ -412,6 +532,16 @@ export function FiberPerformanceModal({
       next.workDate = `작업일(${effectiveDate})은 작업 시작일(${startDate})보다 빠를 수 없습니다.`
     }
 
+    if (pkRows.length > 0) {
+      if (pkRows.length > MAX_PACKAGES) {
+        next.packages = `포장은 최대 ${MAX_PACKAGES}개까지 저장할 수 있습니다.`
+      } else if (pkRows.some((r) => r.qty == null || r.qty <= 0)) {
+        next.packages = '포장 무게는 모두 0보다 커야 합니다.'
+      } else if (outputQty != null && outputQty > 0 && !pkMatches) {
+        next.packages = `포장 무게 합계(${formatNum(pkTotal)} kg)가 생산 중량(${formatNum(outputQty)} kg)과 다릅니다.`
+      }
+    }
+
     return next
   }
 
@@ -427,6 +557,7 @@ export function FiberPerformanceModal({
       else if (nextErrors.outputQty) outputRef.current?.focus()
       else if (nextErrors.residueQty) residueRef.current?.focus()
       else if (nextErrors.workDate) workDateRef.current?.focus()
+      else if (nextErrors.packages) pkUnitRef.current?.focus()
       return
     }
     if (outputQty == null) return
@@ -434,6 +565,10 @@ export function FiberPerformanceModal({
     const inputsPayload = Object.entries(lotInputs)
       .map(([id, qty]) => ({ receiptId: Number(id), inputQty: qty ?? 0 }))
       .filter((item) => item.inputQty > 0)
+
+    // 나누지 않았으면 null → 서버가 생산 중량 전체를 포장 1개로 만든다
+    const packagesPayload =
+      pkRows.length > 0 ? pkRows.map((r) => ({ packageQty: round2(r.qty ?? 0) })) : null
 
     const effectiveDate = workDate || today
     const trimmedNote = note.trim()
@@ -448,13 +583,17 @@ export function FiberPerformanceModal({
           inputs: inputsPayload,
           outputQty,
           residueQty,
+          packages: packagesPayload,
           note: trimmedNote || null,
         })
         if (!mountedRef.current) return
-        const lot = res.data?.productLotCode
+        const saved = res.data ?? null
         window.alert(
-          lot ? `실적 줄이 등록되었습니다. (제품 LOT: ${lot})` : res.message || '실적 줄이 등록되었습니다.',
+          saved?.productLotCode
+            ? `실적 줄이 등록되었습니다. (제품 LOT: ${saved.productLotCode} · 포장 ${saved.packages?.length ?? 1}개)\n이어서 라벨 출력 창을 엽니다.`
+            : res.message || '실적 줄이 등록되었습니다.',
         )
+        onSaved(saved, 'create')
       } else if (performance) {
         const res = await FiberWorkPerformanceApi.update(performance.perfId, {
           productItemCode,
@@ -462,12 +601,13 @@ export function FiberPerformanceModal({
           inputs: inputsPayload,
           outputQty,
           residueQty,
+          packages: packagesPayload,
           note: trimmedNote || null,
         })
         if (!mountedRef.current) return
         window.alert(res.message || '실적 줄을 수정했습니다.')
+        onSaved(res.data ?? null, 'edit')
       }
-      onSaved()
     } catch (error) {
       if (!mountedRef.current) return
       console.error(mode === 'create' ? '섬유 실적 등록 실패:' : '섬유 실적 수정 실패:', error)
@@ -483,7 +623,8 @@ export function FiberPerformanceModal({
     if (!performance || isBusy) return
     const confirmed = window.confirm(
       `${performance.productLotCode} 실적 줄을 삭제할까요?\n` +
-        `원물 ${formatKg(performance.inputQty)}은 재고로 돌아가고 제품 ${formatKg(performance.outputQty)}은 재고에서 차감됩니다.`,
+        `원물 ${formatKg(performance.inputQty)}은 재고로 돌아가고 제품 ${formatKg(performance.outputQty)}은 재고에서 차감됩니다.\n` +
+        `포장 ${performance.packages?.length ?? 0}개의 바코드도 함께 지워집니다.`,
     )
     if (!confirmed) return
 
@@ -492,7 +633,7 @@ export function FiberPerformanceModal({
       const res = await FiberWorkPerformanceApi.delete(performance.perfId)
       if (!mountedRef.current) return
       window.alert(res.message || '실적 줄을 삭제했습니다.')
-      onSaved()
+      onSaved(null, 'delete')
     } catch (error) {
       if (!mountedRef.current) return
       console.error('섬유 실적 삭제 실패:', error)
@@ -513,6 +654,14 @@ export function FiberPerformanceModal({
   const viewResidueQty = performance?.residueQty != null ? Number(performance.residueQty) : null
   const viewLossQty =
     viewResidueQty != null ? Math.round((viewInputQty - viewOutputQty - viewResidueQty) * 100) / 100 : null
+  const viewPackages = useMemo(
+    () => [...(performance?.packages ?? [])].sort((a, b) => a.packageSeq - b.packageSeq),
+    [performance],
+  )
+  const viewPackageTotal = round2(viewPackages.reduce((s, p) => s + Number(p.packageQty ?? 0), 0))
+
+  // 포장 바코드 미리보기: 수정은 기존 제품 LOT 기준, 신규는 저장 후 발급
+  const previewLot = mode === 'edit' && performance ? performance.productLotCode : null
 
   const modalTitle =
     mode === 'view' && performance
@@ -520,6 +669,8 @@ export function FiberPerformanceModal({
       : mode === 'edit' && performance
         ? `실적 줄 수정 · ${performance.productLotCode}`
         : '실적 줄 추가'
+
+  const pkSumState = pkRows.length === 0 ? 'is-none' : pkMatches ? 'is-ok' : 'is-bad'
 
   return (
     <>
@@ -632,9 +783,43 @@ export function FiberPerformanceModal({
                 </p>
               </div>
 
+              <div className="inpiPerfMassSection">
+                <div className="inpiPerfSectionHead">
+                  <p className="inpiPerfSectionLabel">포장 · 라벨</p>
+                  {onPrintLabels && (
+                    <button
+                      type="button"
+                      className="miniButton"
+                      disabled={isBusy}
+                      onClick={() => onPrintLabels(performance)}
+                    >
+                      라벨 출력
+                    </button>
+                  )}
+                </div>
+                {viewPackages.length > 0 ? (
+                  <>
+                    <div className="inpiPerfChipWrap">
+                      {viewPackages.map((pkg) => (
+                        <span key={pkg.packageId} className="inpiPerfLotChip">
+                          {pkg.packageCode} · {formatNum(pkg.packageQty)}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="inpiPerfLegend">
+                      포장 {viewPackages.length}개 · 합계 {formatKg(viewPackageTotal)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="inpiPerfLegend">
+                    포장 정보가 없는 실적입니다. 라벨은 제품 LOT 1장으로 출력됩니다.
+                  </p>
+                )}
+              </div>
+
               {isLocked && (
                 <div className="inpiPerfWarnNote">
-                  작업지시가 {statusLabel} 상태라 이 줄을 고치거나 지울 수 없습니다. 고쳐야 하면 작업지시 화면에서 완료 취소 후 수정합니다.
+                  작업지시가 {statusLabel} 상태라 이 줄을 고치거나 지울 수 없습니다. 고쳐야 하면 작업지시 화면에서 완료 취소 후 수정합니다. 라벨 재출력은 할 수 있습니다.
                 </div>
               )}
             </>
@@ -796,10 +981,7 @@ export function FiberPerformanceModal({
                     placeholder="0"
                     disabled={isBusy}
                     value={outputQty}
-                    onValueChange={(next) => {
-                      setOutputQty(next)
-                      clearFieldError('outputQty')
-                    }}
+                    onValueChange={handleOutputChange}
                     suffix={<span>kg</span>}
                   />
                   {errors.outputQty && (
@@ -917,10 +1099,130 @@ export function FiberPerformanceModal({
                 </div>
               </div>
 
+              {/* 포장 나누기 */}
+              <div className="inpiPerfField">
+                <span className="inpiPerfLabel">
+                  포장 나누기 <span className="inpiPerfSubLabel">· 베일·캔마다 라벨이 1장씩 나옵니다</span>
+                </span>
+                <div className="inpiPerfPkgHead">
+                  <span className="inpiPerfPkgHead__label">포장 기준 무게</span>
+                  <NumberInput
+                    ref={pkUnitRef}
+                    wrapClassName="inpiPerfSuffixWrap inpiPerfPkgUnit"
+                    className="tableInput"
+                    aria-label="포장 기준 무게"
+                    decimalScale={2}
+                    placeholder="40"
+                    disabled={isBusy}
+                    value={pkUnit}
+                    onValueChange={(next) => {
+                      setPkUnit(next)
+                      clearFieldError('packages')
+                    }}
+                    suffix={<span>kg</span>}
+                  />
+                  <button type="button" className="inpiPerfPlainBtn" disabled={isBusy} onClick={handleSplit}>
+                    포장 나누기
+                  </button>
+                  <label className="inpiPerfCheck">
+                    <input
+                      type="checkbox"
+                      checked={pkAuto}
+                      disabled={isBusy}
+                      onChange={(e) => handleAutoChange(e.target.checked)}
+                    />
+                    차이는 마지막 포장으로 자동 맞춤
+                  </label>
+                  <span className="inpiPerfPkgHead__spacer" />
+                  <button
+                    type="button"
+                    className="miniButton"
+                    disabled={isBusy || pkRows.length === 0}
+                    onClick={handleUnsplit}
+                  >
+                    나누지 않음
+                  </button>
+                </div>
+
+                {pkRows.length > 0 && (
+                  <div className="inpiPerfPkgScroll">
+                    <table className="inpiPerfLotTable inpiPerfPkgTable">
+                      <thead>
+                        <tr>
+                          <th>순번</th>
+                          <th>
+                            포장 바코드 <span className="inpiPerfSubLabel">{previewLot ? '(저장 시 다시 발급)' : '(저장하면 발급)'}</span>
+                          </th>
+                          <th className="inpiPerfNum">무게</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pkRows.map((row, i) => (
+                          <tr key={i} className={row.edited ? 'is-edited' : row.auto ? 'is-auto' : undefined}>
+                            <td className="inpiPerfMuted">{String(i + 1).padStart(2, '0')}</td>
+                            <td>
+                              {previewLot ? (
+                                <span className="inpiPerfCode">{packageCodeOf(previewLot, i + 1)}</span>
+                              ) : (
+                                <span className="inpiPerfMuted">제품 LOT-{String(i + 1).padStart(2, '0')}</span>
+                              )}
+                              {row.edited ? (
+                                <span className="inpiPerfPkgTag">직접 수정</span>
+                              ) : row.auto ? (
+                                <span className="inpiPerfPkgTag">자동 맞춤</span>
+                              ) : null}
+                            </td>
+                            <td className="inpiPerfNum">
+                              <NumberInput
+                                wrapClassName="inpiPerfSuffixWrap"
+                                className="tableInput"
+                                aria-label={`${i + 1}번 포장 무게`}
+                                aria-invalid={errors.packages && (row.qty == null || row.qty <= 0) ? true : undefined}
+                                decimalScale={2}
+                                placeholder="0"
+                                disabled={isBusy}
+                                value={row.qty}
+                                onValueChange={(next) => handlePackageQtyChange(i, next)}
+                                suffix={<span>kg</span>}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <div className={`inpiPerfPkgSum ${pkSumState}`} role="status">
+                  {pkRows.length === 0 ? (
+                    <span>포장을 나누지 않으면 생산 중량 전체가 포장 1개(라벨 1장)로 저장됩니다.</span>
+                  ) : pkMatches ? (
+                    <>
+                      <span>
+                        포장 {pkRows.length}개 · 합계 {formatKg(pkTotal)} = 생산 중량 {formatKg(outputQty)}
+                      </span>
+                      <span>합계 일치</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        포장 {pkRows.length}개 · 합계 {formatKg(pkTotal)} ≠ 생산 중량 {formatKg(outputQty)}
+                      </span>
+                      <span>차이 {outputQty == null ? '-' : formatKg(round2(outputQty - pkTotal))}</span>
+                    </>
+                  )}
+                </div>
+                {errors.packages && (
+                  <span className="inpiPerfFieldError" role="alert">
+                    {errors.packages}
+                  </span>
+                )}
+              </div>
+
               <p className="inpiPerfInfoNote">
                 {mode === 'edit'
-                  ? '저장하면 이 줄의 기존 재고 반영분을 되돌리고 수정한 값으로 다시 반영합니다. 제품 LOT 번호는 바뀌지 않습니다.'
-                  : '저장하면 이 줄에 제품 LOT이 새로 발급됩니다(베일·캔 라벨용). 원물 재고는 투입 합계만큼 빠지고, 제품 재고는 생산량만큼 늘어납니다. 작업지시는 작업 중 그대로입니다.'}
+                  ? '저장하면 이 줄의 기존 재고 반영분을 되돌리고 수정한 값으로 다시 반영합니다. 제품 LOT 번호는 바뀌지 않고, 포장은 지금 목록으로 다시 만들어집니다(같은 순번은 같은 바코드 번호).'
+                  : '저장하면 제품 LOT과 포장별 바코드 번호가 발급되고 바로 라벨을 출력할 수 있습니다. 원물 재고는 투입 합계만큼 빠지고, 제품 재고는 생산량만큼 늘어납니다. 작업지시는 작업 중 그대로입니다.'}
               </p>
             </div>
           )}
