@@ -137,7 +137,6 @@ import { InpiSalesBusinessPartnerDetailPage } from '@/pages/page/inpiSales/InpiS
 import { WorkTabletGuard } from '@/pages/work/WorkTabletGuard'
 import { WorkTabletLoginPage } from '@/pages/work/WorkTabletLoginPage'
 import { WorkTabletHome } from '@/pages/work/WorkTabletHome'
-import { WorkSeedReportScanPage } from '@/pages/work/WorkSeedReportScanPage'
 import { WorkOrderListPage } from '@/pages/work/WorkOrderListPage'
 // import { WorkOrderScanPage } from '@/pages/work/WorkOrderScanPage'
 import { WorkTabletType } from '@/pages/work/WorkTabletType'
@@ -407,7 +406,6 @@ export const routeObj: RouteObject[] = [
         children: [
           { path: '/work', element: <WorkTabletType /> },
           { path: '/work/home', element: <WorkTabletHome /> },
-          { path: '/work/seed-report-scan', element: <WorkSeedReportScanPage /> },
           { path: '/work/work-order-scan', element: <WorkOrderListPage /> },
           { path: '/work-pc', element: <WorkPcHome /> },
           { path: '/work-pc/outbound-scan', element: <WorkOutboundScanPage /> },
