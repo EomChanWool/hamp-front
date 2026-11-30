@@ -899,7 +899,8 @@ function PerformanceEntryView({
    - 상태별로
      WAITING : 입고라벨 QR 스캔(POST scan-receipt) → 응답 inputQty/canStart 로 즉시 갱신
                → canStart 가 true 면 작업 시작(POST start) → PROGRESS 로 전환 (화면에 그대로 머문다)
-     PROGRESS: 계량 결과(탈각씨드 / 껍질) 입력 → 작업 완료
+     PROGRESS: 계량 결과(탈각씨드 / 껍질) 입력 → 작업 완료(POST complete, body { hullQty, semiSeedQty })
+               → 성공하면 상세로 돌아가 생산라인 현황을 다시 불러온다
      DONE    : 결과만 표시
    - 스캔은 한 건씩 독립 호출. 실패(중복/형식오류/수주불일치 등)는 알림만 띄우고 화면 상태는 유지
    - 스캔 UX 는 전처리 신고 화면(WorkSeedReportScanPage)과 같은 구성/클래스를 쓴다
@@ -1158,7 +1159,16 @@ function PretreatmentView({
   const resultTotal = semiSeedQty + hullQty;
   const isResultOver = inputQty > 0 && resultTotal > inputQty + QTY_EPS;
 
+  /**
+   * 작업 완료: POST /work-performances/{workId}/pretreatment/complete
+   * body = { hullQty: 껍질, semiSeedQty: 탈각씨드 }  → 성공 시 PROGRESS → DONE
+   */
   const handleComplete = async () => {
+    if (isSubmitting) return;
+    if (status !== 'PROGRESS') {
+      setError('진행중 상태에서만 작업을 완료할 수 있습니다.');
+      return;
+    }
     if (Number.isNaN(semiSeedQty) || Number.isNaN(hullQty) || semiSeedQty < 0 || hullQty < 0) {
       setError('계량 수량을 올바르게 입력해 주세요.');
       return;
@@ -1189,10 +1199,13 @@ function PretreatmentView({
     setError(null);
     try {
       await WorkPretreatmentApi.complete(workId, { hullQty, semiSeedQty });
+      // 상세로 돌아가서 생산라인 현황을 서버 기준으로 다시 불러온다
       onDone('전처리 작업이 완료되었습니다.');
     } catch (err) {
       setError(getErrorMessage(err, '전처리 작업 완료 처리에 실패했습니다.'));
       setIsSubmitting(false);
+      // 다른 태블릿에서 이미 완료했을 수 있으니 서버 기준으로 다시 맞춘다 (입력값은 유지)
+      await loadInfo(true);
     }
   };
 
