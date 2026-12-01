@@ -1,8 +1,6 @@
 /* 섬유 작업지시 (목록/등록/상세) 전용 스타일 - 공용 form*/
-inpi* 클래스는 기존 CSS를 그대로 사용 */ .fwo-code {
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  font-size: 13px;
-  font-weight: 600;
+.fwo-code {
+  font-size: 14px;
 }
 .fwo-sub {
   display: block;
@@ -182,31 +180,103 @@ inpi* 클래스는 기존 CSS를 그대로 사용 */ .fwo-code {
 }
 
 /* 서브 테이블 */
+/* 서브 테이블 — 공용 CusTable(table.css)과 동일한 규격 */
 .fwo-tableWrap {
   overflow-x: auto;
+  min-width: 0;
 }
+
 .fwo-table {
   width: 100%;
-  min-width: 640px;
+  min-width: 600px;
   border-collapse: collapse;
+  table-layout: auto;
 }
+
 .fwo-table th,
 .fwo-table td {
-  padding: 10px 12px;
+  min-width: 90px;
+  padding: 14px 12px;
   text-align: left;
-  font-size: 13.5px;
+  font-size: 14px;
   white-space: nowrap;
-  border-bottom: 1px solid var(--border, #ebecee);
+  border-bottom: 1px solid var(--border);
 }
+
 .fwo-table th {
-  background: var(--th-bg, #eceff4);
-  color: var(--th-fg, #475569);
+  height: 46px;
+  background: #eceff4;
+  color: #475569;
   font-weight: 600;
+  border-bottom: 0;
+  user-select: none;
 }
-.fwo-table .is-num {
+
+.fwo-table th:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.fwo-table th:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.fwo-table th:last-child,
+.fwo-table td:last-child {
+  text-align: center;
+}
+
+.fwo-table td {
+  height: 65px;
+  color: var(--text-body);
+}
+
+.fwo-table tbody tr {
+  transition: background 0.1s ease;
+}
+
+.fwo-table tbody tr:hover td {
+  background: #f4f6f8;
+}
+
+/* 숫자 컬럼: 오른쪽 정렬 + 옆 컬럼과 붙지 않게 여백 */
+.fwo-table th.is-num,
+.fwo-table td.is-num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  padding-right: 32px;
 }
+
+.fwo-empty {
+  text-align: center;
+  color: var(--text-muted, #64748b);
+  padding: 28px 0;
+}
+
+[data-theme="dark"] .fwo-table th {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .fwo-table td {
+  color: var(--text-body);
+}
+
+[data-theme="dark"] .fwo-table tbody tr:hover td {
+  background: #232632;
+}
+
+@media (max-width: 600px) {
+  .fwo-table th,
+  .fwo-table td {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+
+  .fwo-table th {
+    height: 40px;
+  }
+}
+
 .fwo-empty {
   text-align: center;
   color: var(--text-muted, #64748b);
