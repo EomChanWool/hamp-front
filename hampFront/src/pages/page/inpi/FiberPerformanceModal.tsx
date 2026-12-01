@@ -195,7 +195,9 @@ export function FiberPerformanceModal({
   const initialProductCode =
     editPerf
       ? editPerf.productItemCode
-      : initialMode === 'create' && initialWorkOrderDetail?.products.length === 1
+      : initialMode === 'create' &&
+          initialWorkOrderDetail?.products.length === 1 &&
+          Number(initialWorkOrderDetail.products[0].remainingQty ?? 0) > 0
         ? initialWorkOrderDetail.products[0].productItemCode
         : ''
   const [productItemCode, setProductItemCode] = useState(initialProductCode)
@@ -306,18 +308,28 @@ export function FiberPerformanceModal({
           scanError: scanResult.error,
           error: null,
         })
-        if (mode === 'create' && fetchedDetail?.products.length === 1) {
-          const singleCode = fetchedDetail.products[0].productItemCode
+        // 제품이 1개뿐이면 자동 선택 - 단, 배분 남은 양이 없으면 선택하지 않는다
+        const singleProduct = fetchedDetail?.products.length === 1 ? fetchedDetail.products[0] : null
+        const singleRemain = singleProduct ? round2(Number(singleProduct.remainingQty ?? 0)) : null
+        if (mode === 'create' && singleProduct && singleRemain != null && singleRemain > 0) {
+          const singleCode = singleProduct.productItemCode
           setProductItemCode((prev) => prev || singleCode)
           setInitialSnapshot((prev) => (prev.productItemCode ? prev : { ...prev, productItemCode: singleCode }))
         }
         // 새 줄: 현장에서 찍은(미확정) LOT의 남은 양을 kg 기본값으로 미리 채운다 - 실제 쓴 양으로 고치면 된다
+        // 제품이 1개뿐이면 그 제품의 배분 남은 양을 넘지 않게 찍은 순서대로 채운다
         if (mode === 'create') {
           const prefill: Record<number, number> = {}
+          let budget = singleRemain != null ? Math.max(0, singleRemain) : Number.POSITIVE_INFINITY
           for (const s of pendingReceiptsOf(scans)) {
+            if (budget <= 0) break
             const receipt = receipts.find((r) => r.receiptId === s.receiptId)
-            const qty = round2(Number(receipt?.remainingQty ?? s.remainingQty ?? 0))
-            if (qty > 0) prefill[s.receiptId] = qty
+            const lotRemain = round2(Number(receipt?.remainingQty ?? s.remainingQty ?? 0))
+            const qty = round2(Math.min(lotRemain, budget))
+            if (qty > 0) {
+              prefill[s.receiptId] = qty
+              budget = round2(budget - qty)
+            }
           }
           if (Object.keys(prefill).length > 0) {
             setLotInputs((prev) => {
@@ -401,6 +413,31 @@ export function FiberPerformanceModal({
     return map
   }, [mode, performance])
 
+  /**
+   * 제품별 투입 가능 원물(kg) = 수주 배분 남은 양 (+ 수정 중인 줄이 같은 제품이면 그 줄의 기존 투입량)
+   * 수정 저장 시 서버가 기존 반영분을 먼저 되돌리므로 자기 줄 투입량은 다시 쓸 수 있다
+   */
+  const productAllowanceMap = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const prod of workOrderDetail?.products ?? []) {
+      const own =
+        mode === 'edit' && performance && performance.productItemCode === prod.productItemCode
+          ? Number(performance.inputQty ?? 0)
+          : 0
+      map.set(prod.productItemCode, round2(Number(prod.remainingQty ?? 0) + own))
+    }
+    return map
+  }, [workOrderDetail, mode, performance])
+
+  /** 선택한 제품의 투입 가능 원물 (제품 정보를 못 받았으면 null → 서버 검증에 맡김) */
+  const selectedProductAllowance = productItemCode ? (productAllowanceMap.get(productItemCode) ?? null) : null
+  const firstEnabledProductCode = useMemo(() => {
+    for (const [code, allow] of productAllowanceMap) if (allow > 0) return code
+    return null
+  }, [productAllowanceMap])
+  const allProductsExhausted =
+    productAllowanceMap.size > 0 && [...productAllowanceMap.values()].every((v) => v <= 0)
+
   const receiptAllowanceMap = useMemo(() => {
     const map = new Map<number, number>()
     for (const r of inputReceipts) {
@@ -473,6 +510,11 @@ export function FiberPerformanceModal({
       ) / 100,
     [lotInputs],
   )
+
+  /** 선택 제품 기준 이번 줄에 더 넣을 수 있는 원물 (음수면 배분 초과) */
+  const remainingBudget =
+    selectedProductAllowance == null ? null : round2(selectedProductAllowance - totalInputQty)
+  const isOverAllocated = remainingBudget != null && remainingBudget < -0.005
 
   const pkTotal = useMemo(() => round2(pkRows.reduce((s, r) => s + (r.qty ?? 0), 0)), [pkRows])
   const pkMatches = outputQty != null && Math.abs(pkTotal - outputQty) < 0.005
@@ -612,7 +654,11 @@ export function FiberPerformanceModal({
   const validateAll = (): FormErrors => {
     const next: FormErrors = {}
     if (!productItemCode) {
-      next.productItemCode = '만든 제품을 선택해 주세요.'
+      next.productItemCode = allProductsExhausted
+        ? '모든 제품의 배분량을 투입했습니다. 더 넣어야 하면 수주에서 배분량을 늘려 주세요.'
+        : '만든 제품을 선택해 주세요.'
+    } else if (selectedProductAllowance != null && selectedProductAllowance <= 0) {
+      next.productItemCode = '이 제품은 수주 배분량을 모두 투입해 더 넣을 수 없습니다. 다른 제품을 선택해 주세요.'
     }
 
     const activeInputs = Object.entries(lotInputs)
@@ -645,6 +691,19 @@ export function FiberPerformanceModal({
           break
         }
       }
+    }
+
+    // 제품 배분 초과 투입 금지
+    if (
+      !next.inputs &&
+      !next.productItemCode &&
+      activeInputs.length > 0 &&
+      selectedProductAllowance != null &&
+      isOverAllocated
+    ) {
+      next.inputs =
+        `투입 합계(${formatNum(totalInputQty)} kg)가 이 제품의 배분 남은 양(${formatNum(selectedProductAllowance)} kg)을 ` +
+        `${formatNum(round2(totalInputQty - selectedProductAllowance))} kg 초과합니다. 투입 중량을 줄여 주세요.`
     }
 
     if (outputQty == null) {
@@ -1062,33 +1121,39 @@ export function FiberPerformanceModal({
               <div className="inpiPerfField">
                 <span className="inpiPerfLabel inpiPerfRequired">만든 제품</span>
                 <div className="inpiPerfProdPick" role="group" aria-label="제품 선택">
-                  {products.map((prod, idx) => {
-                    const ownProductQty =
-                      mode === 'edit' && performance && performance.productItemCode === prod.productItemCode
-                        ? Number(performance.inputQty ?? 0)
-                        : 0
-                    const remainAlloc = Math.round((Number(prod.remainingQty ?? 0) + ownProductQty) * 100) / 100
+                  {products.map((prod) => {
+                    const remainAlloc = productAllowanceMap.get(prod.productItemCode) ?? 0
+                    const isExhausted = remainAlloc <= 0
                     return (
                       <button
                         key={prod.productItemCode}
-                        ref={idx === 0 ? firstProductBtnRef : undefined}
+                        ref={prod.productItemCode === firstEnabledProductCode ? firstProductBtnRef : undefined}
                         type="button"
                         className="inpiPerfProdOpt"
                         aria-pressed={productItemCode === prod.productItemCode}
-                        disabled={isBusy}
+                        disabled={isBusy || isExhausted}
+                        title={isExhausted ? '수주 배분량을 모두 투입해 선택할 수 없습니다' : undefined}
                         onClick={() => {
                           setProductItemCode(prod.productItemCode)
                           clearFieldError('productItemCode')
+                          clearFieldError('inputs')
                         }}
                       >
                         <b>{prod.productItemNm || prod.productItemCode}</b>
-                        <small>
-                          배분 {formatNum(prod.allocatedQty, 1)} · 남은 {formatNum(remainAlloc, 1)} kg
+                        <small className={isExhausted ? 'is-empty' : undefined}>
+                          배분 {formatNum(prod.allocatedQty, 1)} ·{' '}
+                          {isExhausted ? '배분 소진' : `남은 ${formatNum(remainAlloc, 1)} kg`}
                         </small>
                       </button>
                     )
                   })}
                 </div>
+                {allProductsExhausted && (
+                  <div className="inpiPerfWarnNote" role="status">
+                    모든 제품의 수주 배분량을 투입해 실적 줄을 더 추가할 수 없습니다. 더 넣어야 하면 수주에서 배분량을
+                    늘려 주세요. 잘못 찍은 현장 스캔은 아래에서 삭제할 수 있습니다.
+                  </div>
+                )}
                 {errors.productItemCode && (
                   <span className="inpiPerfFieldError" role="alert">
                     {errors.productItemCode}
@@ -1209,9 +1274,15 @@ export function FiberPerformanceModal({
                           const allow = receiptAllowanceMap.get(r.receiptId) ?? Number(r.remainingQty ?? 0)
                           const val = lotInputs[r.receiptId] ?? null
                           const isAllowed = allowedReceiptIds.has(r.receiptId)
-                          // 찍지 않은 LOT은 입력 불가 (값이 남아 있으면 지울 수 있게 열어 둔다)
+                          // 이 줄에 넣을 수 있는 최대 = min(LOT 남은 양, 제품 배분 남은 양 - 다른 LOT 투입)
+                          const ownVal = val != null && val > 0 ? val : 0
+                          const budgetForRow = remainingBudget == null ? null : round2(remainingBudget + ownVal)
+                          const rowMax =
+                            budgetForRow == null ? allow : Math.max(0, round2(Math.min(allow, budgetForRow)))
+                          const limitedByAlloc = budgetForRow != null && budgetForRow < allow
+                          // 찍지 않은 LOT / 배분 소진은 입력 불가 (값이 남아 있으면 지울 수 있게 열어 둔다)
                           const isDisabled =
-                            (val == null || val === 0) && (!isAllowed || allow <= 0)
+                            (val == null || val === 0) && (!isAllowed || allow <= 0 || rowMax <= 0)
                           const rowScans = scanMap.get(r.receiptId) ?? []
                           const rowClass = [
                             val != null && val > 0 ? 'is-active' : '',
@@ -1247,9 +1318,15 @@ export function FiberPerformanceModal({
                                       aria-label={`${r.receiptLotCode} 투입 중량`}
                                       aria-invalid={errors.inputs ? true : undefined}
                                       decimalScale={2}
-                                      max={allow > 0 ? allow : undefined}
-                                      maxMessage={`남은 양(${formatNum(allow)} kg)을 초과할 수 없습니다.`}
-                                      placeholder={!isAllowed ? '스캔 안 함' : allow <= 0 ? '소진' : '0'}
+                                      max={rowMax > 0 ? rowMax : undefined}
+                                      maxMessage={
+                                        limitedByAlloc
+                                          ? `제품 배분 남은 양 기준 ${formatNum(rowMax)} kg까지 넣을 수 있습니다.`
+                                          : `남은 양(${formatNum(allow)} kg)을 초과할 수 없습니다.`
+                                      }
+                                      placeholder={
+                                        !isAllowed ? '스캔 안 함' : allow <= 0 ? '소진' : rowMax <= 0 ? '배분 소진' : '0'
+                                      }
                                       disabled={isDisabled || isBusy}
                                       value={val}
                                       onValueChange={(next) => {
@@ -1262,14 +1339,15 @@ export function FiberPerformanceModal({
                                   <button
                                     type="button"
                                     className="inpiPerfFillBtn"
-                                    aria-label={`${r.receiptLotCode} 전량 투입`}
-                                    disabled={isDisabled || isBusy || !isAllowed || allow <= 0 || val === allow}
+                                    aria-label={`${r.receiptLotCode} ${limitedByAlloc ? '배분 남은 양만큼' : '전량'} 투입`}
+                                    title={limitedByAlloc ? '제품 배분 남은 양만큼 채웁니다' : undefined}
+                                    disabled={isDisabled || isBusy || !isAllowed || rowMax <= 0 || val === rowMax}
                                     onClick={() => {
-                                      setLotInputs((prev) => ({ ...prev, [r.receiptId]: allow }))
+                                      setLotInputs((prev) => ({ ...prev, [r.receiptId]: rowMax }))
                                       clearFieldError('inputs')
                                     }}
                                   >
-                                    전량
+                                    {limitedByAlloc ? '최대' : '전량'}
                                   </button>
                                 </div>
                               </td>
@@ -1279,13 +1357,28 @@ export function FiberPerformanceModal({
                       )}
                     </tbody>
                     <tfoot>
-                      <tr>
-                        <td colSpan={3}>투입 합계</td>
+                      <tr className={isOverAllocated ? 'is-over' : undefined}>
+                        <td colSpan={3}>
+                          투입 합계
+                          {selectedProductAllowance != null && (
+                            <span className="inpiPerfSubLabel">
+                              {' '}
+                              · 제품 배분 남은 양 {formatKg(Math.max(0, selectedProductAllowance))}
+                            </span>
+                          )}
+                        </td>
                         <td className="inpiPerfNum">{formatKg(totalInputQty)}</td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
+                {isOverAllocated && !errors.inputs && selectedProductAllowance != null && (
+                  <div className="inpiPerfErrorBox" role="alert">
+                    투입 합계가 이 제품의 배분 남은 양보다{' '}
+                    {formatKg(round2(totalInputQty - selectedProductAllowance))} 많습니다. 배분보다 많이 넣을 수 없으니
+                    투입 중량을 줄여 주세요.
+                  </div>
+                )}
                 {errors.inputs && (
                   <span className="inpiPerfFieldError" role="alert">
                     {errors.inputs}
