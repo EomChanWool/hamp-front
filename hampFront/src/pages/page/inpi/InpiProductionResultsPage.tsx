@@ -630,6 +630,10 @@ export function InpiProductionResultsPage() {
               {runningItems.map(({ detail, pendingScans, scanFailed }) => {
                 const { workOrder: wo, products } = detail
                 const elapsed = formatElapsed(wo.startAt)
+                // 모든 제품의 배분량을 다 넣었으면 실적 줄을 더 넣을 제품이 없다
+                // (버튼은 막지 않음 - 남은 현장 스캔 삭제를 실적 줄 추가 화면에서 하기 때문)
+                const allocationDone =
+                  products.length > 0 && products.every((p) => Number(p.remainingQty ?? 0) <= 0)
                 return (
                   <article key={wo.workId} className="inpiPerfWoCard">
                     <div className="inpiPerfWoHead">
@@ -696,6 +700,14 @@ export function InpiProductionResultsPage() {
                     )}
                     {scanFailed && (
                       <span className="inpiPerfMuted">현장에서 찍은 원료 목록을 불러오지 못했습니다.</span>
+                    )}
+                    {allocationDone && (
+                      <div className="inpiPerfWoDone" role="status">
+                        수주 배분량을 모두 투입했습니다.{' '}
+                        {pendingScans.length > 0
+                          ? '남은 현장 스캔은 [실적 줄 추가]에서 삭제한 뒤 작업을 완료합니다.'
+                          : '작업 완료를 진행하세요.'}
+                      </div>
                     )}
 
                     <div className="inpiPerfWoFoot">
