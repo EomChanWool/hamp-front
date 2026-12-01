@@ -1,5 +1,7 @@
 import type { LabelItem } from '@/components/modal/LabelPrintModal'
 import type { FiberWorkPerformanceResponse } from '@/api/inpi/FiberWorkPerformance'
+import type { FiberWorkInputScanResponse } from '@/api/FiberWorkOrder'
+import { formatDateTime } from '@/utils/common'
 
 export function formatNum(value: number | null | undefined, maxDigits = 2) {
   if (value == null) return '-'
@@ -8,6 +10,38 @@ export function formatNum(value: number | null | undefined, maxDigits = 2) {
 
 export function formatKg(value: number | null | undefined) {
   return value == null ? '-' : `${formatNum(value, 2)} kg`
+}
+
+/** 일시 → 시:분 (현장 스캔 시각 표시용) */
+export function formatHm(value: string | null | undefined) {
+  if (!value) return '-'
+  const text = formatDateTime(value)
+  return text.length >= 16 ? text.slice(11, 16) : text
+}
+
+/* ── 현장 원료 스캔 ── */
+
+/** 스캔 목록에서 입고 LOT(receiptId)별로 묶는다. 같은 LOT을 여러 번 찍었으면 여러 개 */
+export function groupScansByReceipt(scans: FiberWorkInputScanResponse[]) {
+  const map = new Map<number, FiberWorkInputScanResponse[]>()
+  for (const s of scans) {
+    const list = map.get(s.receiptId)
+    if (list) list.push(s)
+    else map.set(s.receiptId, [s])
+  }
+  return map
+}
+
+/** PC 확인 전(미확정) 스캔의 입고 LOT 목록 (중복 제거, 찍은 순서) */
+export function pendingReceiptsOf(scans: FiberWorkInputScanResponse[]) {
+  const seen = new Set<number>()
+  const list: FiberWorkInputScanResponse[] = []
+  for (const s of scans) {
+    if (s.perfId != null || seen.has(s.receiptId)) continue
+    seen.add(s.receiptId)
+    list.push(s)
+  }
+  return list
 }
 
 /* ── 포장(베일·캔) ── */

@@ -5,6 +5,7 @@ import Spinner from '@/components/common/Spinner'
 import {
   FiberWorkOrderApi,
   type FiberInputReceiptResponse,
+  type FiberWorkInputScanResponse,
   type FiberWorkOrderDetailResponse,
 } from '@/api/FiberWorkOrder'
 import {
@@ -14,9 +15,12 @@ import {
 import {
   MAX_PACKAGES,
   countPackages,
+  formatHm,
   formatKg,
   formatNum,
+  groupScansByReceipt,
   packageCodeOf,
+  pendingReceiptsOf,
   round2,
   splitPackageQty,
 } from '@/pages/page/inpi/inpiPerfUtils'
@@ -159,6 +163,8 @@ interface FiberPerformanceModalProps {
   onSaved: (saved: FiberWorkPerformanceResponse | null, action: 'create' | 'edit' | 'delete') => void
   /** 상세 보기에서 [라벨 출력]을 누르면 호출 (없으면 버튼 숨김) */
   onPrintLabels?: (performance: FiberWorkPerformanceResponse) => void
+  /** 현장 스캔을 지우는 등 작업지시 카드에 보이는 스캔 정보가 바뀌었을 때 호출 */
+  onScansChanged?: () => void
 }
 
 export function FiberPerformanceModal({
@@ -168,14 +174,21 @@ export function FiberPerformanceModal({
   onClose,
   onSaved,
   onPrintLabels,
+  onScansChanged,
 }: FiberPerformanceModalProps) {
   const [mode, setMode] = useState<ModalMode>(initialMode)
   const [editFetchResult, setEditFetchResult] = useState<{
     key: string
     receipts: FiberInputReceiptResponse[]
     detail: FiberWorkOrderDetailResponse | null
+    /** 이 작업지시의 현장 스캔 전체 (미확정 + 실적에 확정된 것) */
+    scans: FiberWorkInputScanResponse[]
+    scanError: string | null
     error: string | null
   } | null>(null)
+  /** 상세 보기: 이 줄로 확정된 현장 스캔 */
+  const [viewScans, setViewScans] = useState<{ perfId: number; scans: FiberWorkInputScanResponse[] } | null>(null)
+  const [deletingScanId, setDeletingScanId] = useState<number | null>(null)
 
   const today = todayString()
   const editPerf = initialMode === 'edit' ? performance : null
@@ -230,8 +243,9 @@ export function FiberPerformanceModal({
   const mountedRef = useRef(true)
 
   const baseWorkId = initialWorkOrderDetail?.workOrder.workId ?? performance?.workId ?? ''
-  const editFetchKey = mode !== 'view' && baseWorkId ? `${mode}:${baseWorkId}` : null
-  const needsDetailFetch = !initialWorkOrderDetail || initialWorkOrderDetail.products.length === 0
+  // [다시 불러오기] / [기록 마감] 후 현장 스캔·기록 상태를 새로 받기 위한 키
+  const [reloadSeq, setReloadSeq] = useState(0)
+  const editFetchKey = mode !== 'view' && baseWorkId ? `${mode}:${baseWorkId}:${reloadSeq}` : null
   const isLoadingEditData = editFetchKey !== null && editFetchResult?.key !== editFetchKey
   const inputReceipts = useMemo(
     () => (editFetchKey !== null && editFetchResult?.key === editFetchKey ? editFetchResult.receipts : []),
@@ -258,28 +272,64 @@ export function FiberPerformanceModal({
     }
   }, [])
 
-  // 추가/수정 모드 진입 시 투입 가능 원물 LOT 목록 (및 제품 정보가 없는 경우 작업지시 상세) 로드
+  // 추가/수정 모드 진입 시 투입 가능 원물 LOT 목록 + 현장 스캔 (및 제품 정보가 없는 경우 작업지시 상세) 로드
   useEffect(() => {
     if (!editFetchKey || !baseWorkId) return
     let ignore = false
 
     const receiptsPromise = FiberWorkOrderApi.getInputReceipts(baseWorkId)
-    const detailPromise = needsDetailFetch ? FiberWorkOrderApi.getDetail(baseWorkId) : Promise.resolve(null)
+    // 현장 원료 기록 상태(inputScanStartedAt)가 카드를 불러온 뒤 바뀌었을 수 있어 항상 새로 받는다
+    const detailPromise = FiberWorkOrderApi.getDetail(baseWorkId)
+    // 이 작업지시에서 찍은 스캔 전체(미확정 + 이미 실적에 확정된 것)
+    // 한 번 찍고 마감한 LOT은 남은 양이 있는 동안 다른 실적 줄에도 넣을 수 있어야 해서 전체를 받는다
+    const scansPromise = FiberWorkOrderApi.getInputScans(baseWorkId, false)
+      .then((res) => ({ scans: res.data ?? [], error: null as string | null }))
+      .catch((error) => {
+        console.error('현장 투입 스캔 조회 실패:', error)
+        return {
+          scans: [] as FiberWorkInputScanResponse[],
+          error: getErrorMessage(error, '현장에서 찍은 원료 목록을 불러오지 못했습니다.'),
+        }
+      })
 
-    Promise.all([receiptsPromise, detailPromise])
-      .then(([receiptsRes, detailRes]) => {
+    Promise.all([receiptsPromise, detailPromise, scansPromise])
+      .then(([receiptsRes, detailRes, scanResult]) => {
         if (ignore) return
         const fetchedDetail = detailRes?.data ?? null
+        const receipts = receiptsRes.data ?? []
+        const scans = scanResult.scans
         setEditFetchResult({
           key: editFetchKey,
-          receipts: receiptsRes.data ?? [],
+          receipts,
           detail: fetchedDetail,
+          scans,
+          scanError: scanResult.error,
           error: null,
         })
         if (mode === 'create' && fetchedDetail?.products.length === 1) {
           const singleCode = fetchedDetail.products[0].productItemCode
           setProductItemCode((prev) => prev || singleCode)
           setInitialSnapshot((prev) => (prev.productItemCode ? prev : { ...prev, productItemCode: singleCode }))
+        }
+        // 새 줄: 현장에서 찍은(미확정) LOT의 남은 양을 kg 기본값으로 미리 채운다 - 실제 쓴 양으로 고치면 된다
+        if (mode === 'create') {
+          const prefill: Record<number, number> = {}
+          for (const s of pendingReceiptsOf(scans)) {
+            const receipt = receipts.find((r) => r.receiptId === s.receiptId)
+            const qty = round2(Number(receipt?.remainingQty ?? s.remainingQty ?? 0))
+            if (qty > 0) prefill[s.receiptId] = qty
+          }
+          if (Object.keys(prefill).length > 0) {
+            setLotInputs((prev) => {
+              const next = { ...prev }
+              for (const [id, qty] of Object.entries(prefill)) {
+                if (next[Number(id)] == null) next[Number(id)] = qty
+              }
+              return next
+            })
+            // 미리 채운 값은 "작성 중"으로 보지 않는다 (그냥 닫아도 확인창 없음)
+            setInitialSnapshot((prev) => ({ ...prev, lotInputs: { ...prefill, ...prev.lotInputs } }))
+          }
         }
       })
       .catch((error) => {
@@ -289,6 +339,8 @@ export function FiberPerformanceModal({
           key: editFetchKey,
           receipts: [],
           detail: null,
+          scans: [],
+          scanError: null,
           error: getErrorMessage(error, '원물 LOT 정보를 불러오지 못했습니다.'),
         })
       })
@@ -296,7 +348,31 @@ export function FiberPerformanceModal({
     return () => {
       ignore = true
     }
-  }, [editFetchKey, baseWorkId, needsDetailFetch, mode])
+  }, [editFetchKey, baseWorkId, mode])
+
+  // 상세 보기: 이 줄로 확정된 현장 스캔 (LOT 옆 "현장 스캔" 표시용, 실패해도 무시)
+  const viewPerfId = mode === 'view' && performance ? performance.perfId : null
+  const viewWorkId = performance?.workId ?? ''
+  useEffect(() => {
+    if (viewPerfId == null || !viewWorkId) return
+    let ignore = false
+    FiberWorkOrderApi.getInputScans(viewWorkId, false)
+      .then((res) => {
+        if (ignore) return
+        setViewScans({ perfId: viewPerfId, scans: (res.data ?? []).filter((s) => s.perfId === viewPerfId) })
+      })
+      .catch((error) => {
+        if (!ignore) console.error('현장 투입 스캔 조회 실패:', error)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [viewPerfId, viewWorkId])
+  const confirmedViewScans = useMemo(
+    () => (viewScans && viewScans.perfId === viewPerfId ? viewScans.scans : []),
+    [viewScans, viewPerfId],
+  )
+  const viewScanMap = useMemo(() => groupScansByReceipt(confirmedViewScans), [confirmedViewScans])
 
   const productCount = workOrderDetail?.products.length ?? 0
 
@@ -334,13 +410,58 @@ export function FiberPerformanceModal({
     return map
   }, [inputReceipts, ownInputMap])
 
+  /* ── 현장 원료 스캔 ── */
+  const formScans = useMemo(
+    () => (editFetchKey !== null && editFetchResult?.key === editFetchKey ? editFetchResult.scans : []),
+    [editFetchKey, editFetchResult],
+  )
+  const scanError = editFetchKey !== null && editFetchResult?.key === editFetchKey ? editFetchResult.scanError : null
+  const pendingScans = useMemo(() => formScans.filter((s) => s.perfId == null), [formScans])
+  const scanMap = useMemo(() => groupScansByReceipt(formScans), [formScans])
+  const inputScanStartedAt = workOrderDetail?.workOrder.inputScanStartedAt ?? null
+
+  // 찍은 LOT을 표 위쪽으로 (나머지는 서버 순서 그대로)
+  const sortedReceipts = useMemo(() => {
+    const scanned = inputReceipts.filter((r) => scanMap.has(r.receiptId))
+    const others = inputReceipts.filter((r) => !scanMap.has(r.receiptId))
+    return [...scanned, ...others]
+  }, [inputReceipts, scanMap])
+
+  // 찍었는데 이번 줄에 안 넣은 LOT - 막지는 않고 알려만 준다(다른 제품 줄에 넣을 수도 있어서)
+  const leftPendingLots = useMemo(
+    () =>
+      pendingReceiptsOf(formScans)
+        .filter((s) => {
+          const val = lotInputs[s.receiptId]
+          return val == null || val <= 0
+        })
+        .map((s) => s.receiptLotCode),
+    [formScans, lotInputs],
+  )
+
+  /** 지금 현장에서 원료를 찍는 중 (작업지시서를 다시 찍어 마감하기 전) → 저장 불가 */
+  const isRecording = inputScanStartedAt != null
+
+  /**
+   * 투입할 수 있는 LOT = 이 작업지시에서 현장에서 찍은 적 있는 LOT (+ 수정 중인 줄에 원래 들어 있던 LOT)
+   * 이미 다른 실적 줄에 확정된 스캔이어도 남은 양이 있으면 계속 쓸 수 있다
+   * 찍지 않은 LOT은 표에 보이기만 하고 입력은 막는다
+   */
+  const allowedReceiptIds = useMemo(() => {
+    const set = new Set<number>(scanMap.keys())
+    for (const id of ownInputMap.keys()) set.add(id)
+    return set
+  }, [scanMap, ownInputMap])
+
   const firstEnabledLotId = useMemo(() => {
-    const found = inputReceipts.find((r) => {
+    const found = sortedReceipts.find((r) => {
       const allow = receiptAllowanceMap.get(r.receiptId) ?? Number(r.remainingQty ?? 0)
-      return allow > 0
+      return allow > 0 && allowedReceiptIds.has(r.receiptId)
     })
     return found?.receiptId ?? null
-  }, [inputReceipts, receiptAllowanceMap])
+  }, [sortedReceipts, receiptAllowanceMap, allowedReceiptIds])
+
+  const [isClosingScan, setIsClosingScan] = useState(false)
 
   const totalInputQty = useMemo(
     () =>
@@ -498,8 +619,19 @@ export function FiberPerformanceModal({
       .map(([id, qty]) => ({ receiptId: Number(id), inputQty: qty }))
       .filter((item): item is { receiptId: number; inputQty: number } => item.inputQty != null && item.inputQty !== 0)
 
-    if (activeInputs.length === 0) {
-      next.inputs = '투입한 원물 LOT을 1개 이상 입력해 주세요.'
+    const notScanned = activeInputs.filter((item) => !allowedReceiptIds.has(item.receiptId))
+    if (isRecording) {
+      next.inputs = '현장에서 원료를 기록 중입니다. 작업지시서를 다시 찍어 기록을 마감한 뒤 저장해 주세요.'
+    } else if (activeInputs.length === 0) {
+      next.inputs =
+        allowedReceiptIds.size === 0
+          ? '현장에서 찍은 원료가 없습니다. 현장에서 원료 라벨을 찍고 작업지시서로 마감한 뒤 다시 불러와 주세요.'
+          : '투입한 원물 LOT을 1개 이상 입력해 주세요.'
+    } else if (notScanned.length > 0) {
+      const codes = notScanned
+        .map((item) => inputReceipts.find((r) => r.receiptId === item.receiptId)?.receiptLotCode ?? `#${item.receiptId}`)
+        .join(', ')
+      next.inputs = `현장에서 찍지 않은 LOT(${codes})은 투입할 수 없습니다.`
     } else {
       for (const item of activeInputs) {
         if (item.inputQty <= 0) {
@@ -624,7 +756,10 @@ export function FiberPerformanceModal({
     const confirmed = window.confirm(
       `${performance.productLotCode} 실적 줄을 삭제할까요?\n` +
         `원물 ${formatKg(performance.inputQty)}은 재고로 돌아가고 제품 ${formatKg(performance.outputQty)}은 재고에서 차감됩니다.\n` +
-        `포장 ${performance.packages?.length ?? 0}개의 바코드도 함께 지워집니다.`,
+        `포장 ${performance.packages?.length ?? 0}개의 바코드도 함께 지워집니다.` +
+        (confirmedViewScans.length > 0
+          ? `\n이 줄로 확정된 현장 스캔 ${confirmedViewScans.length}개는 미확정으로 돌아가 다시 실적에 넣을 수 있습니다.`
+          : ''),
     )
     if (!confirmed) return
 
@@ -640,6 +775,89 @@ export function FiberPerformanceModal({
       window.alert(getErrorMessage(error, '실적 줄 삭제에 실패했습니다.'))
     } finally {
       if (mountedRef.current) setIsDeleting(false)
+    }
+  }
+
+  /** 현장에서 마감 스캔을 빠뜨린 경우 PC에서 원료 기록 마감 → 다시 불러오기 */
+  const handleCloseInputScan = async () => {
+    if (!workId || isClosingScan || isBusy) return
+    const confirmed = window.confirm(
+      `${workId}의 현장 원료 기록을 PC에서 마감할까요?\n` +
+        '현장에서 작업지시서를 다시 찍지 않고 끝낸 경우에만 씁니다. 원료를 아직 찍는 중이면 현장에서 마감해 주세요.',
+    )
+    if (!confirmed) return
+    setIsClosingScan(true)
+    try {
+      await FiberWorkOrderApi.closeInputScan(workId)
+      if (!mountedRef.current) return
+      onScansChanged?.()
+      setReloadSeq((n) => n + 1)
+    } catch (error) {
+      if (!mountedRef.current) return
+      console.error('원료 투입 스캔 기록 마감 실패:', error)
+      window.alert(getErrorMessage(error, '원료 기록 마감에 실패했습니다.'))
+    } finally {
+      if (mountedRef.current) setIsClosingScan(false)
+    }
+  }
+
+  /** 잘못 찍은 현장 스캔 삭제 (미확정 스캔만) */
+  const handleDeleteScan = async (scan: FiberWorkInputScanResponse) => {
+    if (isBusy || deletingScanId != null || !workId) return
+    const willClear =
+      lotInputs[scan.receiptId] != null &&
+      !ownInputMap.has(scan.receiptId) &&
+      !formScans.some((s) => s.scanId !== scan.scanId && s.receiptId === scan.receiptId)
+    const message =
+      `${scan.receiptLotCode} 스캔(${formatHm(scan.scannedAt)} 찍음)을 삭제할까요?\n잘못 찍은 원료일 때만 삭제합니다.` +
+      (willClear ? `\n이 LOT에 적힌 투입 중량(${formatKg(lotInputs[scan.receiptId])})도 함께 비웁니다.` : '')
+    if (!window.confirm(message)) {
+      return
+    }
+
+    setDeletingScanId(scan.scanId)
+    try {
+      await FiberWorkOrderApi.deleteInputScan(workId, scan.scanId)
+      if (!mountedRef.current) return
+
+      // 삭제 후 서버 기준으로 스캔 목록을 다시 받아 화면과 맞춘다 (실패하면 지운 것만 빼고 그대로)
+      let nextScans = formScans.filter((s) => s.scanId !== scan.scanId)
+      try {
+        const res = await FiberWorkOrderApi.getInputScans(workId, false)
+        nextScans = res.data ?? []
+      } catch (refreshError) {
+        console.error('현장 투입 스캔 재조회 실패:', refreshError)
+      }
+      if (!mountedRef.current) return
+      setEditFetchResult((prev) => (prev ? { ...prev, scans: nextScans } : prev))
+
+      // 그 LOT을 더 이상 찍은 기록이 없으면 투입 칸도 비운다 (손으로 고친 값이어도)
+      // → 잘못 찍은 원료가 그대로 저장되지 않게. 실제로 썼으면 다시 적으면 된다
+      const rid = scan.receiptId
+      const lotStillScanned = nextScans.some((s) => s.receiptId === rid)
+      // 수정 중인 줄에 원래 들어 있던 LOT은 건드리지 않는다
+      if (!lotStillScanned && !ownInputMap.has(rid)) {
+        setLotInputs((prev) => {
+          if (!(rid in prev)) return prev
+          const next = { ...prev }
+          delete next[rid]
+          return next
+        })
+        setInitialSnapshot((prev) => {
+          if (!(rid in prev.lotInputs)) return prev
+          const nextInputs = { ...prev.lotInputs }
+          delete nextInputs[rid]
+          return { ...prev, lotInputs: nextInputs }
+        })
+        clearFieldError('inputs')
+      }
+      onScansChanged?.()
+    } catch (error) {
+      if (!mountedRef.current) return
+      console.error('현장 투입 스캔 삭제 실패:', error)
+      window.alert(getErrorMessage(error, '현장 스캔 삭제에 실패했습니다.'))
+    } finally {
+      if (mountedRef.current) setDeletingScanId(null)
     }
   }
 
@@ -741,11 +959,19 @@ export function FiberPerformanceModal({
                   <dt>원물 투입 (LOT별)</dt>
                   <dd>
                     {performance.inputs.length > 0 ? (
-                      performance.inputs.map((inp) => (
-                        <span key={inp.receiptId} className="inpiPerfLotChip">
-                          {inp.receiptLotCode} · {formatNum(inp.inputQty)} kg
-                        </span>
-                      ))
+                      performance.inputs.map((inp) => {
+                        const scanned = viewScanMap.get(inp.receiptId)?.[0]
+                        return (
+                          <span key={inp.receiptId} className="inpiPerfLotChipGroup">
+                            <span className="inpiPerfLotChip">
+                              {inp.receiptLotCode} · {formatNum(inp.inputQty)} kg
+                            </span>
+                            {scanned && (
+                              <span className="inpiPerfScanTag is-ok">현장 스캔 {formatHm(scanned.scannedAt)}</span>
+                            )}
+                          </span>
+                        )
+                      })
                     ) : (
                       '-'
                     )}
@@ -875,8 +1101,92 @@ export function FiberPerformanceModal({
 
               <div className="inpiPerfField">
                 <span className="inpiPerfLabel inpiPerfRequired">
-                  원물 투입 <span className="inpiPerfSubLabel">· 실제로 쓴 LOT에만 kg을 적습니다 (여러 LOT 가능)</span>
+                  원물 투입{' '}
+                  <span className="inpiPerfSubLabel">· 현장에서 찍고 작업지시서로 마감한 LOT만 투입할 수 있습니다</span>
                 </span>
+
+                {isRecording ? (
+                  <div className="inpiPerfRecLine" role="status">
+                    <i className="inpiPerfRecLine__dot" aria-hidden="true" />
+                    <span className="inpiPerfRecLine__text">
+                      현장에서 원료 기록 중 · {formatHm(inputScanStartedAt)}부터 · 다 찍었으면 작업지시서를 다시 찍어
+                      마감한 뒤 [다시 불러오기]를 누릅니다. 마감 전에는 저장할 수 없습니다.
+                    </span>
+                    <button
+                      type="button"
+                      className="miniButton"
+                      disabled={isBusy || isClosingScan}
+                      onClick={() => setReloadSeq((n) => n + 1)}
+                    >
+                      다시 불러오기
+                    </button>
+                    <button
+                      type="button"
+                      className="miniButton"
+                      disabled={isBusy || isClosingScan}
+                      onClick={() => void handleCloseInputScan()}
+                    >
+                      {isClosingScan ? '마감 중...' : 'PC에서 기록 마감'}
+                    </button>
+                  </div>
+                ) : formScans.length === 0 && mode === 'create' ? (
+                  <div className="inpiPerfRecLine is-idle" role="status">
+                    <span className="inpiPerfRecLine__text">
+                      현장에서 찍은 원료가 없습니다. 현장에서 작업지시서 → 넣을 원료 라벨들 → 작업지시서(마감) 순으로 찍은
+                      뒤 [다시 불러오기]를 누릅니다.
+                    </span>
+                    <button
+                      type="button"
+                      className="miniButton"
+                      disabled={isBusy}
+                      onClick={() => setReloadSeq((n) => n + 1)}
+                    >
+                      다시 불러오기
+                    </button>
+                  </div>
+                ) : null}
+
+                {pendingScans.length > 0 && (
+                  <div className="inpiPerfScanBox" role="status">
+                    <span>
+                      <b>현장에서 찍은 원료 {pendingScans.length}개 · PC 확인 전</b>
+                      {mode === 'create'
+                        ? ' - 아래 표에 미리 채웠습니다. kg을 실제 쓴 양으로 고친 뒤 저장하면 확정됩니다.'
+                        : ' - 이 줄에 넣은 LOT이면 kg을 적고 저장하면 확정됩니다.'}
+                    </span>
+                    <div className="inpiPerfScanList">
+                      {pendingScans.map((s) => (
+                        <span key={s.scanId} className="inpiPerfScanChip">
+                          <span className="inpiPerfCode">{s.receiptLotCode}</span>
+                          <small>{formatHm(s.scannedAt)} 찍음</small>
+                          <button
+                            type="button"
+                            aria-label={`${s.receiptLotCode} 스캔 삭제`}
+                            disabled={isBusy || deletingScanId != null}
+                            onClick={() => void handleDeleteScan(s)}
+                          >
+                            {deletingScanId === s.scanId ? '삭제 중...' : '잘못 찍음 · 삭제'}
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {scanError && (
+                  <div className="inpiPerfErrorBox" role="alert">
+                    {scanError} 찍은 원료를 확인할 수 없어 저장할 수 없습니다. [다시 불러오기]를 눌러 주세요.
+                    <button
+                      type="button"
+                      className="miniButton"
+                      style={{ marginLeft: 8 }}
+                      disabled={isBusy}
+                      onClick={() => setReloadSeq((n) => n + 1)}
+                    >
+                      다시 불러오기
+                    </button>
+                  </div>
+                )}
+
                 <div className="tableWrap">
                   <table className="inpiPerfLotTable">
                     <thead>
@@ -895,17 +1205,35 @@ export function FiberPerformanceModal({
                           </td>
                         </tr>
                       ) : (
-                        inputReceipts.map((r) => {
+                        sortedReceipts.map((r) => {
                           const allow = receiptAllowanceMap.get(r.receiptId) ?? Number(r.remainingQty ?? 0)
                           const val = lotInputs[r.receiptId] ?? null
-                          const isDisabled = allow <= 0 && (val == null || val === 0)
+                          const isAllowed = allowedReceiptIds.has(r.receiptId)
+                          // 찍지 않은 LOT은 입력 불가 (값이 남아 있으면 지울 수 있게 열어 둔다)
+                          const isDisabled =
+                            (val == null || val === 0) && (!isAllowed || allow <= 0)
+                          const rowScans = scanMap.get(r.receiptId) ?? []
+                          const rowClass = [
+                            val != null && val > 0 ? 'is-active' : '',
+                            rowScans.length > 0 ? 'is-scanned' : '',
+                            !isAllowed ? 'is-unscanned' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')
                           return (
-                            <tr
-                              key={r.receiptId}
-                              className={val != null && val > 0 ? 'is-active' : undefined}
-                            >
+                            <tr key={r.receiptId} className={rowClass || undefined}>
                               <td>
                                 <span className="inpiPerfCode">{r.receiptLotCode}</span>
+                                {rowScans.some((s) => s.perfId == null) ? (
+                                  <span className="inpiPerfScanTag">
+                                    현장 스캔{' '}
+                                    {formatHm(rowScans.filter((s) => s.perfId == null).slice(-1)[0].scannedAt)}
+                                  </span>
+                                ) : rowScans.length > 0 ? (
+                                  <span className="inpiPerfScanTag is-ok">
+                                    스캔됨 {formatHm(rowScans[rowScans.length - 1].scannedAt)}
+                                  </span>
+                                ) : null}
                               </td>
                               <td className="inpiPerfNum">{formatKg(r.receiptQty)}</td>
                               <td className="inpiPerfNum">{formatKg(allow)}</td>
@@ -921,7 +1249,7 @@ export function FiberPerformanceModal({
                                       decimalScale={2}
                                       max={allow > 0 ? allow : undefined}
                                       maxMessage={`남은 양(${formatNum(allow)} kg)을 초과할 수 없습니다.`}
-                                      placeholder={allow <= 0 ? '소진' : '0'}
+                                      placeholder={!isAllowed ? '스캔 안 함' : allow <= 0 ? '소진' : '0'}
                                       disabled={isDisabled || isBusy}
                                       value={val}
                                       onValueChange={(next) => {
@@ -935,7 +1263,7 @@ export function FiberPerformanceModal({
                                     type="button"
                                     className="inpiPerfFillBtn"
                                     aria-label={`${r.receiptLotCode} 전량 투입`}
-                                    disabled={isDisabled || isBusy || allow <= 0 || val === allow}
+                                    disabled={isDisabled || isBusy || !isAllowed || allow <= 0 || val === allow}
                                     onClick={() => {
                                       setLotInputs((prev) => ({ ...prev, [r.receiptId]: allow }))
                                       clearFieldError('inputs')
@@ -962,6 +1290,12 @@ export function FiberPerformanceModal({
                   <span className="inpiPerfFieldError" role="alert">
                     {errors.inputs}
                   </span>
+                )}
+                {leftPendingLots.length > 0 && (
+                  <div className="inpiPerfWarnNote" role="status">
+                    현장에서 찍은 <b>{leftPendingLots.join(', ')}</b>을(를) 이 줄에 넣지 않았습니다. 미확정으로 남고, 작업
+                    완료 전에 다른 실적 줄에 넣거나 잘못 찍은 거면 삭제해야 합니다.
+                  </div>
                 )}
               </div>
 
@@ -1222,7 +1556,7 @@ export function FiberPerformanceModal({
               <p className="inpiPerfInfoNote">
                 {mode === 'edit'
                   ? '저장하면 이 줄의 기존 재고 반영분을 되돌리고 수정한 값으로 다시 반영합니다. 제품 LOT 번호는 바뀌지 않고, 포장은 지금 목록으로 다시 만들어집니다(같은 순번은 같은 바코드 번호).'
-                  : '저장하면 제품 LOT과 포장별 바코드 번호가 발급되고 바로 라벨을 출력할 수 있습니다. 원물 재고는 투입 합계만큼 빠지고, 제품 재고는 생산량만큼 늘어납니다. 작업지시는 작업 중 그대로입니다.'}
+                  : '저장하면 현장에서 찍은 원료 중 이 줄에 넣은 LOT이 확정되고, 제품 LOT과 포장별 바코드 번호가 발급되어 바로 라벨을 출력할 수 있습니다. 원물 재고는 투입 합계만큼 빠지고, 제품 재고는 생산량만큼 늘어납니다. 작업지시는 작업 중 그대로입니다.'}
               </p>
             </div>
           )}
@@ -1260,9 +1594,15 @@ export function FiberPerformanceModal({
               <button
                 type="submit"
                 className="primaryButton"
-                disabled={isBusy || isLoadingEditData || !!loadError}
+                disabled={isBusy || isLoadingEditData || !!loadError || isRecording || !!scanError}
               >
-                {isSaving ? '저장 중...' : mode === 'edit' ? '수정 저장' : '실적 줄 저장'}
+                {isSaving
+                  ? '저장 중...'
+                  : isRecording
+                    ? '기록 마감 후 저장'
+                    : mode === 'edit'
+                      ? '수정 저장'
+                      : '실적 줄 저장'}
               </button>
             </div>
           )}

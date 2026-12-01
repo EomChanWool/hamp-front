@@ -12,6 +12,7 @@ import Spinner from '@/components/common/Spinner'
 import { ItemApi, type ItemOptionResponse } from '@/api/master/Item'
 import {
   FiberWorkOrderApi,
+  type FiberWorkInputScanResponse,
   type FiberWorkOrderDetailResponse,
   type FiberWorkOrderResponse,
 } from '@/api/FiberWorkOrder'
@@ -22,7 +23,7 @@ import {
 } from '@/api/inpi/FiberWorkPerformance'
 import { FiberPerformanceModal } from '@/pages/page/inpi/FiberPerformanceModal'
 import { FiberWorkOrderCompleteModal } from '@/pages/page/inpi/FiberWorkOrderCompleteModal'
-import { buildPackageLabelItems, formatKg, formatNum, round2 } from '@/pages/page/inpi/inpiPerfUtils'
+import { buildPackageLabelItems, formatHm, formatKg, formatNum, round2 } from '@/pages/page/inpi/inpiPerfUtils'
 import { FIBER_WO_STATUS_LABEL, FIBER_WO_STATUS_TONE, getErrorMessage } from '@/utils/fiberWorkOrder'
 import { formatDateTime } from '@/utils/common'
 import { FIBER_PRODUCT_ITEM_CATEGORY } from '@/utils/fiberSalesOrderAllocation'
@@ -51,6 +52,14 @@ const EMPTY_FILTERS: Filters = {
   orderCode: '',
   productItemCode: '',
   productLotCode: '',
+}
+
+/** 작업 중인 작업지시 카드 한 장 */
+type RunningItem = {
+  detail: FiberWorkOrderDetailResponse
+  /** 현장에서 찍었는데 PC 확인 전(미확정)인 투입 스캔 */
+  pendingScans: FiberWorkInputScanResponse[]
+  scanFailed: boolean
 }
 
 type ListRequest = {
@@ -110,7 +119,7 @@ export function InpiProductionResultsPage() {
   const [productOptions, setProductOptions] = useState<ItemOptionResponse[]>([])
   const [runningResult, setRunningResult] = useState<{
     refreshKey: number
-    items: FiberWorkOrderDetailResponse[]
+    items: RunningItem[]
     failed: boolean
   } | null>(null)
   const [recentResult, setRecentResult] = useState<{
@@ -126,6 +135,10 @@ export function InpiProductionResultsPage() {
   const [completingWorkOrder, setCompletingWorkOrder] = useState<FiberWorkOrderResponse | null>(null)
   // 포장 라벨 출력 대상 실적 줄
   const [labelPerf, setLabelPerf] = useState<FiberWorkPerformanceResponse | null>(null)
+  // 원료 기록 마감 중인 작업지시
+  const [closingWorkId, setClosingWorkId] = useState<string | null>(null)
+  // 실적 모달에서 현장 스캔을 지웠으면 닫을 때 카드 새로고침
+  const scansChangedRef = useRef(false)
   const labelItems = useMemo(() => (labelPerf ? buildPackageLabelItems(labelPerf) : []), [labelPerf])
 
   const runningPanelRef = useRef<HTMLDivElement>(null)
@@ -162,7 +175,7 @@ export function InpiProductionResultsPage() {
     }
   }, [])
 
-  // 작업 중인 작업지시 목록 + 제품별 배분 진행률 조회
+  // 작업 중인 작업지시 목록 + 제품별 배분 진행률 + 현장 미확정 스캔 조회
   useEffect(() => {
     let ignore = false
     FiberWorkOrderApi.getList({ status: 'IN_PROGRESS', page: 0, size: 100, sort: 'startAt,asc' })
@@ -173,16 +186,23 @@ export function InpiProductionResultsPage() {
           setRunningResult({ refreshKey, items: [], failed: false })
           return
         }
-        const detailResults = await Promise.allSettled(orders.map((wo) => FiberWorkOrderApi.getDetail(wo.workId)))
+        const [detailResults, scanResults] = await Promise.all([
+          Promise.allSettled(orders.map((wo) => FiberWorkOrderApi.getDetail(wo.workId))),
+          Promise.allSettled(orders.map((wo) => FiberWorkOrderApi.getInputScans(wo.workId, true))),
+        ])
         if (ignore) return
-        const resolved: FiberWorkOrderDetailResponse[] = []
-        detailResults.forEach((result, idx) => {
-          if (result.status === 'fulfilled' && result.value.data) {
-            resolved.push(result.value.data)
-          } else {
-            // 상세 조회에 실패한 작업지시라도 기본 정보 카드는 유지 (모달 진입 시 재조회)
-            resolved.push({ workOrder: orders[idx], products: [] })
-          }
+        const resolved: RunningItem[] = orders.map((wo, idx) => {
+          const detailResult = detailResults[idx]
+          const scanResult = scanResults[idx]
+          // 상세 조회에 실패한 작업지시라도 기본 정보 카드는 유지 (모달 진입 시 재조회)
+          const detail =
+            detailResult.status === 'fulfilled' && detailResult.value.data
+              ? detailResult.value.data
+              : { workOrder: wo, products: [] }
+          const scanFailed = scanResult.status !== 'fulfilled'
+          const pendingScans =
+            scanResult.status === 'fulfilled' ? (scanResult.value.data ?? []).filter((s) => s.perfId == null) : []
+          return { detail, pendingScans, scanFailed }
         })
         setRunningResult({ refreshKey, items: resolved, failed: false })
       })
@@ -199,7 +219,7 @@ export function InpiProductionResultsPage() {
 
   const isLoadingRunning = runningResult?.refreshKey !== refreshKey
   const runningFailed = !isLoadingRunning && runningResult.failed
-  const runningDetails = useMemo(() => runningResult?.items ?? [], [runningResult])
+  const runningItems = useMemo(() => runningResult?.items ?? [], [runningResult])
 
   // 최근 7일 실적 조회 (오늘 KPI + 최근 7일 투입/생산 차트용)
   useEffect(() => {
@@ -301,6 +321,31 @@ export function InpiProductionResultsPage() {
   const triggerRefresh = useCallback(() => {
     setRefreshKey((k) => k + 1)
   }, [])
+
+  /** 현장에서 마감 스캔을 빠뜨린 경우 PC에서 원료 기록 마감 */
+  const handleCloseInputScan = async (wo: FiberWorkOrderResponse) => {
+    if (closingWorkId) return
+    const confirmed = window.confirm(
+      `${wo.workId}의 현장 원료 기록을 PC에서 마감할까요?\n` +
+        '현장에서 작업지시서를 다시 찍지 않고 끝낸 경우에 씁니다. 마감하지 않으면 다른 작업지시서를 찍을 수 없습니다.\n' +
+        '찍은 원료는 그대로 남습니다.',
+    )
+    if (!confirmed) return
+
+    setClosingWorkId(wo.workId)
+    try {
+      const res = await FiberWorkOrderApi.closeInputScan(wo.workId)
+      if (!mountedRef.current) return
+      window.alert(res.message || '원료 기록을 마감했습니다.')
+      triggerRefresh()
+    } catch (error) {
+      if (!mountedRef.current) return
+      console.error('원료 투입 스캔 기록 마감 실패:', error)
+      window.alert(getErrorMessage(error, '원료 기록 마감에 실패했습니다.'))
+    } finally {
+      if (mountedRef.current) setClosingWorkId(null)
+    }
+  }
 
   const openPerformanceDetail = useCallback((perfId: number) => {
     const requestId = ++detailRequestRef.current
@@ -548,7 +593,7 @@ export function InpiProductionResultsPage() {
             <span className="inpiPerfMetricLabel">작업 중인 작업지시</span>
           </div>
           <div className="inpiPerfMetricValue">
-            {runningFailed ? '-' : runningDetails.length}
+            {runningFailed ? '-' : runningItems.length}
             {!runningFailed && <small>건</small>}
           </div>
           <div className="inpiPerfMetricSub">
@@ -560,14 +605,15 @@ export function InpiProductionResultsPage() {
       {/* 작업 중인 작업지시 카드 */}
       <div ref={runningPanelRef}>
         <Panel
-          title={runningFailed ? '작업 중인 작업지시' : `작업 중인 작업지시 (${runningDetails.length}건)`}
+          title={runningFailed ? '작업 중인 작업지시' : `작업 중인 작업지시 (${runningItems.length}건)`}
           action={
             <span className="inpiPerfPanelHint">
-              현장에서 작업지시서 바코드를 찍은 거래처 작업입니다. 베일·캔이 나올 때마다 실적 줄을 추가하세요.
+              현장 순서: 작업지시서 찍기 → 넣을 원료 라벨들 찍기 → 작업지시서 다시 찍기(마감). 그다음 여기서 실적 줄을
+              추가하면 찍은 원료가 미리 채워집니다.
             </span>
           }
         >
-          {isLoadingRunning && runningDetails.length === 0 ? (
+          {isLoadingRunning && runningItems.length === 0 ? (
             <div className="inpiPerfSectionLoading">
               <Spinner />
             </div>
@@ -575,13 +621,13 @@ export function InpiProductionResultsPage() {
             <div className="inpiPerfErrorBox" role="alert">
               작업 중인 작업지시를 불러오지 못했습니다. 새로고침으로 다시 시도해 주세요.
             </div>
-          ) : runningDetails.length === 0 ? (
+          ) : runningItems.length === 0 ? (
             <p className="inpiPerfEmptyText">
               작업 중인 작업지시가 없습니다. 현장에서 작업지시서 바코드를 찍으면 여기에 나타납니다.
             </p>
           ) : (
             <div className="inpiPerfWoCards">
-              {runningDetails.map((detail) => {
+              {runningItems.map(({ detail, pendingScans, scanFailed }) => {
                 const { workOrder: wo, products } = detail
                 const elapsed = formatElapsed(wo.startAt)
                 return (
@@ -601,6 +647,23 @@ export function InpiProductionResultsPage() {
                       )}
                     </div>
 
+                    {wo.inputScanStartedAt && (
+                      <div className="inpiPerfRecLine" role="status">
+                        <i className="inpiPerfRecLine__dot" aria-hidden="true" />
+                        <span className="inpiPerfRecLine__text">
+                          현장에서 원료 기록 중 · {formatHm(wo.inputScanStartedAt)}부터 · 끝나면 작업지시서를 다시 찍습니다
+                        </span>
+                        <button
+                          type="button"
+                          className="miniButton"
+                          disabled={closingWorkId != null}
+                          onClick={() => void handleCloseInputScan(wo)}
+                        >
+                          {closingWorkId === wo.workId ? '마감 중...' : '기록 마감'}
+                        </button>
+                      </div>
+                    )}
+
                     {products.length > 0 && (
                       <div className="inpiPerfProdRows">
                         {products.map((prod, idx) => {
@@ -619,6 +682,20 @@ export function InpiProductionResultsPage() {
                           )
                         })}
                       </div>
+                    )}
+
+                    {pendingScans.length > 0 && (
+                      <div className="inpiPerfScanList inpiPerfWoPending">
+                        <b>찍은 원료 {pendingScans.length}개 · PC 확인 전</b>
+                        {pendingScans.map((s) => (
+                          <span key={s.scanId} className="inpiPerfLotChip">
+                            {s.receiptLotCode} · {formatHm(s.scannedAt)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {scanFailed && (
+                      <span className="inpiPerfMuted">현장에서 찍은 원료 목록을 불러오지 못했습니다.</span>
                     )}
 
                     <div className="inpiPerfWoFoot">
@@ -734,8 +811,18 @@ export function InpiProductionResultsPage() {
         <FiberPerformanceModal
           initialMode="create"
           initialWorkOrderDetail={creatingWorkDetail}
-          onClose={() => setCreatingWorkDetail(null)}
+          onClose={() => {
+            setCreatingWorkDetail(null)
+            if (scansChangedRef.current) {
+              scansChangedRef.current = false
+              triggerRefresh()
+            }
+          }}
+          onScansChanged={() => {
+            scansChangedRef.current = true
+          }}
           onSaved={(saved) => {
+            scansChangedRef.current = false
             setCreatingWorkDetail(null)
             setPage(0)
             triggerRefresh()
@@ -751,8 +838,18 @@ export function InpiProductionResultsPage() {
           key={viewingPerf.perfId}
           initialMode="view"
           performance={viewingPerf}
-          onClose={() => setViewingPerf(null)}
+          onClose={() => {
+            setViewingPerf(null)
+            if (scansChangedRef.current) {
+              scansChangedRef.current = false
+              triggerRefresh()
+            }
+          }}
+          onScansChanged={() => {
+            scansChangedRef.current = true
+          }}
           onSaved={() => {
+            scansChangedRef.current = false
             setViewingPerf(null)
             triggerRefresh()
           }}

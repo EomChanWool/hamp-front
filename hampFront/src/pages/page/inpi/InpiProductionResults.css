@@ -1099,3 +1099,206 @@ span.inpiPerfNum {
     width: auto;
   }
 }
+
+/* ── 현장 원료 스캔 ── */
+
+/* 상세 보기: LOT 칩 + 스캔 태그 묶음 */
+.inpiPerfLotChipGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 1px 8px 1px 0;
+}
+
+/* LOT 옆 "현장 스캔 / 스캔 확정 HH:mm" 태그 */
+.inpiPerfScanTag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #e9f0fa;
+  color: #2a5da8;
+}
+
+.inpiPerfLotChipGroup .inpiPerfScanTag {
+  margin-left: 0;
+}
+
+.inpiPerfScanTag.is-ok {
+  background: #e8f6ef;
+  color: #1b7a52;
+}
+
+[data-theme="dark"] .inpiPerfScanTag {
+  background: rgba(96, 140, 230, 0.18);
+  color: #a9c4ff;
+}
+
+[data-theme="dark"] .inpiPerfScanTag.is-ok {
+  background: rgba(52, 199, 135, 0.15);
+  color: #6ee7b7;
+}
+
+/* 원물 투입 표: 찍은 LOT 왼쪽 줄 표시 */
+.inpiPerfLotTable tr.is-scanned td:first-child {
+  box-shadow: inset 3px 0 0 #2a5da8;
+}
+
+[data-theme="dark"] .inpiPerfLotTable tr.is-scanned td:first-child {
+  box-shadow: inset 3px 0 0 #a9c4ff;
+}
+
+/* 실적 줄 추가: 현장에서 찍은 원료 안내 */
+.inpiPerfScanBox {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #e9f0fa;
+  color: #2a5da8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+[data-theme="dark"] .inpiPerfScanBox {
+  background: rgba(96, 140, 230, 0.18);
+  color: #a9c4ff;
+}
+
+.inpiPerfScanList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.inpiPerfScanChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-body);
+  font-size: 12.5px;
+}
+
+.inpiPerfScanChip .inpiPerfCode {
+  font-size: 12.5px;
+}
+
+.inpiPerfScanChip small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.inpiPerfScanChip button {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #c0293d;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inpiPerfScanChip button:hover:not(:disabled) {
+  background: #fbe9eb;
+}
+
+.inpiPerfScanChip button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+[data-theme="dark"] .inpiPerfScanChip button {
+  color: #f87171;
+}
+
+[data-theme="dark"] .inpiPerfScanChip button:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.15);
+}
+
+/* 작업지시 카드: 미확정 스캔 줄 */
+.inpiPerfWoPending {
+  font-size: 12.5px;
+  color: #2a5da8;
+}
+
+[data-theme="dark"] .inpiPerfWoPending {
+  color: #a9c4ff;
+}
+
+/* 작업지시 카드 / 완료 모달: 현장 원료 기록 중 */
+.inpiPerfRecLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #e9f0fa;
+  color: #2a5da8;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .inpiPerfRecLine {
+  background: rgba(96, 140, 230, 0.18);
+  color: #a9c4ff;
+}
+
+.inpiPerfRecLine__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+  animation: inpiPerfBlink 1.4s infinite;
+}
+
+.inpiPerfRecLine__text {
+  flex: 1;
+  min-width: 160px;
+}
+
+@keyframes inpiPerfBlink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inpiPerfRecLine__dot {
+    animation: none;
+  }
+}
+
+/* 원물 투입 표: 현장에서 찍지 않은 LOT (입력 불가) */
+.inpiPerfLotTable tr.is-unscanned td {
+  color: var(--text-muted);
+}
+
+.inpiPerfLotTable tr.is-unscanned .inpiPerfCode {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* 찍은 원료 없음 안내 (깜빡이는 점 없이) */
+.inpiPerfRecLine.is-idle {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  font-weight: 500;
+}
+
+[data-theme="dark"] .inpiPerfRecLine.is-idle {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}

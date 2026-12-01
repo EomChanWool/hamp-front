@@ -95,7 +95,7 @@ export interface FiberWorkOrderScanResponse {
     pendingCount: number; // PC 확인 전(미확정) 투입 스캔 수
 }
 
-/** [신규] 현장에서 찍은 투입 원료(스캔) 응답 */
+/** 현장에서 찍은 투입 원료(스캔) 응답 */
 export interface FiberWorkInputScanResponse {
     scanId: number; // 투입 스캔 ID
     receiptId: number; // 인피 입고 ID (실적 inputs[].receiptId로 그대로 보냄)
