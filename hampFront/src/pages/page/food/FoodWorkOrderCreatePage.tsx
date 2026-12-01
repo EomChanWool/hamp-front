@@ -59,11 +59,18 @@ const GROUP_LABEL: Record<string, string> = {
   PARK: "헴프박(PARK)",
 };
 
-/** 수량 표시 (소수 1자리 고정) */
-const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/**
+ * 수량 표시 (소수 1자리 고정)
+ * - 서버가 수량을 null 로 내려주는 경우가 있어 null/undefined/NaN 은 0 으로 표시한다 (화면이 깨지지 않게)
+ */
+const fmt = (n: number | null | undefined) =>
+  (n != null && Number.isFinite(n) ? n : 0).toLocaleString(undefined, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
 
 /** 증감 표시 (+12.0 / -12.0) */
-const fmtSigned = (n: number) => `${n > 0 ? "+" : ""}${fmt(n)}`;
+const fmtSigned = (n: number | null | undefined) => `${(n ?? 0) > 0 ? "+" : ""}${fmt(n)}`;
 
 /** 단위 표기 통일
  *  - 규칙: 리터는 대문자 L, 나머지는 소문자 (kg, g ...)
@@ -74,7 +81,11 @@ const unitText = (u?: string | null) => {
 };
 
 /** 수량 + 단위 (숫자와 단위 사이 한 칸 띄움) */
-const fmtQty = (n: number, u?: string | null) => `${fmt(n)} ${unitText(u)}`;
+const fmtQty = (n: number | null | undefined, u?: string | null) => `${fmt(n)} ${unitText(u)}`;
+
+/** 서버 수량이 null 일 수 있어, 숫자가 아니면 대체값을 쓴다 */
+const numOr = (v: number | null | undefined, fallback: number): number =>
+  v != null && Number.isFinite(v) ? v : fallback;
 
 /** 계약 대비 증감 톤: 변동없음 / 증가 / 감소 (증가를 에러색으로 칠하지 않는다) */
 type DeltaTone = "flat" | "up" | "down";
@@ -398,7 +409,7 @@ function CustomSelect({
 
 interface BannerStat {
   label: string;
-  qty: number;
+  qty: number | null;
   unit: string;
   highlight?: boolean;
   /** true이면 앞에 → 표시 */
@@ -567,11 +578,20 @@ export function FoodWorkOrderCreatePage() {
 
   /** 방식별 헴프박 발생량(건조 전)/공급량(건조 후) - PARK 그룹 풀 */
   const parkInfo = useMemo<ParkInfo | null>(() => {
-    if (!preview) return null;
+    if (!preview?.park) return null;
     const p = preview.park;
-    if (effMethod === "A") return { byproduct: p.ratioKeptByproductQty, dry: p.ratioKeptDryQty };
-    if (effMethod === "B") return { byproduct: p.targetYieldKeptByproductQty, dry: p.targetYieldKeptDryQty };
-    return calcPark(oilLine ? toNum(direct[oilLine.salesOrderLineId]) : 0);
+
+    // 서버가 헴프박 수량을 null 로 내려주면(부산물 수율 미설정 등) parkInfo 자체를 null 로 본다
+    // → parkInfo 를 쓰는 화면(배너/사이드바/부산물 태그)이 자동으로 숨겨지고 PARK 풀도 null 이 된다
+    const pick = (byproduct: number | null | undefined, dry: number | null | undefined): ParkInfo | null =>
+      byproduct == null || dry == null || !Number.isFinite(byproduct) || !Number.isFinite(dry)
+        ? null
+        : { byproduct, dry };
+
+    if (effMethod === "A") return pick(p.ratioKeptByproductQty, p.ratioKeptDryQty);
+    if (effMethod === "B") return pick(p.targetYieldKeptByproductQty, p.targetYieldKeptDryQty);
+    const direct3 = calcPark(oilLine ? toNum(direct[oilLine.salesOrderLineId]) : 0);
+    return direct3 ? pick(direct3.byproduct, direct3.dry) : null;
   }, [preview, effMethod, direct, oilLine, calcPark]);
 
   /** 그룹별 총량(풀) - RAW=탈피씨드 가능량, PARK=건조헴프박 공급량 */
@@ -584,8 +604,9 @@ export function FoodWorkOrderCreatePage() {
   /** ①/② 방식에서 서버가 내려준 라인 투입량 (보정 전 원본) */
   const serverQtyOf = (line: WorkOrderLine): number => {
     const p = line.preview;
-    if (!p) return line.contractInputQty; // 미리보기가 없으면 계약 배분량 그대로
-    return effMethod === "B" ? p.targetYieldKeptQty : p.ratioKeptQty;
+    if (!p) return numOr(line.contractInputQty, 0);
+    const v = effMethod === "B" ? p.targetYieldKeptQty : p.ratioKeptQty;
+    return numOr(v, numOr(line.contractInputQty, 0)); // 서버 값이 없으면 계약 배분량으로 대체
   };
 
   /**
@@ -619,7 +640,7 @@ export function FoodWorkOrderCreatePage() {
 
   /** 라인의 현재 지시수량(= 투입량) - 선택한 방식에 따라 달라진다 */
   const qtyOf = (line: WorkOrderLine): number => {
-    if (!line.preview) return line.contractInputQty;
+    if (!line.preview) return numOr(line.contractInputQty, 0);
     if (effMethod === "C") return toNum(direct[line.salesOrderLineId]);
     return alignedQtyMap.get(line.salesOrderLineId) ?? serverQtyOf(line);
   };
@@ -634,7 +655,8 @@ export function FoodWorkOrderCreatePage() {
     if (effMethod === "C") return calcDirectOutput(p, qtyOf(line));
     if (p.outputYieldPercent == null) return null;
     if (qtyOf(line) !== serverQtyOf(line)) return calcDirectOutput(p, qtyOf(line)); // 합계 보정으로 값이 바뀐 라인
-    return effMethod === "B" ? p.targetYieldKeptOutputQty : p.ratioKeptOutputQty;
+    const serverOut = effMethod === "B" ? p.targetYieldKeptOutputQty : p.ratioKeptOutputQty;
+    return serverOut ?? calcDirectOutput(p, qtyOf(line)); // 서버 산출량이 없으면 수율로 계산
   };
 
   /** 그룹별 투입량 합계 / 초과 그룹 / ③ 오류 문구 */
@@ -811,8 +833,9 @@ export function FoodWorkOrderCreatePage() {
 
       // 미리보기 라인을 수주라인 ID 로 찾을 수 있게 맵으로 만든다 (RAW + PARK)
       const previewMap = new Map<number, InstructQtyPreviewLineResponse>();
-      pv?.raw.lines.forEach((l) => previewMap.set(l.salesOrderLineId, l));
-      pv?.park.lines.forEach((l) => previewMap.set(l.salesOrderLineId, l));
+      // park / lines 가 null 로 오는 수주도 있어 옵셔널 체이닝으로 막는다
+      pv?.raw?.lines?.forEach((l) => previewMap.set(l.salesOrderLineId, l));
+      pv?.park?.lines?.forEach((l) => previewMap.set(l.salesOrderLineId, l));
 
       const nextLines = detail.lines.flatMap((line): WorkOrderLine[] => {
         // 배분 그룹/배분량이 없는 라인은 "미사용 라인"이므로 작업지시 대상에서 제외한다
@@ -1014,10 +1037,10 @@ export function FoodWorkOrderCreatePage() {
   const rawLines = lines.filter((l) => l.allocationGroup === "RAW" && l.preview);
 
   /** 방식 A/B 의 라인별 투입량/산출량 (비교 카드/표용 - 현재 선택과 무관하게 서버값을 그대로 쓴다) */
-  const methodQty = (line: WorkOrderLine, m: "A" | "B") =>
-    m === "A" ? line.preview!.ratioKeptQty : line.preview!.targetYieldKeptQty;
-  const methodOut = (line: WorkOrderLine, m: "A" | "B") =>
-    m === "A" ? line.preview!.ratioKeptOutputQty : line.preview!.targetYieldKeptOutputQty;
+  const methodQty = (line: WorkOrderLine, m: "A" | "B"): number =>
+    numOr(m === "A" ? line.preview!.ratioKeptQty : line.preview!.targetYieldKeptQty, numOr(line.contractInputQty, 0));
+  const methodOut = (line: WorkOrderLine, m: "A" | "B"): number | null =>
+    (m === "A" ? line.preview!.ratioKeptOutputQty : line.preview!.targetYieldKeptOutputQty) ?? null;
 
   /**
    * 계약 대비 증감 - 산출량을 알 수 있으면 산출량 기준(L 등), 모르면 투입량 기준
@@ -1145,7 +1168,7 @@ export function FoodWorkOrderCreatePage() {
                 autoComplete="off"
                 className="woc-input"
                 // 직접 입력 중에는 입력 문자열 그대로, 아니면 계산된 값을 표시
-                value={editable ? (direct[id] ?? "") : qty.toFixed(1)}
+                value={editable ? (direct[id] ?? "") : numOr(qty, 0).toFixed(1)}
                 disabled={!editable || isSubmitting}
                 // 풀을 초과한 그룹의 입력칸에만 빨간 표시
                 aria-invalid={editable && overGroups.has(line.allocationGroup)}

@@ -49,13 +49,29 @@ const GROUP_LABEL: Record<string, string> = {
 /** 그룹 표시 순서 (나머지는 뒤에 등장 순서대로) */
 const GROUP_ORDER = ["RAW", "PARK"];
 
-const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fmtSigned = (n: number) => `${n > 0 ? "+" : ""}${fmt(n)}`;
+/**
+ * 수량 표시 (소수 1자리 고정)
+ * - 서버가 수량을 null 로 내려주는 경우가 있어 null/undefined/NaN 은 0 으로 표시한다 (화면이 깨지지 않게)
+ */
+const fmt = (n: number | null | undefined) =>
+  (n != null && Number.isFinite(n) ? n : 0).toLocaleString(undefined, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+const fmtSigned = (n: number | null | undefined) => `${(n ?? 0) > 0 ? "+" : ""}${fmt(n)}`;
 const unitText = (u?: string | null) => {
   const s = (u ?? "").trim();
   return s.toUpperCase() === "L" ? "L" : s.toLowerCase();
 };
-const fmtQty = (n: number, u?: string | null) => `${fmt(n)} ${unitText(u)}`;
+const fmtQty = (n: number | null | undefined, u?: string | null) => `${fmt(n)} ${unitText(u)}`;
+
+/** 서버 수량이 null 일 수 있어, 숫자가 아니면 대체값을 쓴다 */
+const numOr = (v: number | null | undefined, fallback: number): number =>
+  v != null && Number.isFinite(v) ? v : fallback;
+
+/** 헴프박 발생량/공급량 중 하나라도 없으면 null (부산물 수율 미설정 등) */
+const toParkInfo = (byproduct: number | null | undefined, dry: number | null | undefined): ParkInfo | null =>
+  byproduct == null || dry == null || !Number.isFinite(byproduct) || !Number.isFinite(dry) ? null : { byproduct, dry };
 
 /* ───────────── 타입 ───────────── */
 
@@ -119,7 +135,7 @@ type Preset = "A" | "B" | "SAVED";
 
 /* ───────────── 순수 함수 ───────────── */
 
-const defaultQtyOf = (r: Row) => r.preview?.ratioKeptQty ?? r.contractInputQty ?? r.savedQty ?? 0;
+const defaultQtyOf = (r: Row): number => numOr(r.preview?.ratioKeptQty ?? r.contractInputQty ?? r.savedQty, 0);
 
 /** 수주 단건 + 미리보기 + 현재 라인 → 편집용 행 */
 function buildRows(
@@ -130,8 +146,9 @@ function buildRows(
   const rawUnit = detail.unit ?? "KG";
 
   const pvMap = new Map<number, InstructQtyPreviewLineResponse>();
-  pv?.raw.lines.forEach((l) => pvMap.set(l.salesOrderLineId, l));
-  pv?.park.lines.forEach((l) => pvMap.set(l.salesOrderLineId, l));
+  // park / lines 가 null 로 오는 수주도 있어 옵셔널 체이닝으로 막는다
+  pv?.raw?.lines?.forEach((l) => pvMap.set(l.salesOrderLineId, l));
+  pv?.park?.lines?.forEach((l) => pvMap.set(l.salesOrderLineId, l));
 
   const saved = new Map(initial.map((l) => [l.salesOrderLineId, l]));
   const rows: Row[] = [];
@@ -199,7 +216,7 @@ function computeParkRatio(rows: Row[], vals: Record<number, string>, inc: Record
 
 interface BannerStat {
   label: string;
-  qty: number;
+  qty: number | null;
   unit: string;
   highlight?: boolean;
   arrow?: boolean;
@@ -331,7 +348,7 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
 
   /* ───── 파생값: 풀 / 헴프박 ───── */
 
-  const rawPool = preview?.raw.receivedSemiSeedQty != null ? round1(preview.raw.receivedSemiSeedQty) : null;
+  const rawPool = preview?.raw?.receivedSemiSeedQty != null ? round1(preview.raw.receivedSemiSeedQty) : null;
 
   /** 헴프박 부산물이 나오는 라인 (= 헴프오일) */
   const oilRow = useMemo(
@@ -341,14 +358,15 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
 
   const calcPark = useCallback(
     (oilQty: number): ParkInfo | null => {
-      if (!preview) return null;
+      if (!preview?.park) return null;
       if (!oilRow) {
-        // 오일 라인을 못 찾으면 서버의 ① 기준 공급량을 그대로 쓴다
-        return preview.park?.lines?.length
-          ? { byproduct: preview.park.ratioKeptByproductQty, dry: preview.park.ratioKeptDryQty }
+        // 오일 라인을 못 찾으면 서버의 ① 기준 공급량을 그대로 쓴다 (값이 null 이면 헴프박 정보 없음)
+        return preview.park.lines?.length
+          ? toParkInfo(preview.park.ratioKeptByproductQty, preview.park.ratioKeptDryQty)
           : null;
       }
-      return calcParkFromOil(oilQty, oilRow.preview, preview.park);
+      const pk = calcParkFromOil(oilQty, oilRow.preview, preview.park);
+      return pk ? toParkInfo(pk.byproduct, pk.dry) : null;
     },
     [preview, oilRow],
   );
@@ -486,7 +504,9 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
 
     const next = { ...values };
     const inc = { ...included };
-    const pick = (r: Row) => (p === "A" ? r.preview!.ratioKeptQty : r.preview!.targetYieldKeptQty);
+    // 서버 값이 null 이면 계약 배분량 → 0 순으로 대체
+    const pick = (r: Row): number =>
+      numOr(p === "A" ? r.preview!.ratioKeptQty : r.preview!.targetYieldKeptQty, numOr(r.contractInputQty, 0));
 
     const groups = new Map<string, Row[]>();
     rows
@@ -498,11 +518,14 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
 
     groups.forEach((gRows, key) => {
       const server = gRows.map(pick);
+      const parkDry = p === "A" ? preview.park?.ratioKeptDryQty : preview.park?.targetYieldKeptDryQty;
       const pool =
         key === "RAW"
           ? rawPool
           : key === "PARK"
-            ? round1(p === "A" ? preview.park.ratioKeptDryQty : preview.park.targetYieldKeptDryQty)
+            ? parkDry != null && Number.isFinite(parkDry)
+              ? round1(parkDry)
+              : null // 헴프박 공급량을 모르면 풀 보정 없이 서버 값 그대로
             : null;
 
       // 서버 반올림 때문에 합계가 풀과 0.1 어긋나면 풀에 맞춰 다시 나눈다 (등록 페이지와 동일)
@@ -597,10 +620,10 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
     );
   }
 
-  const receivedQty = orderDetail?.receivedQty ?? preview?.raw.receivedQty ?? null;
+  const receivedQty = orderDetail?.receivedQty ?? preview?.raw?.receivedQty ?? null;
   const contractQty = orderDetail?.orderQty ?? null;
   const receivedDiff = receivedQty != null && contractQty != null ? round3(receivedQty - contractQty) : 0;
-  const receivedOk = preview ? preview.raw.withinTolerance : receivedDiff === 0;
+  const receivedOk = preview?.raw ? preview.raw.withinTolerance : receivedDiff === 0;
 
   const bannerOf = (key: string): { title: string; stats: BannerStat[]; park?: boolean } => {
     if (key === "RAW") {
@@ -785,9 +808,9 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
           지시수량 미리보기를 불러오지 못해 사용 가능량(풀) 검사 없이 수정합니다.
         </p>
       )}
-      {preview?.raw.withinTolerance && (
+      {preview?.raw?.withinTolerance && (
         <p className="woc-chain__state wocx-notice">
-          실제 입고량이 계약 오차범위{preview.raw.toleranceRate != null ? `(±${preview.raw.toleranceRate}%)` : ""} 이내입니다.
+          실제 입고량이 계약 오차범위{preview?.raw?.toleranceRate != null ? `(±${preview.raw.toleranceRate}%)` : ""} 이내입니다.
         </p>
       )}
 
