@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import axios from 'axios'
 import { NumberInput } from '@/components/common/NumberInput'
+import { SelectBox, type SelectBoxOption } from '@/components/common/SelectBox'
 import { FiberReceiptApi, type FiberReceiptCreateRequest, type FiberReceiptResponse } from '@/api/ioInpi/FiberReceipt'
 import {
   FiberSalesOrderApi,
@@ -46,8 +47,6 @@ type OrderStatus =
   | { state: 'loading' }
   | { state: 'loaded'; detail: FiberSalesOrderDetailResponse }
   | { state: 'failed' }
-
-type SelectOption = { value: string; label: string }
 
 type Props = {
   bpOptions: BusinessPartnerOptionResponse[]
@@ -98,8 +97,8 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
   const isEdit = receipt !== undefined
   const titleId = useId()
   const fieldId = useId()
-  const bpRef = useRef<HTMLSelectElement>(null)
-  const itemRef = useRef<HTMLSelectElement>(null)
+  const bpRef = useRef<HTMLButtonElement>(null)
+  const itemRef = useRef<HTMLButtonElement>(null)
   const qtyRef = useRef<HTMLInputElement>(null)
   const receivedAtRef = useRef<HTMLInputElement>(null)
   const noteRef = useRef<HTMLTextAreaElement>(null)
@@ -253,12 +252,12 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
   const isOrderLoading = orderStatus?.state === 'loading'
 
   // 선택지에 없는 현재 값(완료된 수주 등)도 표시
-  const bpSelectOptions: SelectOption[] = bpOptions.map((bp) => ({ value: bp.bpCode, label: `${bp.bpNm} (${bp.bpCode})` }))
+  const bpSelectOptions: SelectBoxOption[] = bpOptions.map((bp) => ({ value: bp.bpCode, label: `${bp.bpNm} (${bp.bpCode})` }))
   if (receipt && !bpSelectOptions.some((option) => option.value === receipt.bpCode)) {
     bpSelectOptions.push({ value: receipt.bpCode, label: `${receipt.bpNm ?? receipt.bpCode} (${receipt.bpCode})` })
   }
 
-  const orderSelectOptions: SelectOption[] = orderOptions.map((order) => ({ value: order.orderCode, label: order.orderCode }))
+  const orderSelectOptions: SelectBoxOption[] = orderOptions.map((order) => ({ value: order.orderCode, label: order.orderCode }))
   if (
     receipt?.orderCode &&
     form.bpCode === receipt.bpCode &&
@@ -267,7 +266,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
     orderSelectOptions.push({ value: receipt.orderCode, label: receipt.orderCode })
   }
 
-  const rawItemSelectOptions: SelectOption[] = itemOptions.map((item) => ({
+  const rawItemSelectOptions: SelectBoxOption[] = itemOptions.map((item) => ({
     value: item.itemCode,
     label: `${item.itemNm} (${item.itemCode})`,
   }))
@@ -409,49 +408,49 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
           )}
 
           {receipt && (
-            <dl className="inpiFormFull inpiReceiptMeta">
-              <div>
-                <dt>입고 LOT</dt>
-                <dd className="inpiLotCode">{receipt.receiptLotCode}</dd>
+            <section className="inpiFormFull inpiReceiptMeta" aria-label="입고 정보">
+              <div className="inpiReceiptMeta__head">
+                <div className="inpiReceiptMeta__lot">
+                  <span className="inpiReceiptMeta__caption">입고 LOT</span>
+                  <strong className="inpiReceiptMeta__lotCode">{receipt.receiptLotCode}</strong>
+                </div>
+                <span className={`inpiReceiptMeta__pill${receipt.labelPrinted ? ' is-printed' : ''}`}>
+                  <span className="inpiReceiptMeta__dot" aria-hidden="true" />
+                  라벨 {receipt.labelPrinted ? '인쇄완료' : '미인쇄'}
+                </span>
               </div>
-              <div>
-                <dt>처리자</dt>
-                <dd>{receipt.receivedBy || '-'}</dd>
-              </div>
-              <div>
-                <dt>라벨</dt>
-                <dd>{receipt.labelPrinted ? '인쇄완료' : '미인쇄'}</dd>
-              </div>
-              <div>
-                <dt>등록 · 수정</dt>
-                <dd>
-                  {receipt.createdAt ? formatDateTime(receipt.createdAt) : '-'} ·{' '}
-                  {receipt.updatedAt ? formatDateTime(receipt.updatedAt) : '-'}
-                </dd>
-              </div>
-            </dl>
+              <dl className="inpiReceiptMeta__list">
+                <div>
+                  <dt>처리자</dt>
+                  <dd>{receipt.receivedBy || '-'}</dd>
+                </div>
+                <div>
+                  <dt>등록</dt>
+                  <dd>{receipt.createdAt ? formatDateTime(receipt.createdAt) : '-'}</dd>
+                </div>
+                <div>
+                  <dt>최종 수정</dt>
+                  <dd>{receipt.updatedAt ? formatDateTime(receipt.updatedAt) : '-'}</dd>
+                </div>
+              </dl>
+            </section>
           )}
 
           <div className="detailField">
             <label htmlFor={id('bp')} className="inpiRequired">
               거래처
             </label>
-            <select
+            <SelectBox
               id={id('bp')}
               ref={bpRef}
-              className="tableInput"
               value={form.bpCode}
-              aria-invalid={Boolean(errors.bpCode) || undefined}
-              aria-describedby={errors.bpCode ? id('bp-error') : undefined}
-              onChange={(e) => handleBpChange(e.target.value)}
-            >
-              <option value="">거래처 선택</option>
-              {bpSelectOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              options={bpSelectOptions}
+              placeholder="거래처 선택"
+              searchable
+              searchPlaceholder="거래처 검색"
+              invalid={Boolean(errors.bpCode)}
+              onChange={handleBpChange}
+            />
             {errors.bpCode && (
               <span id={id('bp-error')} className="inpiFieldError" role="alert">
                 {errors.bpCode}
@@ -461,43 +460,33 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
 
           <div className="detailField">
             <label htmlFor={id('order')}>섬유 임가공 수주</label>
-            <select
+            <SelectBox
               id={id('order')}
-              className="tableInput"
               value={form.orderCode}
+              options={orderSelectOptions}
+              placeholder="수주 없음 (나중에 연결)"
+              clearLabel="수주 없음 (나중에 연결)"
               disabled={!form.bpCode}
-              onChange={(e) => handleOrderChange(e.target.value)}
-            >
-              <option value="">수주 없음 (나중에 연결)</option>
-              {orderSelectOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              onChange={handleOrderChange}
+            />
           </div>
 
           <div className="detailField">
             <label htmlFor={id('item')} className="inpiRequired">
               원료 품목
             </label>
-            <select
+            <SelectBox
               id={id('item')}
               ref={itemRef}
-              className="tableInput"
               value={form.rawItemCode}
+              options={rawItemSelectOptions}
+              placeholder="품목 선택"
+              searchable
+              searchPlaceholder="품목 검색"
               disabled={!!form.orderCode}
-              aria-invalid={Boolean(errors.rawItemCode) || undefined}
-              aria-describedby={errors.rawItemCode ? id('item-error') : undefined}
-              onChange={(e) => update({ rawItemCode: e.target.value })}
-            >
-              <option value="">품목 선택</option>
-              {rawItemSelectOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              invalid={Boolean(errors.rawItemCode)}
+              onChange={(rawItemCode) => update({ rawItemCode })}
+            />
             {errors.rawItemCode && (
               <span id={id('item-error')} className="inpiFieldError" role="alert">
                 {errors.rawItemCode}
