@@ -94,6 +94,90 @@ function getBoxCount(receipt: SeedGoodsReceiptResponse) {
   return receipt.boxQty && receipt.boxQty > 0 ? receipt.boxQty : 1;
 }
 
+function ChevronIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+      <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 입고 내역 행: 열고 닫을 때 슬라이드 (닫힘 애니메이션이 끝난 뒤 언마운트) */
+const COLLAPSE_MS = 240;
+
+function CollapsibleRow({
+  open,
+  colSpan,
+  className,
+  children,
+}: {
+  open: boolean;
+  colSpan: number;
+  className?: string;
+  children: () => ReactNode;
+}) {
+  const [mounted, setMounted] = useState(open);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      // 닫힌 상태(0fr)가 한 번 그려진 뒤에 펼쳐야 전환이 걸린다
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setExpanded(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+    setExpanded(false);
+    const timer = window.setTimeout(() => setMounted(false), COLLAPSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  if (!mounted) return null;
+
+  return (
+    <tr className={className}>
+      <td colSpan={colSpan}>
+        <div className={`seedInboundCollapse${expanded ? " is-expanded" : ""}`}>
+          <div className="seedInboundCollapse__inner">{children()}</div>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function EditIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+      <path
+        d="M10.5 2.5L13.5 5.5M2.5 13.5L3 10.8L11.2 2.6C11.6 2.2 12.2 2.2 12.6 2.6L13.4 3.4C13.8 3.8 13.8 4.4 13.4 4.8L5.2 13L2.5 13.5Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+      <path
+        d="M2.5 4.5H13.5M6 4.5V3C6 2.7 6.2 2.5 6.5 2.5H9.5C9.8 2.5 10 2.7 10 3V4.5M4 4.5L4.6 12.9C4.6 13.3 5 13.5 5.3 13.5H10.7C11 13.5 11.4 13.3 11.4 12.9L12 4.5M6.5 7V11M9.5 7V11"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function SeedInboundManagePage() {
   const [summaries, setSummaries] = useState<SeedGoodsReceiptOrderSummaryResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -241,7 +325,15 @@ export function SeedInboundManagePage() {
       setExpandedOrderCodes((prev) => prev.filter((code) => code !== orderCode));
       return;
     }
-    setExpandedOrderCodes((prev) => [...prev, orderCode]);
+    // 저장 중에는 편집 중인 수주가 닫히지 않도록 다른 수주를 열지 않는다
+    if (editing && isSaving) return;
+    // 한 번에 하나만 펼친다: 열려 있던 수주가 닫히며 입력 행이 숨지 않도록 편집을 취소
+    if (editing) {
+      setEditing(null);
+      setForm(EMPTY_FORM);
+      setErrors({});
+    }
+    setExpandedOrderCodes([orderCode]);
     if (!receiptsByOrder[orderCode]) void loadOrderReceipts(orderCode);
   };
 
@@ -462,9 +554,11 @@ export function SeedInboundManagePage() {
     }
   };
 
+  /** 입력 행: 입고일시 · 입고수량 · 박스수 · 비고 · 라벨 · 관리 (읽기 행과 같은 순서) */
   const renderInlineInputs = (summary: SeedGoodsReceiptOrderSummaryResponse, labelCell: ReactNode) => (
     <>
-      <td>
+      <div className="seedInboundField">
+        <span className="seedInboundField__label">입고일시</span>
         <input
           ref={receivedAtInputRef}
           className="tableInput"
@@ -480,8 +574,9 @@ export function SeedInboundManagePage() {
             {errors.receivedAt}
           </span>
         )}
-      </td>
-      <td>
+      </div>
+      <div className="seedInboundField">
+        <span className="seedInboundField__label">입고수량</span>
         <NumberInput
           ref={receiptQtyInputRef}
           className="tableInput seedInboundQtyInput"
@@ -499,20 +594,9 @@ export function SeedInboundManagePage() {
             {errors.receiptQty}
           </span>
         )}
-      </td>
-      <td>
-        <input
-          ref={noteInputRef}
-          className="tableInput"
-          type="text"
-          maxLength={255}
-          aria-label="비고"
-          placeholder="메모 (선택)"
-          value={form.note}
-          onChange={(e) => updateForm("note", e.target.value)}
-        />
-      </td>
-      <td>
+      </div>
+      <div className="seedInboundField">
+        <span className="seedInboundField__label">박스수</span>
         <NumberInput
           ref={boxQtyInputRef}
           className="tableInput seedInboundBoxInput"
@@ -527,23 +611,37 @@ export function SeedInboundManagePage() {
             {errors.boxQty}
           </span>
         )}
-      </td>
-      <td>{labelCell}</td>
-      <td>
-        <div className="rowActions">
-          <button
-            type="button"
-            className="miniButton primary compact"
-            disabled={isSaving}
-            onClick={() => handleSaveInline(summary)}
-          >
-            {isSaving ? "저장 중" : "저장"}
-          </button>
-          <button type="button" className="miniButton danger" disabled={isSaving} onClick={handleCancelEditing}>
-            취소
-          </button>
-        </div>
-      </td>
+      </div>
+      <div className="seedInboundField">
+        <span className="seedInboundField__label">비고</span>
+        <input
+          ref={noteInputRef}
+          className="tableInput"
+          type="text"
+          maxLength={255}
+          aria-label="비고"
+          placeholder="메모 (선택)"
+          value={form.note}
+          onChange={(e) => updateForm("note", e.target.value)}
+        />
+      </div>
+      <div className="seedInboundField">
+        <span className="seedInboundField__label">라벨</span>
+        {labelCell}
+      </div>
+      <div className="rowActions">
+        <button
+          type="button"
+          className="miniButton primary compact"
+          disabled={isSaving}
+          onClick={() => handleSaveInline(summary)}
+        >
+          {isSaving ? "저장 중" : "저장"}
+        </button>
+        <button type="button" className="miniButton danger" disabled={isSaving} onClick={handleCancelEditing}>
+          취소
+        </button>
+      </div>
     </>
   );
 
@@ -557,118 +655,122 @@ export function SeedInboundManagePage() {
     const isOrderLoading = loadingOrderCodes.includes(orderCode);
     const isCreatingHere = editing?.mode === "create" && editing.orderCode === orderCode;
     const allSelected = receipts.length > 0 && receipts.every((r) => selectedReceiptIds.includes(r.receiptId));
+    const isClosed = summary.status === CLOSED_STATUS;
 
     return (
-      <div className="seedInboundDetail">
+      <div className="seedInboundDetail" id={`seed-detail-${orderCode}`}>
         <div className="seedInboundDetail__head">
-          <span className="seedInboundDetail__title">{orderCode} 입고 내역</span>
+          <span className="seedInboundDetail__selectAll">
+            <input
+              type="checkbox"
+              className="checkbox"
+              aria-label={`${orderCode} 입고 전체 선택`}
+              checked={allSelected}
+              disabled={receipts.length === 0}
+              onChange={(e) => toggleOrderSelection(orderCode, e.target.checked)}
+            />
+          </span>
+          <span className="seedInboundDetail__title">
+            입고 내역<span className="seedInboundDetail__count">총 {receipts.length}건</span>
+          </span>
           <button
             type="button"
             className="miniButton primary"
-            disabled={editing !== null || isSaving}
+            disabled={editing !== null || isSaving || isClosed}
+            title={isClosed ? "수주종료 건은 입고를 추가할 수 없습니다." : undefined}
             onClick={() => handleStartCreate(orderCode)}
           >
             + 입고 추가
           </button>
         </div>
-        <table className="seedInboundDetail__table">
-          <thead>
-            <tr>
-              <th className="seedInboundCheckCol">
-                <input
-                  type="checkbox"
-                  className="checkbox"
-                  aria-label={`${orderCode} 입고 전체 선택`}
-                  checked={allSelected}
-                  disabled={receipts.length === 0}
-                  onChange={(e) => toggleOrderSelection(orderCode, e.target.checked)}
-                />
-              </th>
-              <th>입고일시</th>
-              <th>입고수량</th>
-              <th>비고</th>
-              <th>박스수</th>
-              <th>라벨</th>
-              <th>관리</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isOrderLoading && receipts.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="seedInboundDetail__empty">
-                  불러오는 중...
-                </td>
-              </tr>
-            ) : (
-              <>
-                {receipts.length === 0 && !isCreatingHere && (
-                  <tr>
-                    <td colSpan={7} className="seedInboundDetail__empty">
-                      아직 등록된 입고가 없습니다. "입고 추가"를 눌러 등록하세요.
-                    </td>
-                  </tr>
-                )}
-                {receipts.map((r) => {
-                  const isEditingRow = editing?.mode === "edit" && editing.receiptId === r.receiptId;
-                  if (isEditingRow) {
-                    return (
-                      <tr key={r.receiptId} className="seedInboundEditingRow">
-                        <td className="seedInboundCheckCol" />
-                        {renderInlineInputs(summary, renderLabelBadge(r.labelPrinted))}
-                      </tr>
-                    );
-                  }
-                  const isDeleting = deletingId === r.receiptId;
-                  const disableRow = editing !== null || deletingId !== null;
-                  return (
-                    <tr key={r.receiptId}>
-                      <td className="seedInboundCheckCol">
-                        <input
-                          type="checkbox"
-                          className="checkbox"
-                          aria-label={`입고 ${r.receiptId} 선택`}
-                          checked={selectedReceiptIds.includes(r.receiptId)}
-                          onChange={() => toggleReceiptSelection(r.receiptId)}
-                        />
-                      </td>
-                      <td>{r.receivedAt ? formatDateTime(r.receivedAt) : "-"}</td>
-                      <td>{formatQty(r.receiptQty, r.unit)}</td>
-                      <td className="seedInboundNoteCell">{r.note || "-"}</td>
-                      <td>{getBoxCount(r)}박스</td>
-                      <td>{renderLabelBadge(r.labelPrinted)}</td>
-                      <td>
-                        <div className="rowActions">
-                          <button
-                            type="button"
-                            className="miniButton"
-                            disabled={disableRow}
-                            onClick={() => handleStartEdit(r)}
-                          >
-                            수정
-                          </button>
-                          <button
-                            type="button"
-                            className="miniButton danger"
-                            disabled={disableRow}
-                            onClick={() => handleDelete(r)}
-                          >
-                            {isDeleting ? "삭제 중" : "삭제"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {isCreatingHere && (
-                  <tr className="seedInboundEditingRow">
-                    <td className="seedInboundCheckCol" />
-                    {renderInlineInputs(summary, renderLabelBadge(false))}
-                  </tr>
-                )}
-              </>
+
+        {isOrderLoading && receipts.length === 0 ? (
+          <p className="seedInboundDetail__empty">불러오는 중...</p>
+        ) : (
+          <ul className="seedInboundReceiptList">
+            {receipts.length === 0 && !isCreatingHere && (
+              <li className="seedInboundDetail__empty">
+                아직 등록된 입고가 없습니다. "입고 추가"를 눌러 등록하세요.
+              </li>
             )}
-          </tbody>
-        </table>
+            {receipts.map((r) => {
+              const isEditingRow = editing?.mode === "edit" && editing.receiptId === r.receiptId;
+              if (isEditingRow) {
+                return (
+                  <li key={r.receiptId} className="seedInboundReceipt seedInboundReceipt--editing">
+                    <span className="seedInboundCheckSpacer" />
+                    {renderInlineInputs(summary, renderLabelBadge(r.labelPrinted))}
+                  </li>
+                );
+              }
+              const isDeleting = deletingId === r.receiptId;
+              const disableRow = editing !== null || deletingId !== null;
+              return (
+                <li key={r.receiptId} className="seedInboundReceipt">
+                  <span className="seedInboundCheck">
+                    <input
+                      type="checkbox"
+                      className="checkbox"
+                      aria-label={`입고 ${r.receiptId} 선택`}
+                      checked={selectedReceiptIds.includes(r.receiptId)}
+                      onChange={() => toggleReceiptSelection(r.receiptId)}
+                    />
+                  </span>
+                  <div className="seedInboundField">
+                    <span className="seedInboundField__label">입고일시</span>
+                    <span className="seedInboundField__value">
+                      {r.receivedAt ? formatDateTime(r.receivedAt) : "-"}
+                    </span>
+                  </div>
+                  <div className="seedInboundField">
+                    <span className="seedInboundField__label">입고수량</span>
+                    <span className="seedInboundField__value">{formatQty(r.receiptQty, r.unit)}</span>
+                  </div>
+                  <div className="seedInboundField">
+                    <span className="seedInboundField__label">박스</span>
+                    <span className="seedInboundField__value">{getBoxCount(r)}박스</span>
+                  </div>
+                  <div className="seedInboundField">
+                    <span className="seedInboundField__label">비고</span>
+                    <span className="seedInboundField__value seedInboundField__value--note" title={r.note || undefined}>
+                      {r.note || "-"}
+                    </span>
+                  </div>
+                  {renderLabelBadge(r.labelPrinted)}
+                  <div className="rowActions">
+                    <button
+                      type="button"
+                      className="seedInboundIconBtn"
+                      aria-label={`${r.receiptId}번 입고 수정`}
+                      title="수정"
+                      disabled={disableRow}
+                      onClick={() => handleStartEdit(r)}
+                    >
+                      <EditIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="seedInboundIconBtn seedInboundIconBtn--danger"
+                      aria-label={isDeleting ? "삭제 중" : `${r.receiptId}번 입고 삭제`}
+                      aria-busy={isDeleting || undefined}
+                      title="삭제"
+                      disabled={disableRow}
+                      onClick={() => handleDelete(r)}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+            {isCreatingHere && (
+              <li className="seedInboundReceipt seedInboundReceipt--editing">
+                <span className="seedInboundCheckSpacer" />
+                {renderInlineInputs(summary, renderLabelBadge(false))}
+              </li>
+            )}
+          </ul>
+        )}
       </div>
     );
   };
@@ -766,13 +868,22 @@ export function SeedInboundManagePage() {
                         <Fragment key={summary.orderCode}>
                           <tr
                             className={`seedInboundOrderRow${isOpen ? " is-open" : ""}${isClosed ? " is-closed" : ""}`}
-                            aria-expanded={isOpen}
                             onClick={() => handleToggleOrder(summary.orderCode)}
                           >
                             <td className="seedInboundChevronCol">
-                              <span className="seedInboundChevron" aria-hidden>
-                                ▶
-                              </span>
+                              <button
+                                type="button"
+                                className="seedInboundChevronBtn"
+                                aria-expanded={isOpen}
+                                aria-controls={`seed-detail-${summary.orderCode}`}
+                                aria-label={`${summary.orderCode} 입고 내역 ${isOpen ? "접기" : "펼치기"}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleOrder(summary.orderCode);
+                                }}
+                              >
+                                <ChevronIcon />
+                              </button>
                             </td>
                             <td>
                               <div className="itemCell">
@@ -787,11 +898,13 @@ export function SeedInboundManagePage() {
                             <td>{renderProgress(summary)}</td>
                             <td>{renderStatusBadge(summary)}</td>
                           </tr>
-                          {isOpen && (
-                            <tr className={`seedInboundDetailRow${isClosed ? " is-closed" : ""}`}>
-                              <td colSpan={6}>{renderOrderDetail(summary)}</td>
-                            </tr>
-                          )}
+                          <CollapsibleRow
+                            open={isOpen}
+                            colSpan={6}
+                            className={`seedInboundDetailRow${isClosed ? " is-closed" : ""}`}
+                          >
+                            {() => renderOrderDetail(summary)}
+                          </CollapsibleRow>
                         </Fragment>
                       );
                     })
