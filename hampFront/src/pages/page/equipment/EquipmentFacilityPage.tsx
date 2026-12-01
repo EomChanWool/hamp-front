@@ -17,7 +17,6 @@ import { FacilityApi, STATUS_TONE, STATUS_TYPE_LABEL } from "@/api/equipment/Fac
 import { EquipmentApi } from "@/api/master/Equipment";
 import { FactoryZoneApi } from "@/api/master/FactoryZone";
 import { Badge } from "@/components/common/Badge";
-import { LabelPrintModal, type LabelItem } from "@/components/modal/LabelPrintModal";
 
 export function EquipmentFacilityPage() {
   const navigate = useNavigate();
@@ -32,11 +31,6 @@ export function EquipmentFacilityPage() {
 
   // 새로고침 초기화가 끝난 뒤에 목록 조회를 시작하기 위한 상태
   const [isReady, setIsReady] = useState(false);
-
-  // 체크박스 선택된 행 ID 관리 (fcltCode 기준)
-  const [selectedFcltCodes, setSelectedFcltCodes] = useState<string[]>([]);
-  // 라벨 인쇄 모달 오픈 여부
-  const [isLabelModalOpen, setIsLabelModalOpen] = useState(false);
 
   // 커스텀 훅으로 정렬 상태 및 핸들러 연동
   const { sorting, sortParams, handleSortingChange } = useTableSorting();
@@ -224,7 +218,6 @@ export function EquipmentFacilityPage() {
     else nextParams.delete("currentStatus");
 
     setSearchParams(nextParams);
-    setSelectedFcltCodes([]);
   };
 
   const handleReset = () => {
@@ -235,14 +228,12 @@ export function EquipmentFacilityPage() {
       if (ref.current) ref.current.value = "";
     });
     setSearchParams({ page: "0" }, { replace: true });
-    setSelectedFcltCodes([]);
   };
 
   const handlePageChange = (newPage: number) => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("page", String(newPage));
     setSearchParams(nextParams);
-    setSelectedFcltCodes([]);
   };
 
   const handleCreate = () => {
@@ -260,50 +251,8 @@ export function EquipmentFacilityPage() {
     );
   };
 
-  const handleOpenLabelModal = () => {
-    if (selectedFcltCodes.length === 0) {
-      window.alert("인쇄할 항목을 최소 1개 이상 선택해주세요.");
-      return;
-    }
-    setIsLabelModalOpen(true);
-  };
-
   const columns: ColumnDef<FacilityResponse>[] = useMemo(
     () => [
-      {
-        id: 'select',
-        header: () => (
-          <input
-            type="checkbox"
-            className="checkbox"
-            onChange={(e) => {
-              if (e.target.checked) {
-                setSelectedFcltCodes(facilities.map(f => f.fcltCode));
-              } else {
-                setSelectedFcltCodes([]);
-              }
-            }}
-            checked={selectedFcltCodes.length === facilities.length && facilities.length > 0}
-            style={{ cursor: 'pointer', width: '16px', height: '16px' }}
-          />
-        ),
-        cell: ({ row }) => (
-          <input
-            type="checkbox"
-            className="checkbox"
-            checked={selectedFcltCodes.includes(row.original.fcltCode)}
-            onChange={() => {
-              setSelectedFcltCodes(prev =>
-                prev.includes(row.original.fcltCode)
-                  ? prev.filter(code => code !== row.original.fcltCode)
-                  : [...prev, row.original.fcltCode]
-              );
-            }}
-            style={{ cursor: 'pointer', width: '16px', height: '16px' }}
-          />
-        ),
-        meta: { width: '50px' },
-      },
       { accessorKey: "fcltCode", header: "설비코드" },
       {
         accessorKey: "fcltNm",
@@ -330,20 +279,8 @@ export function EquipmentFacilityPage() {
         cell: ({ getValue }) => formatDateTime(getValue<string>()),
       },
     ],
-    [facilities, selectedFcltCodes]
+    []
   );
-
-  const selectedLabelItems: LabelItem[] = useMemo(() => {
-    return facilities
-      .filter((f) => selectedFcltCodes.includes(f.fcltCode))
-      .map((f) => ({
-        id: f.fcltCode,
-        barcode: f.barcode || f.fcltCode,
-        title: f.fcltCode,
-        name: f.fcltNm || "",
-        code: f.eqNm || undefined,
-      }));
-  }, [facilities, selectedFcltCodes]);
 
   return (
     <section className="screenStack">
@@ -352,22 +289,13 @@ export function EquipmentFacilityPage() {
       <Panel
         title="설비관리 목록"
         action={
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button
-              type="button"
-              className="ghostButton"
-              onClick={handleOpenLabelModal}
-            >
-              선택 라벨 인쇄 ({selectedFcltCodes.length}건)
-            </button>
-            <button
-              type="button"
-              className="primaryButton"
-              onClick={handleCreate}
-            >
-              등록
-            </button>
-          </div>
+          <button
+            type="button"
+            className="primaryButton"
+            onClick={handleCreate}
+          >
+            등록
+          </button>
         }
       >
         <div className="relative min-h-[300px]">
@@ -382,13 +310,7 @@ export function EquipmentFacilityPage() {
                 columns={columns}
                 sorting={sorting}
                 onSortingChange={handleSortingChange}
-                onRowClick={(row, event) => {
-                  const target = event.target as HTMLElement;
-                  if (target.tagName === 'INPUT' && target.getAttribute('type') === 'checkbox') {
-                    return;
-                  }
-                  handleOpenDetail(row.fcltCode);
-                }}
+                onRowClick={(row) => handleOpenDetail(row.fcltCode)}
                 noDataMessage="조회된 데이터가 없습니다."
               />
               <CusPagination
@@ -401,13 +323,6 @@ export function EquipmentFacilityPage() {
           )}
         </div>
       </Panel>
-
-      <LabelPrintModal
-        isOpen={isLabelModalOpen}
-        onClose={() => setIsLabelModalOpen(false)}
-        items={selectedLabelItems}
-        modalTitle="설비 라벨 인쇄 미리보기"
-      />
     </section>
   );
 }

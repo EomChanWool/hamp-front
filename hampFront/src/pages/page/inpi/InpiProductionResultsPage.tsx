@@ -7,6 +7,7 @@ import { SearchBand, type SearchField } from '@components/search/SearchBand'
 import { CusTable } from '@components/table/CusTable'
 import { CusPagination } from '@components/table/CusPagination'
 import { Badge } from '@/components/common/Badge'
+import { LabelPrintModal } from '@/components/modal/LabelPrintModal'
 import Spinner from '@/components/common/Spinner'
 import { ItemApi, type ItemOptionResponse } from '@/api/master/Item'
 import {
@@ -21,7 +22,7 @@ import {
 } from '@/api/inpi/FiberWorkPerformance'
 import { FiberPerformanceModal } from '@/pages/page/inpi/FiberPerformanceModal'
 import { FiberWorkOrderCompleteModal } from '@/pages/page/inpi/FiberWorkOrderCompleteModal'
-import { formatKg, formatNum } from '@/pages/page/inpi/inpiPerfUtils'
+import { buildPackageLabelItems, formatKg, formatNum, round2 } from '@/pages/page/inpi/inpiPerfUtils'
 import { FIBER_WO_STATUS_LABEL, FIBER_WO_STATUS_TONE, getErrorMessage } from '@/utils/fiberWorkOrder'
 import { formatDateTime } from '@/utils/common'
 import { FIBER_PRODUCT_ITEM_CATEGORY } from '@/utils/fiberSalesOrderAllocation'
@@ -123,6 +124,9 @@ export function InpiProductionResultsPage() {
   const [creatingWorkDetail, setCreatingWorkDetail] = useState<FiberWorkOrderDetailResponse | null>(null)
   const [viewingPerf, setViewingPerf] = useState<FiberWorkPerformanceResponse | null>(null)
   const [completingWorkOrder, setCompletingWorkOrder] = useState<FiberWorkOrderResponse | null>(null)
+  // 포장 라벨 출력 대상 실적 줄
+  const [labelPerf, setLabelPerf] = useState<FiberWorkPerformanceResponse | null>(null)
+  const labelItems = useMemo(() => (labelPerf ? buildPackageLabelItems(labelPerf) : []), [labelPerf])
 
   const runningPanelRef = useRef<HTMLDivElement>(null)
   const detailRequestRef = useRef(0)
@@ -446,6 +450,31 @@ export function InpiProductionResultsPage() {
         ),
       },
       {
+        id: 'packages',
+        header: '포장 · 라벨',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const count = row.original.packages?.length ?? 0
+          return (
+            <div className="inpiPerfPkgCell">
+              <span className="inpiPerfBold">{count > 0 ? `${count}개` : '-'}</span>
+              <button
+                type="button"
+                className="miniButton"
+                aria-label={`${row.original.productLotCode} 라벨 출력`}
+                onClick={(e) => {
+                  // 행 클릭(상세 열기)으로 번지지 않게
+                  e.stopPropagation()
+                  setLabelPerf(row.original)
+                }}
+              >
+                라벨
+              </button>
+            </div>
+          )
+        },
+      },
+      {
         accessorKey: 'createdAt',
         header: '작업자 · 등록일시',
         cell: ({ row }) => (
@@ -706,10 +735,12 @@ export function InpiProductionResultsPage() {
           initialMode="create"
           initialWorkOrderDetail={creatingWorkDetail}
           onClose={() => setCreatingWorkDetail(null)}
-          onSaved={() => {
+          onSaved={(saved) => {
             setCreatingWorkDetail(null)
             setPage(0)
             triggerRefresh()
+            // 저장 직후 포장 라벨 출력 창
+            if (saved) setLabelPerf(saved)
           }}
         />
       )}
@@ -725,8 +756,30 @@ export function InpiProductionResultsPage() {
             setViewingPerf(null)
             triggerRefresh()
           }}
+          onPrintLabels={(perf) => {
+            setViewingPerf(null)
+            setLabelPerf(perf)
+          }}
         />
       )}
+
+      {/* 포장 라벨 출력 */}
+      <LabelPrintModal
+        key={labelPerf?.perfId ?? 'none'}
+        isOpen={labelPerf != null}
+        onClose={() => setLabelPerf(null)}
+        items={labelItems}
+        selectable
+        modalTitle={labelPerf ? `포장 라벨 출력 · ${labelPerf.productLotCode}` : undefined}
+        subtitle={
+          labelPerf
+            ? `${labelPerf.productItemNm || labelPerf.productItemCode} · ${labelPerf.bpNm || '-'} · 포장 ${labelItems.length}개 / ${formatKg(
+                round2(labelItems.reduce((sum, item) => sum + (item.qty ?? 0), 0)),
+              )}`
+            : undefined
+        }
+        footerNote="바코드 값은 포장 번호(제품 LOT-순번)입니다. 출고할 때 현장에서 포대마다 이 바코드를 찍어 출고지시서와 맞는지 검수합니다."
+      />
 
       {/* 작업 완료 모달 */}
       {completingWorkOrder && (

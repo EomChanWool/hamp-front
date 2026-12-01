@@ -15,7 +15,6 @@ import { useImageGallery } from "@/hooks/useImageGallery";
 import ImageGallery from "@components/common/ImageGallery";
 import ImageModal from "@components/modal/ImageModal";
 import UserMultiSelect from "@components/common/UserMultiSelect";
-import { LabelPrintModal } from "@/components/modal/LabelPrintModal";
 import "./Equipment.css";
 import { SelectBox } from "@components/common/SelectBox";
 
@@ -60,9 +59,6 @@ export function EquipmentFacilityDetailPage() {
   const [form, setForm] = useState<Record<string, any>>({});
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  // 라벨프린터 모달 오픈 상태 추가
-  const [isLabelModalOpen, setIsLabelModalOpen] = useState(false);
 
   const [equipmentOptions, setEquipmentOptions] = useState<any[]>([]);
   const [factoryZoneOptions, setFactoryZoneOptions] = useState<any[]>([]);
@@ -593,17 +589,6 @@ export function EquipmentFacilityDetailPage() {
                 <div className="facilityStatusRow">
                   <h1 className="facilityTitle">{form.fcltNm || facility.fcltCode}</h1>
                   <span className="facilityCode">{form.fcltCode}</span>
-
-                  <button
-                    type="button"
-                    className="barcodeActionBtn"
-                    disabled={isBusy}
-                    onClick={() => {
-                      setIsLabelModalOpen(true);
-                    }}
-                  >
-                    바코드 출력
-                  </button>
                 </div>
               </div>
             )}
@@ -719,22 +704,6 @@ export function EquipmentFacilityDetailPage() {
         <ImageModal images={gallery.images} initialIndex={gallery.activeIndex} onClose={() => setIsModalOpen(false)} />
       )}
 
-      {/* 라벨프린터 출력 모달 */}
-      {isLabelModalOpen && (
-        <LabelPrintModal
-          isOpen={isLabelModalOpen}
-          onClose={() => setIsLabelModalOpen(false)}
-          items={[
-            {
-              id: form.fcltCode,
-              barcode: form.barcode || form.fcltCode,
-              title: form.fcltCode,
-              name: form.fcltNm || "",
-              code: form.eqNm || "",
-            },
-          ]}
-        />
-      )}
     </section>
   );
 }
