@@ -69,8 +69,8 @@ async function printWorkOrderSheet(detail: FiberWorkOrderDetailResponse, receipt
     .join('')
   const receiptRows = receipts.length
     ? receipts
-        .map((r) => `<tr><td>${esc(r.receiptLotCode)}</td><td class="num">${fmtKg(r.receiptQty)} kg</td></tr>`)
-        .join('')
+      .map((r) => `<tr><td>${esc(r.receiptLotCode)}</td><td class="num">${fmtKg(r.receiptQty)} kg</td></tr>`)
+      .join('')
     : '<tr><td colspan="2">입고 없음</td></tr>'
 
   const win = window.open('', '_blank', 'width=860,height=960')
@@ -100,6 +100,9 @@ async function printWorkOrderSheet(detail: FiberWorkOrderDetailResponse, receipt
   ol { line-height: 1.7; padding-left: 18px; }
   .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .sign div { border: 1px solid #999; height: 56px; padding: 6px 8px; font-size: 12px; color: #666; }
+   h2.sec { font-size: 15px; margin: 4px 0 6px; }
+   ol.steps { line-height: 1.55; padding-left: 18px; margin: 0 0 10px; font-size: 12.5px; }
+  ol.steps .flow { padding: 0 4px; border: 1px solid #111; font-weight: 600; white-space: nowrap; }
 </style></head><body>
   <h1>섬유동 작업지시서</h1>
   <div class="meta">상태 ${esc(FIBER_WO_STATUS_LABEL[wo.status] ?? wo.status)} · 예정 시작일 ${esc(wo.workDate)} · 담당 ${esc(wo.managerNm || wo.managerId || '미지정')}</div>
@@ -109,10 +112,15 @@ async function printWorkOrderSheet(detail: FiberWorkOrderDetailResponse, receipt
   <table><thead><tr><th>제품</th><th>배분 원물</th><th>비고</th></tr></thead><tbody>${productRows}</tbody></table>
   <table><thead><tr><th>입고 LOT (출력 시점)</th><th>입고량</th></tr></thead><tbody>${receiptRows}</tbody></table>
   <table><tbody><tr><th style="width:110px">지시사항</th><td>${esc(wo.note) || '-'}</td></tr></tbody></table>
-  <ol>
-    <li>작업 시작 전 위 바코드를 한 번 스캔합니다. (작업 시작 기록)</li>
-    <li>베일·캔이 하나 나올 때마다 현장 PC에 실적 줄을 남깁니다. 쓴 원물 LOT과 kg을 같이 적습니다.</li>
-    <li>이 거래처 작업이 모두 끝나면 현장 PC에서 <b>작업 완료</b>를 누르고 숙성 기간·가습 여부를 입력합니다.</li>
+  <h2 class="sec">현장 작업 순서</h2>
+ <ol class="steps">
+    <li><b>작업 시작</b> · 위 바코드를 한 번 찍습니다.</li>
+    <li>
+      <b>원료 넣을 때마다</b> · <span class="flow">작업지시서 → 원물 입고 라벨(여러 개) → 작업지시서(마감)</span>
+      순으로 찍습니다. 마감 스캔을 빠뜨리면 PC에서 실적을 저장할 수 없습니다.
+    </li>
+    <li><b>실적 · 라벨</b> · 베일·캔이 나오면 현장 PC에 실적 줄을 남기고, 포장마다 나오는 라벨을 붙입니다. 찍지 않은 LOT은 투입할 수 없습니다.</li>
+    <li><b>작업 완료</b> · 이 거래처 작업이 모두 끝나면 현장 PC에서 작업 완료 후 숙성 기간·가습 여부를 입력합니다.</li>
   </ol>
   <div class="sign"><div>작업자</div><div>확인</div></div>
 </body></html>`)
