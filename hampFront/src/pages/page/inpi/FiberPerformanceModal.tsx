@@ -56,12 +56,27 @@ function unitFromPerformance(perf: FiberWorkPerformanceResponse | null): number 
   return Number(first.packageQty)
 }
 
-/** 자동 맞춤: 마지막 포장(직접 고치지 않은 경우)이 생산 중량과의 차이를 흡수 */
-function rebalanceRows(rows: PackageRow[], outputQty: number | null, auto: boolean): PackageRow[] {
-  if (!auto || outputQty == null || rows.length < 2) return rows
+/** 앞 포장들을 뺀 나머지 = 마지막 포장이 가져야 할 무게 */
+function restForLast(rows: PackageRow[], outputQty: number): number {
+  const last = rows.length - 1
+  return round2(outputQty - rows.slice(0, last).reduce((s, r) => s + (r.qty ?? 0), 0))
+}
+
+/**
+ * 자동 맞춤: 마지막 포장(직접 고치지 않은 경우)이 생산 중량과의 차이를 흡수
+ * 나머지가 0 이하면 맞추지 않고 합계 불일치 표시에 맡긴다 (음수 포장이 "자동 맞춤"으로 보이지 않게)
+ */
+function rebalanceRows(rows: PackageRow[], outputQty: number | null): PackageRow[] {
+  if (outputQty == null || rows.length < 2) return rows
   const last = rows.length - 1
   if (rows[last].edited) return rows
-  const rest = round2(outputQty - rows.slice(0, last).reduce((s, r) => s + (r.qty ?? 0), 0))
+  const rest = restForLast(rows, outputQty)
+  if (rest <= 0) {
+    if (!rows[last].auto) return rows
+    const next = rows.slice()
+    next[last] = { ...rows[last], auto: false }
+    return next
+  }
   if (rows[last].qty === rest && rows[last].auto) return rows
   const next = rows.slice()
   next[last] = { qty: rest, edited: false, auto: true }
@@ -217,7 +232,6 @@ export function FiberPerformanceModal({
   const [pkUnit, setPkUnit] = useState<number | null>(() =>
     unitFromPerformance(editPerf),
   )
-  const [pkAuto, setPkAuto] = useState(true)
 
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSaving, setIsSaving] = useState(false)
@@ -573,7 +587,6 @@ export function FiberPerformanceModal({
     setNote(performance.note ?? '')
     setPkRows(nextRows)
     setPkUnit(unitFromPerformance(performance))
-    setPkAuto(true)
     setErrors({})
     setInitialSnapshot({
       productItemCode: performance.productItemCode,
@@ -603,7 +616,7 @@ export function FiberPerformanceModal({
   /* ── 포장 나누기 핸들러 ── */
   const handleOutputChange = (next: number | null) => {
     setOutputQty(next)
-    setPkRows((prev) => rebalanceRows(prev, next, pkAuto))
+    setPkRows((prev) => rebalanceRows(prev, next))
     clearFieldError('outputQty')
     clearFieldError('packages')
   }
@@ -635,9 +648,20 @@ export function FiberPerformanceModal({
     clearFieldError('packages')
   }
 
-  const handleAutoChange = (checked: boolean) => {
-    setPkAuto(checked)
-    if (checked) setPkRows((prev) => rebalanceRows(prev, outputQty, true))
+  /** 합계가 안 맞을 때: 마지막 포장을 나머지로 맞추고 다시 자동 맞춤 대상으로 되돌린다 */
+  const handleFillLast = () => {
+    if (outputQty == null || pkRows.length < 2) return
+    const rest = restForLast(pkRows, outputQty)
+    if (rest <= 0) {
+      setFieldError('packages', '앞 포장들의 무게 합계가 생산 중량 이상이라 마지막 포장에 맞출 수 없습니다. 앞 포장 무게를 줄여 주세요.')
+      return
+    }
+    setPkRows((prev) => {
+      const next = prev.slice()
+      next[next.length - 1] = { qty: rest, edited: false, auto: true }
+      return next
+    })
+    clearFieldError('packages')
   }
 
   const handlePackageQtyChange = (index: number, next: number | null) => {
@@ -645,7 +669,6 @@ export function FiberPerformanceModal({
       rebalanceRows(
         prev.map((row, i) => (i === index ? { qty: next, edited: true, auto: false } : row)),
         outputQty,
-        pkAuto,
       ),
     )
     clearFieldError('packages')
@@ -1551,15 +1574,6 @@ export function FiberPerformanceModal({
                   <button type="button" className="inpiPerfPlainBtn" disabled={isBusy} onClick={handleSplit}>
                     포장 나누기
                   </button>
-                  <label className="inpiPerfCheck">
-                    <input
-                      type="checkbox"
-                      checked={pkAuto}
-                      disabled={isBusy}
-                      onChange={(e) => handleAutoChange(e.target.checked)}
-                    />
-                    차이는 마지막 포장으로 자동 맞춤
-                  </label>
                   <span className="inpiPerfPkgHead__spacer" />
                   <button
                     type="button"
@@ -1636,6 +1650,11 @@ export function FiberPerformanceModal({
                         포장 {pkRows.length}개 · 합계 {formatKg(pkTotal)} ≠ 생산 중량 {formatKg(outputQty)}
                       </span>
                       <span>차이 {outputQty == null ? '-' : formatKg(round2(outputQty - pkTotal))}</span>
+                      {outputQty != null && pkRows.length >= 2 && (
+                        <button type="button" className="miniButton" disabled={isBusy} onClick={handleFillLast}>
+                          차이를 마지막 포장에 반영
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
