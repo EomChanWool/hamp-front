@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import axios from "axios";
 import { Badge } from "@components/common/Badge";
 import { formatDateTime } from "@/utils/common";
@@ -9,16 +9,58 @@ import Spinner from "@/components/common/Spinner";
 import { isValidPhone } from "@/utils/common";
 import "./SystemUser.css";
 import { useNavigate } from "react-router-dom";
+import {
+  BriefcaseIcon,
+  CalendarDaysIcon,
+  CheckBadgeIcon,
+  IdentificationIcon,
+  InformationCircleIcon,
+  KeyIcon,
+  LockClosedIcon,
+  PhoneIcon,
+  UserIcon,
+} from "@heroicons/react/24/outline";
 
 const EMPTY_PASSWORD = { current: "", new: "", confirm: "" };
 
-/* 라벨-값 한 줄 (점선 구분) */
-function Row({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+/* 섹션 헤더: 아이콘 타일 + 제목 + 설명 */
+function SectionHead({ icon, title, desc }: { icon: ReactNode; title: string; desc?: string }) {
+  return (
+    <div className="profileSectionHead">
+      <span className="profileIconTile">{icon}</span>
+      <div>
+        <h2 className="profileSectionTitle">{title}</h2>
+        {desc && <p className="profileSectionDesc">{desc}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* 아이콘 + 라벨(좌) - 값(우) 한 줄 */
+function Row({
+  icon,
+  label,
+  hint,
+  required,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="profileRow">
       <div className="profileRowLabel">
-        {label}
-        {required && <span className="profileRequired">*</span>}
+        <span className="profileRowIcon">{icon}</span>
+        <div className="profileRowLabelText">
+          <span>
+            {label}
+            {required && <span className="profileRequired">*</span>}
+          </span>
+          {hint && <small>{hint}</small>}
+        </div>
       </div>
       <div className="profileRowValue">{children}</div>
     </div>
@@ -105,7 +147,7 @@ export function SystemUsersInfoPage() {
     // 전화번호: 선택 입력, 값이 있으면 형식 검사
     if (!isValidPhone(form.phone)) {
       alert("전화번호 형식이 올바르지 않습니다.\n예: 02-1234-5678, 010-1234-5678");
-      return; // (기존 return false → 반환값을 쓰지 않으므로 return 으로 통일)
+      return;
     }
 
     setIsUpdating(true);
@@ -120,7 +162,7 @@ export function SystemUsersInfoPage() {
         position: position || null,
         authIds: form.authIds,
       };
-  
+
       if (passwordForm.new) {
         await changePassword({
           currentPassword: passwordForm.current,
@@ -160,71 +202,66 @@ export function SystemUsersInfoPage() {
   return (
     <section className="screenStack">
       <div className="profilePage">
-        <nav className="profileCrumb" aria-label="breadcrumb">
-          <span>내 계정</span>
-          <span className="profileCrumbSep">/</span>
-          <strong>{isEditing ? "내 정보 수정" : "내 정보"}</strong>
-        </nav>
-
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSave();
           }}
         >
-          {/* ── Hero: 헤더 전체가 패턴 배경 ── */}
-          <header className="profileHero">
-            <div className="profileHeroBody">
-              <div className="profileIdentity">
-                <div className="profileAvatar" aria-hidden="true">
-                  {initial}
-                </div>
-                <h1 className="profileName">{user.userNm}</h1>
-                <p className="profileSub">{user.userId}</p>
-              </div>
+          {/* ── 배너 + 아바타 + 타이틀 ── */}
+          <div className="profileBanner" aria-hidden="true" />
 
-              <div className="profileActions">
-                {isEditing ? (
-                  <>
-                    <button
-                      type="button"
-                      className="ghostButton"
-                      onClick={() => setIsEditing(false)}
-                      disabled={isUpdating}
-                    >
-                      취소
-                    </button>
-                    <button type="button" className="primaryButton" disabled={isUpdating} onClick={handleSave}>
-                      {isUpdating ? "저장 중..." : "저장"}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" className="ghostButton" onClick={() => navigate(-1)}>
-                      이전
-                    </button>
-                    <button
-                      type="button"
-                      className="primaryButton"
-                      onClick={() => {
-                        setIsEditing(true);
-                      }}
-                    >
-                      수정
-                    </button>
-                  </>
-                )}
-              </div>
+          <header className="profileHead">
+            <div className="profileAvatar" aria-hidden="true">
+              {initial}
+            </div>
+
+            <div className="profileHeadText">
+              <h1 className="profileTitle">
+                {user.userNm}
+                {isEditing && <span className="profileModeTag">수정 중</span>}
+              </h1>
+              <p className="profileDesc">
+                {user.userId}
+                {user.position ? ` · ${user.position}` : ""}
+              </p>
+            </div>
+
+            <div className="profileActions">
+              {isEditing ? (
+                <>
+                  <button
+                    type="button"
+                    className="ghostButton"
+                    onClick={() => setIsEditing(false)}
+                    disabled={isUpdating}
+                  >
+                    취소
+                  </button>
+                  <button type="button" className="primaryButton" disabled={isUpdating} onClick={handleSave}>
+                    {isUpdating ? "저장 중..." : "저장"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="ghostButton" onClick={() => navigate(-1)}>
+                    이전
+                  </button>
+                  <button type="button" className="primaryButton" onClick={() => setIsEditing(true)}>
+                    수정
+                  </button>
+                </>
+              )}
             </div>
           </header>
 
           {/* ── 기본 정보 ── */}
-          <section className="profileCard">
-            <h2 className="profileCardTitle">기본 정보</h2>
+          <section className="profileSection">
+            <SectionHead icon={<InformationCircleIcon />} title="기본 정보" desc="계정에 등록된 개인 정보입니다." />
 
-            <Row label="사용자 ID">{user.userId}</Row>
+            <Row icon={<IdentificationIcon />} label="사용자 ID">{user.userId}</Row>
 
-            <Row label="이름" required={isEditing}>
+            <Row icon={<UserIcon />} label="이름" required={isEditing}>
               {isEditing ? (
                 <input
                   className="profileInput"
@@ -237,7 +274,7 @@ export function SystemUsersInfoPage() {
               )}
             </Row>
 
-            <Row label="전화번호">
+            <Row icon={<PhoneIcon />} label="전화번호" hint={isEditing ? "예: 010-1234-5678" : undefined}>
               {isEditing ? (
                 <input
                   className="profileInput"
@@ -251,7 +288,7 @@ export function SystemUsersInfoPage() {
               )}
             </Row>
 
-            <Row label="직책">
+            <Row icon={<BriefcaseIcon />} label="직책">
               {isEditing ? (
                 <input
                   className="profileInput"
@@ -264,31 +301,30 @@ export function SystemUsersInfoPage() {
               )}
             </Row>
 
-            <Row label="사용 여부">
+            <Row icon={<CheckBadgeIcon />} label="사용 여부">
               <Badge tone={user.use ? "good" : "muted"}>{user.use ? "사용" : "미사용"}</Badge>
             </Row>
 
-            <Row label="생성일시">{formatDateTime(user.createdAt)}</Row>
+            <Row icon={<CalendarDaysIcon />} label="생성일시">{formatDateTime(user.createdAt)}</Row>
           </section>
 
           {/* ── 보안 ── */}
-          <section className="profileCard">
-            <h2 className="profileCardTitle">보안</h2>
+          <section className="profileSection">
+            <SectionHead icon={<LockClosedIcon />} title="보안" desc="비밀번호를 변경할 수 있습니다." />
 
             {isEditing ? (
               <>
-                <Row label="현재 비밀번호">
+                <Row icon={<KeyIcon />} label="현재 비밀번호" hint="변경할 때만 입력">
                   <input
                     type="password"
                     autoComplete="current-password"
-                    placeholder="변경 시에만 입력"
                     className="profileInput"
                     disabled={isUpdating}
                     value={passwordForm.current}
                     onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
                   />
                 </Row>
-                <Row label="새 비밀번호">
+                <Row icon={<KeyIcon />} label="새 비밀번호">
                   <input
                     type="password"
                     autoComplete="new-password"
@@ -298,7 +334,7 @@ export function SystemUsersInfoPage() {
                     onChange={(e) => setPasswordForm({ ...passwordForm, new: e.target.value })}
                   />
                 </Row>
-                <Row label="새 비밀번호 확인">
+                <Row icon={<KeyIcon />} label="새 비밀번호 확인">
                   <input
                     type="password"
                     autoComplete="new-password"
@@ -310,7 +346,7 @@ export function SystemUsersInfoPage() {
                 </Row>
               </>
             ) : (
-              <Row label="비밀번호">
+              <Row icon={<KeyIcon />} label="비밀번호">
                 <span className="profileMask">••••••••</span>
                 <span className="profileHint">수정 화면에서 변경할 수 있습니다.</span>
               </Row>
