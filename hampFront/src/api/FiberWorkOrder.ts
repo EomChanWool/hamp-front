@@ -6,6 +6,15 @@ import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
 /** 섬유 작업지시 작업상태 */
 export type FiberWorkOrderStatus = 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
+/**
+ * [바코드] 스캔 결과 동작
+ * - WORK_STARTED : 작업 시작 + 투입 기록 시작
+ * - INPUT_OPENED : 투입 기록 시작
+ * - INPUT_SCANNED: 원료 기록
+ * - INPUT_CLOSED : 투입 기록 마감
+ */
+export type FiberWorkOrderScanAction = 'WORK_STARTED' | 'INPUT_OPENED' | 'INPUT_SCANNED' | 'INPUT_CLOSED';
+
 /** 섬유 작업지시 등록 요청 (수주 1건당 작업지시 1개, 취소 건 제외) */
 export interface FiberWorkOrderCreateRequest {
     orderCode: string; // 섬유 임가공 수주번호 (최대 30자) 예: "FSO-0001"
@@ -28,7 +37,7 @@ export interface FiberWorkOrderCompleteRequest {
     humidified: boolean; // 가습 여부
 }
 
-/** 섬유 작업지시 응답 (목록 아이템 / 등록·수정·시작취소·완료취소·완료·취소 공통) */
+/** 섬유 작업지시 응답 (목록 아이템 / 등록·수정·시작취소·완료취소·완료·취소·투입마감 공통) */
 export interface FiberWorkOrderResponse {
     workId: string; // 작업지시번호(작업지시서 바코드)
     orderCode: string; // 섬유 수주번호
@@ -44,14 +53,15 @@ export interface FiberWorkOrderResponse {
     status: FiberWorkOrderStatus | string; // 작업상태
     startAt: string | null; // 작업 시작일시 (현장 작업지시서 바코드 스캔 시점)
     endAt: string | null; // 작업 종료일시 (현장 PC에서 작업 완료 시 입력)
+    inputScanStartedAt: string | null; // 원료 투입 스캔 기록 시작일시 (null이 아니면 지금 현장에서 기록 중)
     agingDays: number | null; // 숙성 기간(일) - 작업 완료 시 입력
     humidified: boolean | null; // 가습 여부 - 작업 완료 시 입력
     performanceCount: number; // 실적 줄 수
     inputQty: number; // 실적 실제 투입 합계(kg)
     outputQty: number; // 실적 생산 합계(kg)
     note: string | null; // 작업 지시사항 및 비고
-    createdAt: string;
-    updatedAt: string;
+    createdAt: string; // 생성 일시
+    updatedAt: string; // 수정 일시
 }
 
 /** 수주 제품별 배분 대비 실적 */
@@ -70,26 +80,44 @@ export interface FiberWorkOrderDetailResponse {
     products: FiberWorkOrderProductResponse[]; // 수주 제품별 배분 대비 실적
 }
 
-/** [바코드] 섬유동 작업지시서 스캔(= 작업 시작) 응답 */
+/** [바코드] 섬유동 작업지시서 / 원료 입고 라벨 스캔 응답 */
 export interface FiberWorkOrderScanResponse {
     message: string; // 작업자에게 보여주거나 읽어줄 한 줄 안내
+    action: FiberWorkOrderScanAction | string; // [신규] 스캔 결과 동작
     workId: string; // 작업지시번호
-    status: FiberWorkOrderStatus | string; // 스캔 성공이면 IN_PROGRESS
+    status: FiberWorkOrderStatus | string; // 작업상태
     orderCode: string; // 섬유 수주번호
     bpNm: string; // 거래처명
-    startAt: string; // 작업 시작일시
+    startAt: string | null; // 작업 시작일시
+    inputScanOpen: boolean; // 투입 기록 중 여부
+    receiptLotCode: string | null; // 찍은 입고 LOT 번호 (INPUT_SCANNED일 때)
+    scannedCount: number; // 이번 기록에서 찍은 원료 수
+    pendingCount: number; // PC 확인 전(미확정) 투입 스캔 수
+}
+
+/** 현장에서 찍은 투입 원료(스캔) 응답 */
+export interface FiberWorkInputScanResponse {
+    scanId: number; // 투입 스캔 ID
+    receiptId: number; // 인피 입고 ID (실적 inputs[].receiptId로 그대로 보냄)
+    receiptLotCode: string; // 입고 LOT 번호
+    rawItemCode: string; // 원물 품목코드
+    rawItemNm: string; // 원물명
+    receiptQty: number; // 입고 중량(kg)
+    remainingQty: number; // 더 투입할 수 있는 중량(kg) - kg 기본값으로 쓸 수 있음
+    scannedAt: string; // 현장에서 찍은 일시
+    perfId: number | null; // 확정된 실적 줄 ID (null이면 PC 확인 전)
 }
 
 /** 실적에 투입할 수 있는 원물 LOT 응답 */
 export interface FiberInputReceiptResponse {
-    receiptId: number;
-    receiptLotCode: string;
-    rawItemCode: string;
-    rawItemNm: string;
-    receivedAt: string;
-    receiptQty: number;
-    usedQty: number;
-    remainingQty: number;
+    receiptId: number; // 인피 입고 ID
+    receiptLotCode: string; // 입고 LOT 번호
+    rawItemCode: string; // 원물 품목코드
+    rawItemNm: string; // 원물명
+    receivedAt: string; // 입고일시
+    receiptQty: number; // 입고 중량(kg)
+    usedQty: number; // 실적으로 이미 투입된 중량(kg)
+    remainingQty: number; // 더 투입할 수 있는 중량(kg)
 }
 
 // ── API 최종 응답 타입 ────────────────────────────────────────────────────────
@@ -106,8 +134,11 @@ export type PageFiberWorkOrderResponse = PageResponse<FiberWorkOrderResponse>;
 /** 섬유 작업지시 목록 페이징 API 최종 응답 타입 */
 export type ApiResponsePageFiberWorkOrderResponse = ApiResponsePage<FiberWorkOrderResponse>;
 
-/** 섬유 작업지시서 스캔 API 최종 응답 타입 */
+/** 섬유 작업지시서 / 원료 라벨 스캔 API 최종 응답 타입 */
 export type ApiResponseFiberWorkOrderScanResponse = ApiResponse<FiberWorkOrderScanResponse>;
+
+/** 현장 투입 스캔 목록 API 최종 응답 타입 */
+export type ApiResponseListFiberWorkInputScanResponse = ApiResponse<FiberWorkInputScanResponse[]>;
 
 /** 투입 가능 원물 LOT 목록 API 최종 응답 타입 */
 export type ApiResponseFiberInputReceiptList = ApiResponse<FiberInputReceiptResponse[]>;
@@ -157,7 +188,11 @@ export const FiberWorkOrderApi = {
         return res.data;
     },
 
-    /** [바코드] 섬유동 작업지시서 스캔 = 작업 시작 */
+    /**
+     * [바코드] 섬유동 작업지시서 / 원료 입고 라벨 스캔
+     * - 작업지시서 스캔: 작업 시작(WORK_STARTED) 또는 투입 기록 시작/마감(INPUT_OPENED / INPUT_CLOSED)
+     * - 원료 입고 라벨 스캔: 투입 원료 기록(INPUT_SCANNED)
+     */
     scan: async (code: string): Promise<ApiResponseFiberWorkOrderScanResponse> => {
         const res = await apiClient.post('/fiber-work-orders/scan', null, {
             params: { code },
@@ -186,6 +221,29 @@ export const FiberWorkOrderApi = {
     /** 섬유 작업지시 취소 */
     cancel: async (workId: string): Promise<ApiResponseFiberWorkOrderResponse> => {
         const res = await apiClient.post(`/fiber-work-orders/${workId}/cancel`);
+        return res.data;
+    },
+
+    /** 원료 투입 스캔 기록 마감 (현장에서 마감 스캔을 빠뜨린 경우) */
+    closeInputScan: async (workId: string): Promise<ApiResponseFiberWorkOrderResponse> => {
+        const res = await apiClient.post(`/fiber-work-orders/${workId}/close-input-scan`);
+        return res.data;
+    },
+
+    /**
+     * 현장에서 찍은 투입 원료 목록 조회
+     * @param pendingOnly true(기본값)면 PC 확인 전(미확정) 스캔만 조회
+     */
+    getInputScans: async (workId: string, pendingOnly: boolean = true): Promise<ApiResponseListFiberWorkInputScanResponse> => {
+        const res = await apiClient.get(`/fiber-work-orders/${workId}/input-scans`, {
+            params: { pendingOnly },
+        });
+        return res.data;
+    },
+
+    /** 현장 투입 스캔 삭제 (잘못 찍은 원료) */
+    deleteInputScan: async (workId: string, scanId: number): Promise<ApiResponse<string>> => {
+        const res = await apiClient.delete(`/fiber-work-orders/${workId}/input-scans/${scanId}`);
         return res.data;
     },
 

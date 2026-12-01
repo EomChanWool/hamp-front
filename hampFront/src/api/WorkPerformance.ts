@@ -49,8 +49,11 @@ export interface WorkOrderPerformanceFinishRequest {
  * - FINISH_READY: 진행 중 → requiredMaterials 는 산출자재(OUT) 목록, perfId 있음
  * - 라우팅 자재가 정의되지 않았으면 requiredMaterials 는 빈 목록
  */
-export interface WorkOrderPerformanceReadyResponse {
-    action: 'START_READY' | 'FINISH_READY';
+export type WorkOrderPerformanceAction = 'START_READY' | 'FINISH_READY';
+
+export interface WorkOrderPerformanceStatusResponse {
+    /** START_READY: 공정 시작 전(투입 수량 입력) / FINISH_READY: 공정 종료 전(산출 수량 입력) */
+    action: WorkOrderPerformanceAction;
     workOrderLineId: number;
     operCode: string;
     operNm: string;
@@ -59,8 +62,8 @@ export interface WorkOrderPerformanceReadyResponse {
     requiredMaterials?: ItemOptionResponse[];
 }
 
-/** @deprecated 설비 스캔 방식 제거 - WorkOrderPerformanceReadyResponse 를 사용 */
-export type WorkOrderPerformanceScanResponse = WorkOrderPerformanceReadyResponse;
+/** @deprecated 설비 스캔 방식 제거 - WorkOrderPerformanceStatusResponse 를 사용 */
+export type WorkOrderPerformanceScanResponse = WorkOrderPerformanceStatusResponse;
 
 // ── 생산라인 현황(production-lines) 응답 모델 ──────────────────────────────────────
 // GET /work-performances/{workId}/production-lines
@@ -87,11 +90,6 @@ export interface WorkOrderProductionLineMaterialResponse {
 
 /** 작업지시 생산라인 현황 한 건 */
 export interface WorkOrderProductionLineResponse {
-    /**
-     * 작업지시 라인 ID (performance-status / start / finish 호출용)
-     * TODO: 백엔드 응답에 추가 예정 - 아직 안 오면 undefined, 전처리처럼 대응 라인이 없으면 null
-     */
-    workOrderLineId?: number | null;
     /** 화면 표시 순서 (전체 공정 중 이 라인의 개념적 단계 - 중간에 비어있는 번호가 있을 수 있음) */
     seq: number;
     /** 이 라인이 생산하는(또는 전처리의 경우 투입되는) 품목 코드 */
@@ -116,7 +114,7 @@ export interface WorkOrderProductionLineResponse {
 export type ApiResponseListWorkOrderProductionLineResponse = ApiResponse<WorkOrderProductionLineResponse[]>;
 
 /** 작업지시 라인 공정 진행 상태 조회 API 최종 응답 타입 */
-export type ApiResponseWorkOrderPerformanceStatusResponse = ApiResponse<WorkOrderPerformanceReadyResponse>;
+export type ApiResponseWorkOrderPerformanceStatusResponse = ApiResponse<WorkOrderPerformanceStatusResponse>;
 
 /** 공정 시작/종료 확정 API 최종 응답 타입 (data 없음) */
 export type ApiResponseVoid = ApiResponse<null>;

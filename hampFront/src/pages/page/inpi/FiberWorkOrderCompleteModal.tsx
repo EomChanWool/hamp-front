@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/common/Badge'
 import { NumberInput } from '@/components/common/NumberInput'
-import { FiberWorkOrderApi, type FiberWorkOrderResponse } from '@/api/FiberWorkOrder'
-import { formatKg } from '@/pages/page/inpi/inpiPerfUtils'
+import {
+  FiberWorkOrderApi,
+  type FiberWorkInputScanResponse,
+  type FiberWorkOrderResponse,
+} from '@/api/FiberWorkOrder'
+import { formatHm, formatKg } from '@/pages/page/inpi/inpiPerfUtils'
 import { FIBER_WO_STATUS_LABEL, FIBER_WO_STATUS_TONE, getErrorMessage } from '@/utils/fiberWorkOrder'
 import { formatDateTime } from '@/utils/common'
 
@@ -32,6 +36,31 @@ export function FiberWorkOrderCompleteModal({
   const mountedRef = useRef(true)
 
   const hasNoPerformance = (workOrder.performanceCount ?? 0) <= 0
+
+  // 현장에서 찍었는데 실적에 안 들어간(미확정) 원료 - 남아 있으면 완료할 수 없다
+  const [scanResult, setScanResult] = useState<{
+    scans: FiberWorkInputScanResponse[]
+    failed: boolean
+  } | null>(null)
+  const pendingScans = scanResult?.scans ?? []
+  const hasPendingScans = pendingScans.length > 0
+
+  useEffect(() => {
+    let ignore = false
+    FiberWorkOrderApi.getInputScans(workOrder.workId, true)
+      .then((res) => {
+        if (!ignore) setScanResult({ scans: (res.data ?? []).filter((s) => s.perfId == null), failed: false })
+      })
+      .catch((error) => {
+        if (ignore) return
+        console.error('현장 투입 스캔 조회 실패:', error)
+        // 조회 실패면 막지 않는다 (서버가 완료 시 다시 검사)
+        setScanResult({ scans: [], failed: true })
+      })
+    return () => {
+      ignore = true
+    }
+  }, [workOrder.workId])
 
   useEffect(() => {
     mountedRef.current = true
@@ -82,6 +111,8 @@ export function FiberWorkOrderCompleteModal({
     const nextErrors: CompleteErrors = {}
     if ((workOrder.performanceCount ?? 0) <= 0) {
       nextErrors.general = `실적이 한 건도 없는 작업지시는 완료할 수 없습니다: ${workOrder.workId}`
+    } else if (hasPendingScans) {
+      nextErrors.general = `실적에 반영되지 않은 현장 투입 스캔이 ${pendingScans.length}건 있습니다. 실적에 넣거나 삭제한 뒤 완료해 주세요.`
     }
     if (agingDays == null) {
       nextErrors.agingDays = '숙성 기간을 입력해 주세요. 숙성하지 않았으면 0을 입력합니다.'
@@ -208,11 +239,34 @@ export function FiberWorkOrderCompleteModal({
               등록된 실적 줄이 없어 작업을 완료할 수 없습니다. 먼저 실적 줄을 1건 이상 등록해 주세요.
             </div>
           ) : (
-            errors.general && (
-              <div className="inpiPerfErrorBox" role="alert">
-                {errors.general}
-              </div>
-            )
+            <>
+              {hasPendingScans && (
+                <div className="inpiPerfWarnNote" role="status">
+                  현장에서 찍었는데 실적에 안 들어간 원료가 <b>{pendingScans.length}개</b> 있습니다 (
+                  {pendingScans.map((s) => `${s.receiptLotCode} ${formatHm(s.scannedAt)}`).join(', ')}). 실적 줄에
+                  넣거나, 잘못 찍은 거면 실적 줄 추가 화면에서 삭제한 뒤 완료할 수 있습니다.
+                </div>
+              )}
+              {scanResult?.failed && (
+                <div className="inpiPerfWarnNote" role="status">
+                  현장에서 찍은 원료 목록을 확인하지 못했습니다. 미확정 스캔이 남아 있으면 완료가 거절될 수 있습니다.
+                </div>
+              )}
+              {workOrder.inputScanStartedAt && (
+                <div className="inpiPerfRecLine" role="status">
+                  <i className="inpiPerfRecLine__dot" aria-hidden="true" />
+                  <span>
+                    현장에서 원료 기록 중입니다 ({formatHm(workOrder.inputScanStartedAt)}부터). 완료하면 기록도 함께
+                    마감됩니다.
+                  </span>
+                </div>
+              )}
+              {errors.general && (
+                <div className="inpiPerfErrorBox" role="alert">
+                  {errors.general}
+                </div>
+              )}
+            </>
           )}
 
           <div className="inpiPerfFormGrid">
@@ -317,6 +371,7 @@ export function FiberWorkOrderCompleteModal({
 
           <p className="inpiPerfInfoNote">
             완료하면 이 작업지시에는 실적 줄을 더 넣거나 고칠 수 없습니다. 고쳐야 하면 작업지시 화면에서 완료 취소를 합니다.
+            원료 기록 중이었다면 완료와 함께 마감됩니다.
           </p>
         </div>
 
@@ -325,7 +380,7 @@ export function FiberWorkOrderCompleteModal({
             <button type="button" className="inpiPerfPlainBtn" disabled={isSubmitting} onClick={handleClose}>
               닫기
             </button>
-            <button type="submit" className="primaryButton" disabled={isSubmitting || hasNoPerformance}>
+            <button type="submit" className="primaryButton" disabled={isSubmitting || hasNoPerformance || hasPendingScans}>
               {isSubmitting ? '처리 중...' : '작업 완료'}
             </button>
           </div>
