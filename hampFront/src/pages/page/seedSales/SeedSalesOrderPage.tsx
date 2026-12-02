@@ -10,7 +10,7 @@ import { CusTable } from "@components/table/CusTable";
 import { CusPagination } from "@components/table/CusPagination";
 import { formatDateTime } from "@/utils/common";
 import { useTableSorting } from "@/hooks/useTableSorting";
-import { BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sales/BusinessPartner";
+import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sales/BusinessPartner";
 import type { SalesOrderResponse } from "@/api/sales/SalesOrder";
 import { SalesOrderApi } from "@/api/sales/SalesOrder";
 import Spinner from "@/components/common/Spinner";
@@ -71,7 +71,7 @@ export function SeedSalesOrderPage() {
     // 거래처 옵션 API 호출
     const loadBusinessPartnerOptions = useCallback(async () => {
         try {
-            const response = await BusinessPartnerApi.getOptions();
+            const response = await  BusinessPartnerApi.getOptions(BP_DIVISION.FOOD);
             setBusinessPartnerOptions(response.data ?? []);
         } catch (error) {
             console.error("공장 옵션 목록 조회 실패:", error);
