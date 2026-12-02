@@ -9,7 +9,7 @@ import { Badge } from '@components/common/Badge'
 import Spinner from '@/components/common/Spinner'
 import { useTableSorting } from '@/hooks/useTableSorting'
 import { formatDateTime } from '@/utils/common'
-import { BusinessPartnerApi, type BusinessPartnerOptionResponse } from '@/api/sales/BusinessPartner'
+import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from '@/api/sales/BusinessPartner'
 import { UserApi, type UserOptionResponse } from '@/api/User'
 import { FiberWorkOrderApi, type FiberWorkOrderResponse } from '@/api/FiberWorkOrder'
 import {
@@ -84,7 +84,7 @@ export function InpiWorkOrdersPage() {
   // 검색 옵션 (거래처 / 담당자)
   useEffect(() => {
     let ignore = false
-    Promise.allSettled([BusinessPartnerApi.getOptions(), UserApi.getOptions()]).then(([bpRes, userRes]) => {
+    Promise.allSettled([BusinessPartnerApi.getOptions(BP_DIVISION.FIBER), UserApi.getOptions()]).then(([bpRes, userRes]) => {
       if (ignore) return
       if (bpRes.status === 'fulfilled') setBpOptions(bpRes.value.data ?? [])
       if (userRes.status === 'fulfilled') setUserOptions(userRes.value.data ?? [])

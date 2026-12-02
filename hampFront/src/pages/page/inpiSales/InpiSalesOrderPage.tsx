@@ -10,7 +10,7 @@ import {
 import { CusTable } from "@components/table/CusTable";
 import { CusPagination } from "@components/table/CusPagination";
 import { useTableSorting } from "@/hooks/useTableSorting";
-import { BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sales/BusinessPartner";
+import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sales/BusinessPartner";
 import { ItemApi, type ItemOptionResponse } from "@/api/master/Item";
 import {
     FiberSalesOrderApi,
@@ -229,7 +229,7 @@ export function InpiSalesOrderPage() {
     const loadOptions = useCallback(async () => {
         try {
             const [bpRes, rawItemRes] = await Promise.all([
-                BusinessPartnerApi.getOptions(),
+                BusinessPartnerApi.getOptions(BP_DIVISION.FIBER),
                 ItemApi.getOptions({ productType: 1, category: FIBER_RAW_ITEM_CATEGORY }),
             ]);
             setBusinessPartnerOptions(bpRes.data ?? []);

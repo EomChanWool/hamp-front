@@ -5,7 +5,7 @@ import {
   FiberSalesOrderApi,
   type FiberSalesOrderCreateRequest,
 } from "@/api/sales/FiberSalesOrder";
-import { BusinessPartnerApi } from "@/api/sales/BusinessPartner";
+import { BP_DIVISION, BusinessPartnerApi } from "@/api/sales/BusinessPartner";
 import { ItemApi, type ItemOptionResponse } from "@/api/master/Item";
 import { NumberInput } from "@/components/common/NumberInput";
 import { focusField } from "@/utils/common";
@@ -88,7 +88,7 @@ export function InpiSalesOrderCreatePage() {
     const fetchOptions = async () => {
       try {
         const [bpRes, rawItemRes, productRes] = await Promise.all([
-          BusinessPartnerApi.getOptions(),
+          BusinessPartnerApi.getOptions(BP_DIVISION.FIBER),
           ItemApi.getOptions({ productType: 1, category: FIBER_RAW_ITEM_CATEGORY }),
           ItemApi.getOptions({ productType: 1, category: FIBER_PRODUCT_ITEM_CATEGORY }),
         ]);

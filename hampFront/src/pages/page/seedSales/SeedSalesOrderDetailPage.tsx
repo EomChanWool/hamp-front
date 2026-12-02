@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import { SalesOrderApi } from "@/api/sales/SalesOrder";
 import type { SalesOrderDetailResponse, SalesOrderUpdateRequest } from "@/api/sales/SalesOrder";
-import { BusinessPartnerApi } from "@/api/sales/BusinessPartner";
+import { BP_DIVISION, BusinessPartnerApi } from "@/api/sales/BusinessPartner";
 import { ItemApi, type ItemOptionResponse } from "@/api/master/Item";
 import Spinner from "@/components/common/Spinner";
 import { NumberInput } from "@/components/common/NumberInput";
@@ -191,7 +191,7 @@ export function SeedSalesOrderDetailPage() {
   const fetchOptions = async () => {
     try {
       const [bpRes, rawItemRes] = await Promise.all([
-        BusinessPartnerApi.getOptions(),
+        BusinessPartnerApi.getOptions(BP_DIVISION.FOOD),
         ItemApi.getOptions({ category: [0] }),
       ]);
       setBusinessPartnerOptions(bpRes.data ?? []);

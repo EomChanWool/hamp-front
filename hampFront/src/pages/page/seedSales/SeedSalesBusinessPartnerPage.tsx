@@ -11,9 +11,18 @@ import { CusPagination } from "@components/table/CusPagination";
 import { formatDateTime } from "@/utils/common";
 import { useTableSorting } from "@/hooks/useTableSorting";
 
-import type { BusinessPartnerResponse } from "@/api/sales/BusinessPartner"; 
-import { BusinessPartnerApi } from "@/api/sales/BusinessPartner";
+import {
+    BusinessPartnerApi,
+    BP_DIVISION,
+    type BusinessPartnerListParams,
+    type BusinessPartnerResponse,
+} from "@/api/sales/BusinessPartner";
 import Spinner from "@/components/common/Spinner";
+
+/** 이 페이지의 거래처 소속 (씨드영업관리 = 식품) */
+const DIVISION = BP_DIVISION.FOOD;
+/** 이 페이지의 기본 경로 */
+const BASE_PATH = "/seed-sales/business-partner";
 
 export function SeedSalesBusinessPartnerPage() {
     const navigate = useNavigate();
@@ -76,13 +85,14 @@ export function SeedSalesBusinessPartnerPage() {
         { type: "input", label: "대표자명", ref: ceoNmRef, name: "ceoNm", value: queryCeoNm },
     ];
 
-    // 목록 조회
+    // 목록 조회 (소속 고정)
     const loadPartners = useCallback(async () => {
         if (!isReady) return;
         setIsLoading(true);
 
         try {
-            const params: Record<string, any> = {
+            const params: BusinessPartnerListParams = {
+                division: DIVISION,
                 page: currentPage,
                 size: 10,
                 ...(queryBpCode && { bpCode: queryBpCode }),
@@ -112,7 +122,7 @@ export function SeedSalesBusinessPartnerPage() {
     const handleSearch = () => {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.set("page", "0");
-        
+
         const fields = [
             { key: "bpCode", ref: bpCodeRef },
             { key: "bpNm", ref: bpNmRef },
@@ -129,12 +139,12 @@ export function SeedSalesBusinessPartnerPage() {
     };
 
     const handleReset = () => {
-        [bpCodeRef, bpNmRef, ceoNmRef].forEach(ref => { if(ref.current) ref.current.value = "" });
+        [bpCodeRef, bpNmRef, ceoNmRef].forEach(ref => { if (ref.current) ref.current.value = "" });
         setSearchParams({ page: "0" }, { replace: true });
     };
 
     const handleRowClick = (bpCode: string) => {
-        navigate(`/seed-sales/business-partner/${encodeURIComponent(bpCode)}?${searchParams.toString()}`);
+        navigate(`${BASE_PATH}/${encodeURIComponent(bpCode)}?${searchParams.toString()}`);
     };
 
     const columns: ColumnDef<BusinessPartnerResponse>[] = useMemo(() => [
@@ -142,10 +152,10 @@ export function SeedSalesBusinessPartnerPage() {
         { accessorKey: "bpNm", header: "거래처명" },
         { accessorKey: "ceoNm", header: "대표자명" },
         { accessorKey: "phone", header: "연락처" },
-        { 
-            accessorKey: "createdAt", 
-            header: "등록일시", 
-            cell: ({ getValue }) => formatDateTime(getValue<string>()) 
+        {
+            accessorKey: "createdAt",
+            header: "등록일시",
+            cell: ({ getValue }) => formatDateTime(getValue<string>())
         },
     ], []);
 
@@ -155,7 +165,7 @@ export function SeedSalesBusinessPartnerPage() {
             <Panel
                 title="거래처 관리 목록"
                 action="등록"
-                onAction={() => navigate(`/seed-sales/business-partner/create?${searchParams.toString()}`)}
+                onAction={() => navigate(`${BASE_PATH}/create?${searchParams.toString()}`)}
             >
                 <div className="relative min-h-[300px]">
                     {isLoading ? (
