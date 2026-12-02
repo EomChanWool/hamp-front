@@ -362,7 +362,7 @@ export function InpiInboundManagePage() {
       label: '거래처',
       ref: bpCodeRef,
       name: 'bpCode',
-      options: [{ value: '', label: '전체' }, ...bpOptions.map((bp) => ({ value: bp.bpCode, label: bp.bpNm }))],
+      options: [{ value: '', label: '전체' }, ...bpOptions.map((bp) => ({ value: bp.bpCode, label: `${bp.bpNm} (${bp.bpCode})`  }))],
       value: filters.bpCode,
     },
     {
