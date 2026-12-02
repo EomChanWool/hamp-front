@@ -7,7 +7,7 @@ import { CusTable } from "@components/table/CusTable";
 import { CusPagination } from "@components/table/CusPagination";
 import Spinner from "@/components/common/Spinner";
 import { useTableSorting } from "@/hooks/useTableSorting";
-import { BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sales/BusinessPartner";
+import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sales/BusinessPartner";
 import { SalesOrderApi, type SalesOrderStatusLineResponse, type SalesOrderStatusGroupResponse } from "@/api/sales/SalesOrder";
 import { Badge } from "@/components/common/Badge";
 import "./InpiSales.css";
@@ -88,7 +88,7 @@ export function InpiOrderStatusPage() {
     const fetchOptions = useCallback(async () => {
         try {
             const [bpRes, itemRes] = await Promise.all([
-                BusinessPartnerApi.getOptions(),
+                BusinessPartnerApi.getOptions(BP_DIVISION.FIBER),
                 ItemApi.getOptions({ category: [2] }),
             ]);
             setBusinessPartnerOptions(bpRes.data ?? []);

@@ -10,7 +10,7 @@ import { Badge } from '@/components/common/Badge'
 import Spinner from '@/components/common/Spinner'
 import { formatDateTime } from '@/utils/common'
 import { FiberReceiptApi, type FiberReceiptListParams, type FiberReceiptResponse } from '@/api/ioInpi/FiberReceipt'
-import { BusinessPartnerApi, type BusinessPartnerOptionResponse } from '@/api/sales/BusinessPartner'
+import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from '@/api/sales/BusinessPartner'
 import { ItemApi, type ItemOptionResponse } from '@/api/master/Item'
 import { FiberReceiptFormModal } from '@/pages/page/ioInpi/FiberReceiptFormModal'
 import '@components/table/Custable.css'
@@ -139,7 +139,7 @@ export function InpiInboundManagePage() {
 
   useEffect(() => {
     let ignore = false
-    Promise.allSettled([BusinessPartnerApi.getOptions(), ItemApi.getOptions({ productType: 1, category: [0] })]).then(
+    Promise.allSettled([BusinessPartnerApi.getOptions(BP_DIVISION.FIBER), ItemApi.getOptions({ productType: 1, category: [0] })]).then(
       ([bpRes, itemRes]) => {
         if (ignore) return
         if (bpRes.status === 'fulfilled') setBpOptions(bpRes.value.data ?? [])

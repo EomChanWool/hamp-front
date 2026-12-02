@@ -6,7 +6,7 @@ import type {
   FiberSalesOrderDetailResponse,
   FiberSalesOrderUpdateRequest,
 } from "@/api/sales/FiberSalesOrder";
-import { BusinessPartnerApi } from "@/api/sales/BusinessPartner";
+import { BP_DIVISION, BusinessPartnerApi } from "@/api/sales/BusinessPartner";
 import { ItemApi, type ItemOptionResponse } from "@/api/master/Item";
 import Spinner from "@/components/common/Spinner";
 import { NumberInput } from "@/components/common/NumberInput";
@@ -269,7 +269,7 @@ export function InpiSalesOrderDetailPage() {
   const fetchOptions = async () => {
     try {
       const [bpRes, rawItemRes, productRes] = await Promise.all([
-        BusinessPartnerApi.getOptions(),
+        BusinessPartnerApi.getOptions(BP_DIVISION.FIBER),
         ItemApi.getOptions({ productType: 1, category: FIBER_RAW_ITEM_CATEGORY }),
         ItemApi.getOptions({ productType: 1, category: FIBER_PRODUCT_ITEM_CATEGORY }),
       ]);
