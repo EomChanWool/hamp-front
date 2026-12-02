@@ -435,8 +435,7 @@ export function InpiWorkOrderDetailPage() {
                 <div>
                   <h2 className="formCardTitle">제품별 배분 대비 실적</h2>
                   <p className="formCardDesc">
-                    계획은 수주에서 제품별로 배분한 원물(kg)입니다. 실적 줄이 쌓이면 실제 투입량이 채워지고, 계획보다 많이
-                    투입하면 100%를 넘어도 그대로 표시합니다.
+                    계획은 수주에서 제품별로 배분한 원물(kg)입니다. 실적 줄이 쌓이면 실제 투입량이 채워집니다.
                   </p>
                 </div>
               </div>
