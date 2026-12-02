@@ -264,8 +264,7 @@ export function FoodWorkOrdersPage() {
   const handleRowClick = (workId: string) => {
     const queryString = searchParams.toString();
     navigate(
-      `/food/work-orders/${encodeURIComponent(workId)}${
-        queryString ? `?${queryString}` : ""
+      `/food/work-orders/${encodeURIComponent(workId)}${queryString ? `?${queryString}` : ""
       }`
     );
   };
@@ -358,8 +357,8 @@ export function FoodWorkOrdersPage() {
           const value = getValue<string>();
           const tone =
             value === 'DONE' || value === '완료' ? 'good' :
-            value === 'PROGRESS' || value === '진행중' ? 'info' :
-            value === 'DELAY' || value === '지연' ? 'danger' : 'muted';
+              value === 'PROGRESS' || value === '진행중' ? 'info' :
+                value === 'DELAY' || value === '지연' ? 'danger' : 'muted';
 
           return <Badge tone={tone}>{getStatusLabel(value)}</Badge>;
         },
@@ -375,12 +374,12 @@ export function FoodWorkOrdersPage() {
         },
       },
       {
-        accessorKey: "orderCodes",
+        accessorKey: "orderCode",
         header: "연결 수주",
         enableSorting: false,
         cell: ({ getValue }) => {
-          const codes = getValue<string[]>();
-          return codes && codes.length > 0 ? codes.join(", ") : "-";
+          const code = getValue<string>();
+          return code || "-";
         },
       },
       {
@@ -421,8 +420,7 @@ export function FoodWorkOrdersPage() {
         onAction={() => {
           const queryString = searchParams.toString();
           navigate(
-            `/food/work-orders/create${
-              queryString ? `?${queryString}` : ""
+            `/food/work-orders/create${queryString ? `?${queryString}` : ""
             }`
           );
         }}
