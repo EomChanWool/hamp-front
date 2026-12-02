@@ -5,7 +5,7 @@ import {
   SalesOrderApi,
   type SalesOrderCreateRequest
 } from "@/api/sales/SalesOrder";
-import { BusinessPartnerApi } from "@/api/sales/BusinessPartner";
+import { BP_DIVISION, BusinessPartnerApi } from "@/api/sales/BusinessPartner";
 import { ItemApi, type ItemOptionResponse } from "@/api/master/Item";
 import { NumberInput } from "@/components/common/NumberInput";
 import { focusField } from "@/utils/common";
@@ -70,7 +70,7 @@ export function SeedSalesOrderCreatePage() {
     const fetchOptions = async () => {
       try {
         const [bpRes, rawItemRes] = await Promise.all([
-          BusinessPartnerApi.getOptions(),
+          BusinessPartnerApi.getOptions(BP_DIVISION.FOOD),
           ItemApi.getOptions({ category: [0] }),
         ]);
         setBusinessPartnerOptions(bpRes.data ?? []);
