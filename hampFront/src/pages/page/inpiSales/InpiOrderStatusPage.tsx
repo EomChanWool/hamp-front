@@ -89,7 +89,7 @@ export function InpiOrderStatusPage() {
         try {
             const [bpRes, itemRes] = await Promise.all([
                 BusinessPartnerApi.getOptions(BP_DIVISION.FIBER),
-                ItemApi.getOptions({ category: [2] }),
+                ItemApi.getOptions({ productType: 1, category: [2] }),
             ]);
             setBusinessPartnerOptions(bpRes.data ?? []);
             setItemOptions(itemRes.data ?? []);
