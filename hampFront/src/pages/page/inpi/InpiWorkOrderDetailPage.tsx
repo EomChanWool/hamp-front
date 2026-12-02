@@ -389,7 +389,7 @@ export function InpiWorkOrderDetailPage() {
                 <div>
                   <h2 className="formCardTitle">수주</h2>
                   <p className="formCardDesc">
-                    이 작업지시의 수주입니다. 등록 후에는 바꿀 수 없습니다(다른 수주로 옮기려면 취소 후 새로 등록).
+                    이 작업지시의 수주입니다. 등록 후 수주를 변경할 수 없으며, 변경이 필요한 경우 작업지시를 취소하고 새로 등록해야 합니다.
                   </p>
                 </div>
               </div>
