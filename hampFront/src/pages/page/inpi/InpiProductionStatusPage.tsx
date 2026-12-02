@@ -366,7 +366,7 @@ export function InpiProductionStatusPage() {
               </div>
               <p className="fps-note">
                 진행률 = 실적으로 투입한 원물 ÷ 수주에서 제품에 배분한 원물(kg). 가공 손실이 있어 생산량은 투입량보다 적게
-                나옵니다. 배분보다 더 투입하면 100%를 넘고 막대는 주황색으로 표시합니다.
+                나옵니다.
               </p>
             </Panel>
 

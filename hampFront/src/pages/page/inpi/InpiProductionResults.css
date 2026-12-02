@@ -969,25 +969,6 @@ span.inpiPerfNum {
   width: 110px;
 }
 
-.inpiPerfCheck {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.inpiPerfCheck input {
-  width: 15px;
-  height: 15px;
-  min-width: 15px;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--primary);
-  box-shadow: none;
-}
-
 /* 포장 목록 */
 .inpiPerfPkgScroll {
   max-height: 260px;
