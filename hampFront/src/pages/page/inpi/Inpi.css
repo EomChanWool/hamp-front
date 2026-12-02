@@ -779,3 +779,291 @@
     transition: width 0.4s;
   }
 }
+
+/* ==========================================================================
+   인피 상세 공용 - 진행 스테퍼(fshStepper) / 수주 카드(fshOrder)
+   출고지시서 상세, 작업지시 상세가 함께 쓰므로 Inpi.css 로 옮겨서 둔다.
+   (InpiOutbound.css 의 같은 블록은 삭제)
+   ========================================================================== */
+
+/* ── 진행 스테퍼 ── */
+.fshStepper {
+  display: grid;
+  /* 단계 수는 페이지에서 --steps 로 지정 (기본 4) */
+  grid-template-columns: repeat(var(--steps, 4), minmax(0, 1fr));
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 20px 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.fshStep {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-right: 16px;
+}
+
+/* 다음 단계로 이어지는 연결선 */
+.fshStep:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 40px;
+  right: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.fshStep.is-done:not(:last-child)::after {
+  background: #16a34a;
+}
+
+.fshStep__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 2px solid var(--border);
+  box-sizing: border-box;
+}
+
+.fshStep.is-done .fshStep__dot {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+}
+
+/* 현재 단계: 파랑 (민트 primary는 흰 배경에서 글자 대비가 낮음) */
+.fshStep.is-now .fshStep__dot {
+  background: var(--blue, #2563eb);
+  border-color: var(--blue, #2563eb);
+  color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue, #2563eb) 18%, transparent);
+}
+
+.fshStep__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fshStep__body b {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-heading);
+}
+
+.fshStep__body span {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fshStep.is-off .fshStep__body b {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.fshStep.is-now .fshStep__body span {
+  color: var(--blue, #2563eb);
+  font-weight: 600;
+}
+
+.fshCancelBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.fshCancelBar b {
+  font-size: 14px;
+}
+
+[data-theme="dark"] .fshCancelBar {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.3);
+  color: #fca5a5;
+}
+
+@media (max-width: 900px) {
+  .fshStepper {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 16px 20px;
+  }
+
+  .fshStep {
+    flex-direction: row;
+    gap: 14px;
+    padding: 0 0 20px;
+  }
+
+  .fshStep:last-child {
+    padding-bottom: 0;
+  }
+
+  .fshStep:not(:last-child)::after {
+    top: 34px;
+    bottom: 6px;
+    left: 13px;
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+}
+
+/* ── 수주 카드 ── */
+.fshOrder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.fshOrder__id {
+  display: flex;
+  padding: 20px 24px;
+  background: var(--bg-subtle);
+  border-right: 1px solid var(--border);
+}
+
+.fshOrder__item {
+  width: 50%;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fshOrder__label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fshOrder__code {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.fshOrder__name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+
+.fshOrder__sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fshOrder__kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.fshOrder__kpis > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 20px 24px;
+}
+
+.fshOrder__kpis > div + div {
+  border-left: 1px solid var(--border);
+}
+
+.fshOrder__kpis dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fshOrder__kpis dd {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.fshOrder__kpis dd b {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.fshOrder__kpis dd small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.fshOrder__kpis dd.is-date {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* 숫자가 아닌 값(투입원료 이름 등) */
+.fshOrder__kpis dd.is-text {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .fshOrder {
+    grid-template-columns: 1fr;
+  }
+
+  .fshOrder__id {
+    grid-template-columns: 1fr 1fr;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 560px) {
+  .fshOrder__kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .fshOrder__kpis > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
