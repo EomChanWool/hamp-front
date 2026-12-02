@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Panel } from "@components/card/Panel";
@@ -39,6 +40,121 @@ type FiberOrderRow = FiberSalesOrderResponse & {
 
 const LIST_PATH = "/inpi-sales/sales-order";
 
+/**
+ * 완료(마감) 상태 코드
+ * - FIBER_STATUS_OPTIONS 의 실제 완료 값과 다르면 이 값만 바꾸면 된다.
+ * - 가능하면 utils/fiberSalesOrderAllocation 으로 옮겨서 공용 상수로 쓰는 것을 권장.
+ */
+const FIBER_STATUS_COMPLETED = "COMPLETED";
+
+/**
+ * 마감 처리 요청
+ * TODO(API): 백엔드 연결 시 아래 주석을 해제하고 Promise.resolve() 를 지운다.
+ *   return FiberSalesOrderApi.close(orderCode);
+ */
+async function requestCloseOrder(_orderCode: string): Promise<void> {
+    return Promise.resolve();
+}
+
+/* ── 아이콘 ─────────────────────────────────────────────── */
+const LockIcon = () => (
+    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+        <rect x="3" y="7" width="10" height="7" rx="1.6" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+);
+
+const CheckIcon = ({ size = 12 }: { size?: number }) => (
+    <svg viewBox="0 0 16 16" width={size} height={size} fill="none" aria-hidden="true">
+        <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
+
+/* ── 마감 확인 모달 ─────────────────────────────────────── */
+interface CloseConfirmDialogProps {
+    order: FiberOrderRow;
+    isSubmitting: boolean;
+    onCancel: () => void;
+    onConfirm: () => void;
+}
+
+function FiberCloseConfirmDialog({ order, isSubmitting, onCancel, onConfirm }: CloseConfirmDialogProps) {
+    // ESC 로 닫기 (처리 중에는 무시)
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape" && !isSubmitting) onCancel();
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [isSubmitting, onCancel]);
+
+    return createPortal(
+        <div
+            className="fsoDialogBackdrop"
+            onMouseDown={(e) => {
+                if (e.target === e.currentTarget && !isSubmitting) onCancel();
+            }}
+        >
+            <div
+                className="fsoDialog"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="fsoCloseTitle"
+                aria-describedby="fsoCloseDesc"
+            >
+                <div className="fsoDialogIcon">
+                    <LockIcon />
+                </div>
+
+                <h3 id="fsoCloseTitle" className="fsoDialogTitle">수주를 마감할까요?</h3>
+                <p id="fsoCloseDesc" className="fsoDialogDesc">
+                    마감하면 상태가 <b>완료</b>로 바뀌고 목록에서 더 이상 마감할 수 없습니다.
+                </p>
+
+                <dl className="fsoDialogSummary">
+                    <div>
+                        <dt>수주번호</dt>
+                        <dd>{order.orderCode}</dd>
+                    </div>
+                    <div>
+                        <dt>거래처</dt>
+                        <dd>{order.bpNm || "-"}</dd>
+                    </div>
+                    <div>
+                        <dt>투입원료</dt>
+                        <dd>{order.rawItemNm || "-"}</dd>
+                    </div>
+                    <div>
+                        <dt>투입원료 수량</dt>
+                        <dd>{formatKg(order.requestInputQty)} {FIBER_QTY_UNIT}</dd>
+                    </div>
+                </dl>
+
+                <div className="fsoDialogActions">
+                    <button
+                        type="button"
+                        className="fsoDialogBtn fsoDialogBtn--ghost"
+                        onClick={onCancel}
+                        disabled={isSubmitting}
+                        autoFocus
+                    >
+                        취소
+                    </button>
+                    <button
+                        type="button"
+                        className="fsoDialogBtn fsoDialogBtn--primary"
+                        onClick={onConfirm}
+                        disabled={isSubmitting}
+                    >
+                        {isSubmitting ? "처리 중…" : "마감하기"}
+                    </button>
+                </div>
+            </div>
+        </div>,
+        document.body
+    );
+}
+
 export function InpiSalesOrderPage() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -52,6 +168,11 @@ export function InpiSalesOrderPage() {
     const [isLoading, setIsLoading] = useState(false);
 
     const [isReady, setIsReady] = useState(false);
+
+    // 마감 처리 상태
+    const [closingTarget, setClosingTarget] = useState<FiberOrderRow | null>(null);
+    const [isClosing, setIsClosing] = useState(false);
+    const [toastMessage, setToastMessage] = useState<string | null>(null);
 
     const {
         sorting,
@@ -79,6 +200,13 @@ export function InpiSalesOrderPage() {
             window.removeEventListener("beforeunload", handleBeforeUnload);
         };
     }, []);
+
+    // 토스트 자동 닫기
+    useEffect(() => {
+        if (!toastMessage) return;
+        const timer = window.setTimeout(() => setToastMessage(null), 2400);
+        return () => window.clearTimeout(timer);
+    }, [toastMessage]);
 
     // URL에서 현재 검색조건 추출
     const currentPage = Number(searchParams.get("page") || "0");
@@ -276,6 +404,41 @@ export function InpiSalesOrderPage() {
         );
     };
 
+    // 마감 모달 닫기
+    const handleCloseDialogCancel = useCallback(() => {
+        setClosingTarget(null);
+    }, []);
+
+    // 마감 확정
+    const handleConfirmClose = async () => {
+        if (!closingTarget || isClosing) return;
+
+        const targetCode = closingTarget.orderCode;
+        setIsClosing(true);
+
+        try {
+            await requestCloseOrder(targetCode);
+
+            // API 연결 전: 화면 상태만 완료로 갱신
+            // API 연결 후: 서버 값과 맞추려면 이 부분 대신 loadOrders() 로 재조회해도 된다.
+            setOrders((prev) =>
+                prev.map((order) =>
+                    order.orderCode === targetCode
+                        ? { ...order, status: FIBER_STATUS_COMPLETED as FiberOrderRow["status"] }
+                        : order
+                )
+            );
+
+            setClosingTarget(null);
+            setToastMessage(`${targetCode} 수주가 마감되었습니다.`);
+        } catch (error) {
+            console.error("섬유 수주 마감 실패:", error);
+            window.alert("수주 마감 중 오류가 발생했습니다.");
+        } finally {
+            setIsClosing(false);
+        }
+    };
+
     // 테이블 컬럼 정의
     const columns: ColumnDef<FiberOrderRow>[] = useMemo(
         () => [
@@ -330,6 +493,41 @@ export function InpiSalesOrderPage() {
                     return FIBER_STATUS_LABEL[status] ?? (status || "-");
                 },
             },
+            {
+                // 마감: 완료가 아닌 수주만 버튼 노출, 완료면 '마감됨' 표시
+                id: "close",
+                header: "마감",
+                enableSorting: false,
+                cell: ({ row }) => {
+                    const order = row.original;
+
+                    if (order.status === FIBER_STATUS_COMPLETED) {
+                        return (
+                            <span className="fsoClosedTag">
+                                <CheckIcon />
+                                마감됨
+                            </span>
+                        );
+                    }
+
+                    return (
+                        <button
+                            type="button"
+                            className="fsoCloseBtn"
+                            // 행 클릭(상세 이동)으로 번지지 않게 막는다
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setClosingTarget(order);
+                            }}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            aria-label={`${order.orderCode} 수주 마감`}
+                        >
+                            <LockIcon />
+                            마감
+                        </button>
+                    );
+                },
+            },
         ],
         []
     );
@@ -379,6 +577,26 @@ export function InpiSalesOrderPage() {
                     )}
                 </div>
             </Panel>
+
+            {closingTarget && (
+                <FiberCloseConfirmDialog
+                    order={closingTarget}
+                    isSubmitting={isClosing}
+                    onCancel={handleCloseDialogCancel}
+                    onConfirm={handleConfirmClose}
+                />
+            )}
+
+            {toastMessage &&
+                createPortal(
+                    <div className="fsoToast" role="status" aria-live="polite">
+                        <span className="fsoToastIcon">
+                            <CheckIcon size={11} />
+                        </span>
+                        {toastMessage}
+                    </div>,
+                    document.body
+                )}
         </section>
     );
 }
