@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -249,6 +249,7 @@ export function InpiWorkOrderDetailPage() {
   const status = wo.status
   const perfCount = wo.performanceCount ?? 0
   const editable = canEditWo(status)
+  const receivedQty = receipts.reduce((sum, r) => sum + r.receiptQty, 0)
 
   const handleSave = () => {
     if (!form.workDate) {
@@ -339,21 +340,46 @@ export function InpiWorkOrderDetailPage() {
         </div>
 
         {/* 진행 단계 */}
-        <div className="fwo-flow" style={{ marginBottom: 16 }}>
-          {status === 'CANCELLED' ? (
-            <div className="fwo-flowStep is-off" style={{ gridColumn: '1 / -1' }}>
-              <b>취소된 작업지시</b>
-              <span>같은 수주로 작업지시를 새로 만들 수 있습니다.</span>
-            </div>
-          ) : (
-            steps.map((step) => (
-              <div key={step.name} className={`fwo-flowStep is-${step.tone}`}>
-                <b>{step.name}</b>
-                <span>{step.desc}</span>
-              </div>
-            ))
-          )}
-        </div>
+        {status === 'CANCELLED' ? (
+          <div className="fshCancelBar" role="status">
+            <b>취소된 작업지시</b>
+            <span>같은 수주로 작업지시를 새로 만들 수 있습니다.</span>
+          </div>
+        ) : (
+          <ol
+            className="fshStepper"
+            aria-label="작업 진행 단계"
+            style={{ '--steps': steps.length } as CSSProperties}
+          >
+            {steps.map((step, i) => (
+              <li
+                key={step.name}
+                className={`fshStep is-${step.tone}`}
+                aria-current={step.tone === 'now' ? 'step' : undefined}
+              >
+                <span className="fshStep__dot" aria-hidden="true">
+                  {step.tone === 'done' ? (
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <path
+                        d="M3 7.5l2.5 2.5L11 4.5"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  ) : (
+                    i + 1
+                  )}
+                </span>
+                <div className="fshStep__body">
+                  <b>{step.name}</b>
+                  <span>{step.desc}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
 
         <div className="formLayout">
           <div className="formMain">
@@ -367,14 +393,40 @@ export function InpiWorkOrderDetailPage() {
                   </p>
                 </div>
               </div>
-              <dl className="fwo-readGrid">
-                <div><dt>수주</dt><dd className="fwo-code">{wo.orderCode}</dd></div>
-                <div><dt>거래처</dt><dd>{wo.bpNm}</dd></div>
-                <div><dt>납기</dt><dd>{wo.dueDate || '-'}</dd></div>
-                <div><dt>투입원료</dt><dd>{wo.rawItemNm || wo.rawItemCode}</dd></div>
-                <div><dt>수주 원물</dt><dd>{fmtKg(wo.requestInputQty)} kg</dd></div>
-                <div><dt>입고 LOT</dt><dd>{receipts.length}건 · {fmtKg(receipts.reduce((s, r) => s + r.receiptQty, 0))} kg</dd></div>
-              </dl>
+              <div className="fshOrder">
+                <div className="fshOrder__id">
+                  <div className="fshOrder__item">
+                    <span className="fshOrder__label">수주번호</span>
+                    <strong className="fshOrder__code">{wo.orderCode}</strong>
+                  </div>
+                  <div className="fshOrder__item">
+                    <span className="fshOrder__label">거래처</span>
+                    <strong className="fshOrder__name">{wo.bpNm || '-'}</strong>
+                    <span className="fshOrder__sub">납기 {wo.dueDate || '-'}</span>
+                  </div>
+                </div>
+
+                <dl className="fshOrder__kpis">
+                  <div>
+                    <dt>투입원료</dt>
+                    <dd className="is-text">{wo.rawItemNm || wo.rawItemCode}</dd>
+                  </div>
+                  <div>
+                    <dt>수주 원물</dt>
+                    <dd>
+                      <b>{fmtKg(wo.requestInputQty)}</b>
+                      <small>kg</small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>입고 LOT</dt>
+                    <dd>
+                      <b>{receipts.length}</b>
+                      <small>건 · {fmtKg(receivedQty)} kg</small>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
             </section>
 
             {/* 제품별 배분 대비 실적 */}
