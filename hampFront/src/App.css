@@ -1,3 +1,10 @@
+/* ==========================================================================
+   APP CSS (공용)
+   - 변수 / 다크모드 / 폼·버튼 / 페이지네이션 / 레이아웃 / 카드·배지 / 모달 / 반응형 / 토글
+   - SearchBand 스타일은 searchband.css 로 분리했다. (SearchBand.tsx 에서 import)
+   - 반응형: 쉘·모달 = @media, .workspace 내부 = @container content
+   ========================================================================== */
+
 /* ================================
    CSS VARIABLES
 ================================ */
@@ -27,7 +34,7 @@
 }
 
 /* ================================
-   DARK MODE
+   DARK MODE (전역 / 쉘 / 공용 컴포넌트 오버라이드)
 ================================ */
 
 [data-theme="dark"] {
@@ -55,18 +62,8 @@
   color: var(--text-main);
 }
 
-/* [data-theme="dark"] .sidebar {
-  background: rgba(26, 29, 39, 0.95);
-  border-right: 1px solid var(--border);
-} */
-
-/* [data-theme="dark"] .workspace {
-  background: var(--bg-app);
-} */
-
 [data-theme="dark"] .metricCard,
 [data-theme="dark"] .panel,
-[data-theme="dark"] .searchBand,
 [data-theme="dark"] .equipmentCard {
   background: var(--bg-card);
   border-color: var(--border);
@@ -304,6 +301,38 @@ textarea:focus {
   box-shadow: 0 0 0 3px rgba(0, 166, 166, 0.12);
 }
 
+.requiredLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.required {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+/* ---------- Checkbox ---------- */
+
+.checkbox {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  padding: 0;
+  margin: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  accent-color: #0f8a52;
+  vertical-align: middle;
+}
+
+.checkbox:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* ---------- Buttons ---------- */
+
 button {
   border: 0;
   font: inherit;
@@ -381,6 +410,137 @@ button {
   background: #fff2f0;
   color: #e94f37;
   border: 1px solid #ffd1ca;
+}
+
+.resetButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  height: 38px;
+  padding: 0 16px;
+  background: #ffffff;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.resetButton:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.resetButton svg {
+  width: 18px;
+}
+
+[data-theme="dark"] .resetButton {
+  background: #334155;
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .resetButton:hover {
+  background: #3f4c60;
+  border-color: #64748b;
+  color: #f8fafc;
+}
+
+.miniButton {
+  height: 32px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.miniButton:hover {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+.miniButton.primary {
+  background: #dbeafe;
+  border-color: #bfdbfe;
+  color: #1e40af;
+  min-width: 94px;
+}
+
+.miniButton.primary.compact {
+  min-width: 0;
+}
+
+.miniButton.primary:hover {
+  background: #bfdbfe;
+  border-color: #93c5fd;
+}
+
+.miniButton.danger {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #b3372f;
+}
+
+.miniButton.danger:hover {
+  background: #fbeceb;
+  border-color: #f3c9c6;
+  color: #9b2c25;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbarRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- Table Input ---------- */
+
+.tableInput {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+input.tableInput {
+  height: 42px;
+  padding: 0 14px;
+}
+
+td input.tableInput {
+  height: 36px;
+  padding: 0 12px;
+  font-size: inherit;
+  min-width: 0;
+}
+
+textarea.tableInput {
+  min-height: 90px;
+  padding: 12px 14px;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 /* ================================
@@ -468,7 +628,7 @@ button {
 }
 
 /* ================================
-   APP SHELL
+   APP SHELL / WORKSPACE
 ================================ */
 
 .appShell {
@@ -479,10 +639,6 @@ button {
   background: var(--bg-app);
   color: var(--text-main);
 }
-
-/* ================================
-   WORKSPACE
-================================ */
 
 .workspace {
   min-width: 0;
@@ -503,10 +659,6 @@ button {
   margin-bottom: 40px;
 }
 
-/* ================================
-   CONTENT
-================================ */
-
 .screenStack {
   display: grid;
   gap: 18px;
@@ -522,20 +674,23 @@ button {
   transition: opacity 0.15s ease;
 }
 
-.metricGrid {
-  display: flex;
-  align-items: stretch;
-  gap: 16px;
-}
+/* ================================
+   CARDS / PANELS
+================================ */
 
 .metricCard,
 .panel,
-.searchBand,
 .fieldBoard,
 .equipmentCard {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 10px;
+}
+
+.metricGrid {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
 }
 
 .metricCard {
@@ -589,7 +744,7 @@ button {
   font-family: "montserrat", sans-serif;
 }
 
-/* Light */
+/* metricIcon: Light */
 .metricCard.good .metricIcon {
   background: #dcfce7;
   color: #15803d;
@@ -615,7 +770,7 @@ button {
   color: #64748b;
 }
 
-/* Dark */
+/* metricIcon: Dark */
 [data-theme="dark"] .metricCard:hover {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
@@ -665,97 +820,25 @@ button {
   min-width: 0;
 }
 
-.toolbarRow {
+.panelHeader {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.rowActions {
-  display: flex;
-  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.miniButton {
-  height: 32px;
-  box-sizing: border-box;
-  border-radius: 8px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  color: #475569;
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.miniButton:hover {
-  background: #e2e8f0;
-  border-color: #cbd5e1;
-}
-
-.miniButton.primary {
-  background: #dbeafe;
-  border-color: #bfdbfe;
-  color: #1e40af;
-  min-width: 94px;
-}
-
-.miniButton.primary.compact {
-  min-width: 0;
-}
-
-.miniButton.primary:hover {
-  background: #bfdbfe;
-  border-color: #93c5fd;
-}
-
-.miniButton.danger {
-  background: #f1f5f9;
-  border-color: #e2e8f0;
-  color: #b3372f;
-}
-
-.miniButton.danger:hover {
-  background: #fbeceb;
-  border-color: #f3c9c6;
-  color: #9b2c25;
-}
-
-.tableInput {
+.panelHeader h2 {
   width: 100%;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 15px;
-  font-family: inherit;
-  box-sizing: border-box;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-heading);
 }
 
-input.tableInput {
-  height: 42px;
-  padding: 0 14px;
-}
-
-td input.tableInput {
-  height: 36px;
-  padding: 0 12px;
-  font-size: inherit;
-  min-width: 0;
-}
-
-textarea.tableInput {
-  min-height: 90px;
-  padding: 12px 14px;
-  resize: vertical;
-  line-height: 1.5;
+.panelHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .permissionGrid {
@@ -782,29 +865,8 @@ textarea.tableInput {
   padding: 0;
 }
 
-.panelHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.panelHeader h2 {
-  width: 100%;
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-heading);
-}
-
-.panelHeaderActions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 /* ================================
-   RADIO COMPONENT
+   RADIO
 ================================ */
 
 .radioGroup {
@@ -870,6 +932,12 @@ textarea.tableInput {
   background: var(--bg-card);
 }
 
+.radioRow input[type="radio"]:disabled,
+.radioRow:has(input[type="radio"]:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 [data-theme="dark"] .radioRow:hover {
   border-color: #64748b;
   background: #334155;
@@ -880,14 +948,8 @@ textarea.tableInput {
   background: #1e293b;
 }
 
-.radioRow input[type="radio"]:disabled,
-.radioRow:has(input[type="radio"]:disabled) {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
 /* ================================
-   BADGE
+   BADGE / VALUE TEXT / TAG
 ================================ */
 
 .badge {
@@ -903,15 +965,6 @@ textarea.tableInput {
   line-height: 1;
   white-space: nowrap;
 }
-
-/* .badge::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.85;
-} */
 
 .badge.good {
   background: #e8f6ef;
@@ -1165,12 +1218,8 @@ textarea.tableInput {
 }
 
 /* ================================
-   MISC COMPONENTS
+   PROGRESS
 ================================ */
-
-.equipmentCard.good {
-  color: #187344;
-}
 
 .progressList,
 .detailList,
@@ -1212,699 +1261,8 @@ textarea.tableInput {
   border-radius: inherit;
 }
 
-.resetButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 14px;
-  height: 38px;
-  padding: 0 16px;
-  background: #ffffff;
-  color: #475569;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  transition: all 0.2s ease;
-}
-
-.resetButton:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-}
-
-.resetButton svg {
-  width: 18px;
-}
-
-[data-theme="dark"] .resetButton {
-  background: #334155;
-  border-color: #475569;
-  color: #cbd5e1;
-}
-
-[data-theme="dark"] .resetButton:hover {
-  background: #3f4c60;
-  border-color: #64748b;
-  color: #f8fafc;
-}
-
-/* =========================================================
-   SEARCH BAND
-   ========================================================= */
-
-.searchBand {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 22px 24px 24px;
-  border-radius: 12px;
-}
-
-/* ---------- Header ---------- */
-
-.searchBandTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  width: 100%;
-}
-
-.searchTitle {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 10px;
-}
-
-.searchTitleIcon {
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--primary-light);
-  border-radius: 8px;
-  color: var(--primary);
-}
-
-.searchTitleIcon svg {
-  width: 17px;
-  height: 17px;
-}
-
-.searchTitle > div:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.searchTitle h2 {
-  margin: 0;
-  color: var(--text-heading);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.2px;
-  font-family: "montserrat", sans-serif;
-}
-
-.searchTitle span {
-  display: block;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.2;
-}
-
-/* ---------- Header Actions ---------- */
-
-.searchHeaderActions {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 8px;
-}
-
-.searchHeaderActions button {
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 14px;
-  border-radius: 7px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    opacity 0.15s ease,
-    transform 0.15s ease;
-}
-
-.searchHeaderActions button:active {
-  transform: translateY(1px);
-}
-
-.searchHeaderActions .resetButton {
-  min-width: 74px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-
-.searchHeaderActions .resetButton:hover {
-  background: var(--bg-subtle);
-  border-color: #cbd5e1;
-  color: var(--text-body);
-}
-
-.searchHeaderActions .resetButton svg {
-  width: 15px;
-  height: 15px;
-}
-
-.searchHeaderActions .primaryButton {
-  min-width: 74px;
-  background: var(--text-heading);
-  border: 1px solid var(--text-heading);
-  color: #ffffff;
-}
-
-.searchHeaderActions .primaryButton:hover {
-  opacity: 0.88;
-  border: 1px solid #146f4d;
-}
-
-/* ---------- Fields ---------- */
-
-.searchField,
-.searchSelectField {
-  position: relative;
-  flex: 0 0 180px;
-  width: 180px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.searchField.dateRangeField {
-  flex: 0 0 260px;
-  width: 260px;
-}
-
-.searchKeywordRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 14px;
-}
-
-.searchKeywordRow > .searchSelectField {
-  flex: 0 0 160px;
-}
-
-.searchKeywordRow > .searchSelectField.topSelectField {
-  flex: 0 0 260px;
-  width: 260px;
-}
-
-.searchKeywordRow .searchField.keywordField {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.searchKeywordRow .searchHeaderActions {
-  margin-left: auto;
-}
-
-.searchKeywordRow .searchHeaderActions button {
-  height: 40px;
-}
-
-.detailToggle svg {
-  transition: transform 0.18s ease;
-}
-
-.detailToggle[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
-
-.searchHeaderActions .detailToggle[aria-expanded="true"] {
-  border-color: var(--primary);
-  color: var(--text-body);
-}
-
-[data-theme="dark"] .searchHeaderActions .detailToggle[aria-expanded="true"] {
-  border-color: var(--primary);
-  color: var(--text-main);
-}
-
-.searchFilterPanel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 14px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-  animation: searchPanelIn 0.18s ease;
-}
-
-.searchFilterPanel[hidden] {
-  display: none;
-}
-
-.searchFilterPanel .searchField,
-.searchFilterPanel .searchSelectField,
-.searchFilterPanel .searchField.dateRangeField {
-  flex: 0 0 260px;
-  width: 260px;
-}
-
-.searchDateGroup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 14px;
-  margin-left: auto;
-}
-
-.searchFilterPanel > .searchDateGroup:first-child {
-  margin-left: 0;
-}
-
-/* 키워드 행이 없으므로 구분선/상단 여백 제거 */
-.searchFilterPanel.filterOnly {
-  padding-top: 0;
-  border-top: 0;
-}
-
-/* 날짜 그룹을 오른쪽으로 밀지 않고 왼쪽부터 채움 */
-.searchFilterPanel.filterOnly .searchDateGroup {
-  margin-left: 0;
-}
-
-/* 조회/초기화 버튼은 필터 행 오른쪽 끝에 배치 */
-.searchFilterPanel.filterOnly .searchHeaderActions {
-  margin-left: auto;
-}
-
-.searchFilterPanel.filterOnly .searchHeaderActions button {
-  height: 40px;
-}
-
-@keyframes searchPanelIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.searchField p,
-.searchSelectField > p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ---------- Input ---------- */
-
-.searchBand input {
-  width: 100%;
-  min-width: 0;
-  height: 40px;
-  box-sizing: border-box;
-  padding: 0 12px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--text-heading);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 400;
-  outline: none;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.searchBand input::placeholder {
-  color: #a1aab4;
-}
-
-.searchBand input:hover {
-  background: var(--bg-card);
-  border-color: #cbd5e1;
-}
-
-.searchBand input:focus {
-  background: var(--bg-card);
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(87, 211, 161, 0.12);
-}
-
-/* ---------- Date Range ---------- */
-
-.dateRangeGroup {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
-  align-items: center;
-  gap: 5px;
-}
-
-.dateRangeGroup input {
-  min-width: 0;
-  padding: 0 8px;
-}
-
-.dateRangeGroup span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.dateQuickRange {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-}
-
-.dateQuickRange button {
-  height: 40px;
-  padding: 0 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.dateQuickRange button:hover {
-  background: var(--bg-subtle);
-  border-color: #cbd5e1;
-  color: var(--text-body);
-}
-
-/* ---------- Custom Select ---------- */
-
-.searchBand select.selectNative {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  border: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.searchBand .selectTrigger {
-  width: 100%;
-  height: 40px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 12px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--text-heading);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 400;
-  text-align: left;
-  cursor: pointer;
-  outline: none;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.searchBand .selectTrigger:hover {
-  background: var(--bg-card);
-  border-color: #cbd5e1;
-}
-
-.searchBand .selectTrigger:focus-visible {
-  outline: none;
-}
-
-.searchBand .selectTrigger:focus,
-.searchBand .selectTrigger[aria-expanded="true"] {
-  background: var(--bg-card);
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(87, 211, 161, 0.12);
-}
-
-.searchBand .selectValue {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.searchBand .selectTrigger svg {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
-  color: var(--text-muted);
-  transition: transform 0.18s ease;
-}
-
-.searchBand .selectTrigger[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
-
-/* ---------- CheckBox ---------- */
-
-.checkbox {
-  width: 16px;
-  height: 16px;
-  min-width: 16px;
-  padding: 0;
-  margin: 0;
-  border-radius: 4px;
-  cursor: pointer;
-  accent-color: #0f8a52;
-  vertical-align: middle;
-}
-
-.checkbox:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-
-/* ---------- Select Dropdown ---------- */
-
-.searchBand .selectList {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  z-index: 100;
-  width: 260px;
-  max-height: 240px;
-  padding: 5px;
-  overflow-y: auto;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  box-shadow:
-    0 12px 30px rgba(15, 23, 42, 0.1),
-    0 2px 6px rgba(15, 23, 42, 0.05);
-}
-
-.searchBand .selectOption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 6px;
-  color: var(--text-heading);
-  font-size: 13px;
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-}
-
-.searchBand .selectOption:hover,
-.searchBand .selectOption.active {
-  background: var(--bg-subtle);
-}
-
-.searchBand .selectOption.selected {
-  background: var(--primary-light);
-  color: #08764f;
-  font-weight: 600;
-}
-
-.searchBand .selectOption svg {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
-}
-
-/* ---------- Dark Mode ---------- */
-
-[data-theme="dark"] .searchTitleIcon {
-  background: var(--primary-light);
-  color: var(--primary);
-}
-
-[data-theme="dark"] .searchBand input,
-[data-theme="dark"] .searchBand .selectTrigger {
-  background: var(--bg-subtle);
-  border-color: var(--border);
-}
-
-[data-theme="dark"] .searchBand input:hover,
-[data-theme="dark"] .searchBand .selectTrigger:hover {
-  background: var(--bg-card);
-  border-color: #475569;
-}
-
-[data-theme="dark"] .searchBand input:focus,
-[data-theme="dark"] .searchBand .selectTrigger:focus,
-[data-theme="dark"] .searchBand .selectTrigger[aria-expanded="true"] {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(87, 211, 161, 0.14);
-}
-
-[data-theme="dark"] .searchBand .selectList {
-  box-shadow:
-    0 14px 35px rgba(0, 0, 0, 0.42),
-    0 2px 8px rgba(0, 0, 0, 0.25);
-}
-
-[data-theme="dark"] .searchBand .selectOption.selected {
-  color: var(--primary);
-}
-
-[data-theme="dark"] .searchBand input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.3);
-  cursor: pointer;
-}
-
-[data-theme="dark"] .searchHeaderActions .resetButton {
-  background: var(--bg-card);
-  border-color: var(--border);
-  color: var(--text-muted);
-}
-
-[data-theme="dark"] .searchHeaderActions .resetButton:hover {
-  background: var(--bg-subtle);
-  border-color: #475569;
-  color: var(--text-main);
-}
-
-[data-theme="dark"] .searchHeaderActions .primaryButton {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #0f1117;
-}
-
-/* ---------- Responsive ---------- */
-
-@container content (max-width: 900px) {
-  .searchBandTop {
-    align-items: flex-start;
-  }
-}
-
-@container content (max-width: 520px) {
-  .searchBand {
-    padding: 18px;
-    gap: 16px;
-  }
-
-  .searchBandTop {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 14px;
-  }
-
-  .searchHeaderActions {
-    width: 100%;
-  }
-
-  .searchHeaderActions button {
-    flex: 1;
-  }
-
-  .searchFilterPanel {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .searchDateGroup {
-    flex-direction: column;
-    align-items: stretch;
-    margin-left: 0;
-  }
-
-  .searchField,
-  .searchSelectField,
-  .searchFilterPanel .searchField,
-  .searchFilterPanel .searchSelectField,
-  .searchFilterPanel .searchField.dateRangeField {
-    flex: none;
-    width: 100%;
-  }
-
-  .searchKeywordRow > .searchSelectField,
-  .searchKeywordRow .searchField.keywordField {
-    flex: 1 1 100%;
-  }
-
-  .searchKeywordRow > .searchSelectField.topSelectField {
-    flex: 1 1 100%;
-    width: 100%;
-  }
-
-  .dateRangeGroup {
-    grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
-  }
-}
-
-/* ---------- Accessibility ---------- */
-
-.searchBand button:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .searchBand *,
-  .searchBand *::before,
-  .searchBand *::after {
-    transition: none !important;
-  }
-}
-
 /* ================================
-   INFO PANELS
+   INFO PANELS / EQUIPMENT / FIELD BOARD
 ================================ */
 
 .locationGrid,
@@ -1935,6 +1293,59 @@ textarea.tableInput {
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 600;
+}
+
+.noteBox {
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.equipmentGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.equipmentCard {
+  padding: 24px;
+  display: grid;
+  gap: 22px;
+  border-top: 4px solid #22c55e;
+}
+
+.equipmentCard h2 {
+  margin: 4px 0 0;
+  font-size: 26px;
+}
+
+.equipmentCard span,
+.equipmentCard small {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.equipmentCard strong {
+  font-size: 34px;
+}
+
+.equipmentCard.good {
+  color: #187344;
+}
+
+.equipmentCard.warn {
+  border-top-color: #f59e0b;
+}
+
+.equipmentCard.danger {
+  border-top-color: #e94f37;
+  color: #c23822;
+}
+
+.equipmentCard.muted {
+  border-top-color: #94a3b8;
+  color: #64748b;
 }
 
 .fieldBoard {
@@ -2002,55 +1413,6 @@ textarea.tableInput {
   gap: 16px;
 }
 
-.equipmentGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.equipmentCard {
-  padding: 24px;
-  display: grid;
-  gap: 22px;
-  border-top: 4px solid #22c55e;
-}
-
-.equipmentCard h2 {
-  margin: 4px 0 0;
-  font-size: 26px;
-}
-
-.equipmentCard span,
-.equipmentCard small {
-  color: var(--text-muted);
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.equipmentCard strong {
-  font-size: 34px;
-}
-
-.equipmentCard.warn {
-  border-top-color: #f59e0b;
-}
-
-.equipmentCard.danger {
-  border-top-color: #e94f37;
-  color: #c23822;
-}
-
-.equipmentCard.muted {
-  border-top-color: #94a3b8;
-  color: #64748b;
-}
-
-.noteBox {
-  color: #475569;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 /* ================================
    MODAL POPUP
 ================================ */
@@ -2073,7 +1435,6 @@ textarea.tableInput {
   max-height: 85dvh;
   display: flex;
   flex-direction: column;
-
   overflow: hidden;
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -2156,6 +1517,7 @@ textarea.tableInput {
 }
 
 /* ── 상세 모달: 아이콘 라벨 리스트 ── */
+
 .detailRows {
   grid-column: 1 / -1;
   display: flex;
@@ -2209,13 +1571,6 @@ textarea.tableInput {
   font-size: 14px;
 }
 
-@media (max-width: 600px) {
-  .detailRow {
-    grid-template-columns: 110px minmax(0, 1fr);
-    gap: 12px;
-  }
-}
-
 .detailModalFooter {
   display: flex;
   justify-content: space-between;
@@ -2242,6 +1597,8 @@ textarea.tableInput {
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+/* ── 모달 내부 공통 (검색 / 탭 / 전체선택) ── */
 
 .modalBodyFlex {
   display: flex;
@@ -2521,16 +1878,6 @@ textarea.tableInput {
 [data-theme="dark"] .modalStepper .modalStepperBtn:disabled {
   color: #3a4150;
 }
-.requiredLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.required {
-  color: #ef4444;
-  font-weight: 700;
-}
 
 /* ================================
    PAGE FORM
@@ -2659,6 +2006,11 @@ textarea.tableInput {
     display: none;
   }
 
+  .detailRow {
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 12px;
+  }
+
   .detailModal {
     width: 100vw;
     height: 100%;
@@ -2673,10 +2025,7 @@ textarea.tableInput {
 /* ---- ~1180px ---- */
 
 @container content (max-width: 1180px) {
-  .equipmentGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
+  .equipmentGrid,
   .formGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2710,10 +2059,6 @@ textarea.tableInput {
     grid-template-columns: 1fr;
   }
 
-  .equipmentGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .locationGrid,
   .sensorPanel {
     grid-template-columns: 1fr;
@@ -2734,7 +2079,6 @@ textarea.tableInput {
 
   .panelHeader {
     align-items: flex-start;
-    flex-direction: row;
   }
 
   .permissionGrid {
@@ -2765,10 +2109,6 @@ textarea.tableInput {
 /* ---- ~600px ---- */
 
 @container content (max-width: 600px) {
-  .metricGrid {
-    flex-direction: column;
-  }
-
   .toolbarRow,
   .rowActions {
     flex-wrap: wrap;
@@ -2812,7 +2152,6 @@ textarea.tableInput {
     flex: 1 1 100%;
   }
 }
-
 
 /* ================================
    CARD BUTTON GROUP (종류 / 품목구분)
