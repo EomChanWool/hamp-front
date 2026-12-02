@@ -1,18 +1,7 @@
-import {
-  Fragment,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from "react";
-import {
-  AdjustmentsHorizontalIcon,
-  ArrowPathIcon,
-  CheckIcon,
-  ChevronDownIcon,
-} from "@heroicons/react/16/solid";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { AdjustmentsHorizontalIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import { CheckIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
+import "./SearchBand.css";
 
 /* =========================================================
    타입 정의
@@ -66,11 +55,7 @@ type SearchSelectField = BaseField & {
   onChange?: (value: string) => void;
 };
 
-export type SearchField =
-  | SearchInputField
-  | SearchSingleDateField
-  | SearchDateField
-  | SearchSelectField;
+export type SearchField = SearchInputField | SearchSingleDateField | SearchDateField | SearchSelectField;
 
 type Props = {
   fields: SearchField[];
@@ -84,7 +69,7 @@ type SearchSelectProps = {
   selectRef: RefObject<HTMLSelectElement | null>;
   options: { value: string; label: string }[];
   resetKey: number;
-  // 위치별로 폭 등을 다르게 줄 때 쓰는 추가 클래스 (예: "topSelectField")
+  // 위치별로 폭 등을 다르게 줄 때 쓰는 추가 클래스 (예: "topSelectField", "scopeField")
   className?: string;
   onChange?: (value: string) => void;
 };
@@ -93,14 +78,7 @@ type SearchSelectProps = {
 const getSelectDefault = (options: { value: string; label: string }[]) =>
   options.some((option) => option.value === "") ? "" : (options[0]?.value ?? "");
 
-function SearchSelect({
-  label,
-  selectRef,
-  options,
-  resetKey,
-  className,
-  onChange,
-}: SearchSelectProps) {
+function SearchSelect({ label, selectRef, options, resetKey, className, onChange }: SearchSelectProps) {
   const uid = useId();
   const labelId = `${uid}-label`;
   const listId = `${uid}-list`;
@@ -155,9 +133,7 @@ function SearchSelect({
   // 키보드로 이동한 항목이 목록 스크롤 영역 밖이면 보이도록 스크롤
   useEffect(() => {
     if (!open) return;
-    document
-      .getElementById(`${listId}-${activeIndex}`)
-      ?.scrollIntoView({ block: "nearest" });
+    document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
   }, [open, activeIndex, listId]);
 
   // 목록 열기 (현재 선택된 항목을 하이라이트)
@@ -236,20 +212,11 @@ function SearchSelect({
   };
 
   return (
-    <div
-      className={["searchSelectField", className].filter(Boolean).join(" ")}
-      ref={wrapRef}
-    >
+    <div className={["searchSelectField", className].filter(Boolean).join(" ")} ref={wrapRef}>
       <p id={labelId}>{label}</p>
 
       {/* 실제 값을 가지는 숨겨진 native select (ref로 부모가 값을 읽는다) */}
-      <select
-        ref={selectRef}
-        className="selectNative"
-        defaultValue={initialValue}
-        tabIndex={-1}
-        aria-hidden="true"
-      >
+      <select ref={selectRef} className="selectNative" defaultValue={initialValue} tabIndex={-1} aria-hidden="true">
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -280,12 +247,7 @@ function SearchSelect({
 
       {/* 드롭다운 목록 */}
       {open && (
-        <div
-          id={listId}
-          role="listbox"
-          aria-labelledby={labelId}
-          className="selectList"
-        >
+        <div id={listId} role="listbox" aria-labelledby={labelId} className="selectList">
           {options.map((option, index) => {
             const isSelected = option.value === value;
 
@@ -295,11 +257,7 @@ function SearchSelect({
                 id={`${listId}-${index}`}
                 role="option"
                 aria-selected={isSelected}
-                className={[
-                  "selectOption",
-                  index === activeIndex ? "active" : "",
-                  isSelected ? "selected" : "",
-                ]
+                className={["selectOption", index === activeIndex ? "active" : "", isSelected ? "selected" : ""]
                   .filter(Boolean)
                   .join(" ")}
                 // mousedown 시 트리거 버튼의 포커스가 빠지지 않도록 방지
@@ -367,18 +325,14 @@ const getQuickRangeStart = (key: QuickRangeKey, today: Date) => {
 
 // 통합 검색(검색조건 select + 검색어)에 사용되는 input 필드 (최대 SCOPE_LIMIT개)
 const getScopeFields = (fields: SearchField[]) =>
-  fields
-    .filter((field): field is SearchInputField => field.type === "input")
-    .slice(0, SCOPE_LIMIT);
+  fields.filter((field): field is SearchInputField => field.type === "input").slice(0, SCOPE_LIMIT);
 
 // input이 하나도 없을 때, 상단 행의 빈 자리를 채울 select (개수 제한 없음)
 // → 이 select들은 상세검색 패널이 아니라 상단 행에 노출된다.
 const getTopSelects = (fields: SearchField[]) => {
   const hasInput = fields.some((field) => field.type === "input");
   if (hasInput) return [];
-  return fields.filter(
-    (field): field is SearchSelectField => field.type === "select",
-  );
+  return fields.filter((field): field is SearchSelectField => field.type === "select");
 };
 
 // 필드 종류와 상관없이 "외부에서 내려준 값"을 배열로 꺼내는 헬퍼
@@ -396,12 +350,7 @@ const getFieldValues = (field: SearchField): (string | undefined)[] => {
    SearchBand 본체
    ========================================================= */
 
-export function SearchBand({
-  fields,
-  onSearch,
-  onReset,
-  initialExpanded = false,
-}: Props) {
+export function SearchBand({ fields, onSearch, onReset, initialExpanded = false }: Props) {
   const panelId = useId();
   const [resetKey, setResetKey] = useState(0);
   const keywordRef = useRef<HTMLInputElement>(null); // 통합 모드의 검색어 input
@@ -428,9 +377,7 @@ export function SearchBand({
       (field.type === "input" && !scopeFields.includes(field)),
   );
   // 날짜(기간 / 단일 날짜)는 퀵 버튼이 많아 항상 상세검색 패널에 둔다.
-  const dateFields = fields.filter(
-    (field) => field.type === "date" || field.type === "single-date",
-  );
+  const dateFields = fields.filter((field) => field.type === "date" || field.type === "single-date");
   const hasFilters = panelFields.length + dateFields.length > 0;
 
   // 상단 행에 올릴 게 전혀 없고 패널 필드만 있는 경우 → 패널을 항상 펼침
@@ -438,13 +385,14 @@ export function SearchBand({
 
   // 상세검색 패널 안(select / 보조 input / 날짜)에 값이 채워져 있는지 여부
   // → 목록으로 돌아왔을 때 접힌 패널 속에 조건이 숨지 않도록 자동으로 펼친다.
-  const hasActiveDetailFilter = [...panelFields, ...dateFields].some((field) =>
-    getFieldValues(field).some((v) => !!v),
-  );
+  const hasActiveDetailFilter = [...panelFields, ...dateFields].some((field) => getFieldValues(field).some((v) => !!v));
 
-  const [expanded, setExpanded] = useState(
-    initialExpanded || hasActiveDetailFilter,
-  );
+  const [expanded, setExpanded] = useState(initialExpanded || hasActiveDetailFilter);
+
+  // 날짜 빠른 선택 칩의 활성 상태 (필드 라벨별)
+  const [activeQuick, setActiveQuick] = useState<Record<string, QuickRangeKey | null>>({});
+
+  const clearQuick = (label: string) => setActiveQuick((prev) => (prev[label] ? { ...prev, [label]: null } : prev));
 
   // 실제 패널 노출 여부: filterOnly면 항상 true, 아니면 사용자가 토글한 상태
   const isExpanded = filterOnly || expanded;
@@ -458,9 +406,7 @@ export function SearchBand({
   /* ---------- 외부 값(URL 쿼리 등) 복원 ---------- */
 
   // 외부(URL 쿼리 등)에서 내려준 값이 하나라도 있는지
-  const hasControlledValue = fields.some((field) =>
-    getFieldValues(field).some((v) => v !== undefined),
-  );
+  const hasControlledValue = fields.some((field) => getFieldValues(field).some((v) => v !== undefined));
   // 외부 값 또는 select 옵션이 바뀌었는지 감지하기 위한 직렬화 키
   // (옵션이 비동기로 늦게 로드돼도 값을 다시 복원하기 위함)
   const controlledKey = JSON.stringify(
@@ -495,8 +441,7 @@ export function SearchBand({
         case "select":
           if (field.value !== undefined && field.ref.current) {
             // 빈 값이면 해당 select의 기본 옵션으로 되돌림
-            field.ref.current.value =
-              field.value === "" ? getSelectDefault(field.options) : field.value;
+            field.ref.current.value = field.value === "" ? getSelectDefault(field.options) : field.value;
           }
           break;
 
@@ -513,9 +458,7 @@ export function SearchBand({
 
     // 2) 통합 모드일 때만 보이는 검색어 + 검색조건(scope) 복원
     if (isUnified) {
-      const filledIndex = currentScopeFields.findIndex(
-        (field) => (field.value ?? "") !== "",
-      );
+      const filledIndex = currentScopeFields.findIndex((field) => (field.value ?? "") !== "");
       // 값이 있는 필드가 없으면(초기화 상태) 첫 번째 조건으로 되돌림
       const scopeIndex = filledIndex >= 0 ? filledIndex : 0;
 
@@ -581,6 +524,7 @@ export function SearchBand({
     if (keywordRef.current) keywordRef.current.value = "";
     if (scopeRef.current) scopeRef.current.value = "0";
 
+    setActiveQuick({});
     onReset?.();
     // SearchSelect 표시 라벨 갱신
     setResetKey((prev) => prev + 1);
@@ -603,17 +547,14 @@ export function SearchBand({
     if (field.endRef.current) {
       field.endRef.current.value = formatDate(today);
     }
+    setActiveQuick((prev) => ({ ...prev, [field.label]: key }));
   };
 
   /* ---------- 필드 렌더링 ---------- */
 
   // selectClassName: select 필드에만 적용되는 추가 클래스
   // (상단 행에 올라간 select는 "topSelectField"를 받아 패널 필드와 같은 폭이 된다)
-  const renderField = (
-    field: SearchField,
-    index: number,
-    selectClassName?: string,
-  ) => {
+  const renderField = (field: SearchField, index: number, selectClassName?: string) => {
     // select는 커스텀 SearchSelect로 렌더링
     if (field.type === "select") {
       return (
@@ -633,12 +574,7 @@ export function SearchBand({
     const fieldLabel = (
       <label
         key={`${field.label}-${index}`}
-        className={[
-          "searchField",
-          field.type === "date" ? "dateRangeField" : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        className={["searchField", field.type === "date" ? "dateRangeField" : ""].filter(Boolean).join(" ")}
       >
         <p>{field.label}</p>
 
@@ -654,13 +590,7 @@ export function SearchBand({
         )}
 
         {field.type === "single-date" && (
-          <input
-            ref={field.ref}
-            type="date"
-            defaultValue=""
-            name={field.name}
-            onKeyDown={handleInputKeyDown}
-          />
+          <input ref={field.ref} type="date" defaultValue="" name={field.name} onKeyDown={handleInputKeyDown} />
         )}
 
         {field.type === "date" && (
@@ -670,6 +600,7 @@ export function SearchBand({
               type="date"
               defaultValue=""
               name={field.name ? `${field.name}Start` : undefined}
+              onChange={() => clearQuick(field.label)}
             />
             <span aria-hidden="true">~</span>
             <input
@@ -677,6 +608,7 @@ export function SearchBand({
               type="date"
               defaultValue=""
               name={field.name ? `${field.name}End` : undefined}
+              onChange={() => clearQuick(field.label)}
             />
           </div>
         )}
@@ -685,19 +617,17 @@ export function SearchBand({
 
     if (field.type !== "date") return fieldLabel;
 
-    // 기간 필드는 라벨 옆에 빠른 선택 버튼 그룹을 함께 렌더링
+    // 기간 필드는 라벨 옆에 빠른 선택 칩 그룹을 함께 렌더링
     return (
       <Fragment key={`${field.label}-${index}`}>
         {fieldLabel}
-        <div
-          className="dateQuickRange"
-          role="group"
-          aria-label={`${field.label} 빠른 기간 선택`}
-        >
+        <div className="dateQuickRange" role="group" aria-label={`${field.label} 빠른 기간 선택`}>
           {QUICK_RANGES.map((range) => (
             <button
               key={range.key}
               type="button"
+              className={activeQuick[field.label] === range.key ? "active" : undefined}
+              aria-pressed={activeQuick[field.label] === range.key}
               onClick={() => applyQuickRange(field, range.key)}
             >
               {range.label}
@@ -714,23 +644,23 @@ export function SearchBand({
   // filterOnly 모드: 필터 패널 맨 끝에 배치
   const actions = (
     <div className="searchHeaderActions">
-      {/* filterOnly에서는 항상 펼쳐져 있으므로 상세검색 토글을 숨긴다 */}
       {hasFilters && !filterOnly && (
         <button
           type="button"
-          className="resetButton detailToggle"
+          className="iconButton detailToggle"
+          title="상세검색"
           aria-expanded={expanded}
           aria-controls={panelId}
           onClick={() => setExpanded((prev) => !prev)}
         >
-          <span>상세검색</span>
-          <ChevronDownIcon />
+          <AdjustmentsHorizontalIcon />
+          <span className="btnLabel">상세검색</span>
         </button>
       )}
       {onReset && (
-        <button type="button" className="resetButton" onClick={handleReset}>
-          <ArrowPathIcon />
-          <span>초기화</span>
+        <button type="button" className="iconButton resetButton" title="초기화" onClick={handleReset}>
+          <XMarkIcon />
+          <span className="btnLabel">초기화</span>
         </button>
       )}
       <button type="button" className="primaryButton" onClick={handleSearch}>
@@ -743,39 +673,30 @@ export function SearchBand({
 
   return (
     <section className="searchBand">
-      {/* 타이틀 */}
-      <div className="searchBandTop">
-        <div className="searchTitle">
-          <div className="searchTitleIcon">
-            <AdjustmentsHorizontalIcon />
-          </div>
-          <div>
-            <h2>Search</h2>
-          </div>
-        </div>
-      </div>
-
-      {/* 키워드 행: input 또는 상단 select가 있을 때만 렌더링 (없으면 actions만 덩그러니 남는 문제 방지) */}
       {hasKeywordRow && (
-        <div className="searchKeywordRow">
-          {/* input이 없을 때: select로 상단 행의 빈 자리를 채움
-              → "topSelectField" 클래스로 상세검색 패널 필드와 같은 폭(260px)을 적용
-              (map(renderField)로 넘기면 3번째 인자에 배열이 들어가므로 화살표 함수 사용) */}
-          {topSelects.map((field, index) =>
-            renderField(field, index, "topSelectField"),
-          )}
+        <div
+          className={["searchKeywordRow", topSelects.length > 0 ? "selectsOnly" : "", unified ? "hasScope" : ""]
+            .filter(Boolean)
+            .join(" ")}
+        >
+          {/* input 없이 select만 있는 경우: 라벨이 보이는 일반 필드 */}
+          {topSelects.map((field, index) => renderField(field, index, "topSelectField"))}
 
-          {/* 통합 모드: 검색 조건 select (기존 160px 폭 유지) */}
+          {/* 통합 모드: 바 왼쪽 끝에 붙는 검색 조건 애드온 */}
           {unified && (
             <SearchSelect
               label="검색 조건"
               selectRef={scopeRef}
               options={scopeOptions}
               resetKey={resetKey}
+              className="scopeField"
             />
           )}
 
-          {/* 검색어 input: input 필드가 있을 때만 (단일 모드면 해당 필드의 ref를 그대로 사용) */}
+          {/* 돋보기는 입력창 바로 앞 */}
+          {scopeFields.length > 0 && <MagnifyingGlassIcon className="searchLeadIcon" aria-hidden="true" />}
+
+          {/* 검색어 input: 단일 모드면 해당 필드의 ref를 그대로 사용 */}
           {scopeFields.length > 0 && (
             <label className="searchField keywordField">
               <p>{single ? single.label : "검색어"}</p>
@@ -784,11 +705,7 @@ export function SearchBand({
                 type="text"
                 defaultValue=""
                 name={single?.name}
-                placeholder={
-                  single
-                    ? (single.placeholder ?? `${single.label} 입력`)
-                    : "검색어 입력"
-                }
+                placeholder={single ? (single.placeholder ?? `${single.label} 입력`) : "검색어 입력"}
                 onKeyDown={handleInputKeyDown}
               />
             </label>
@@ -815,17 +732,13 @@ export function SearchBand({
       {hasFilters && (
         <div
           id={panelId}
-          className={["searchFilterPanel", filterOnly ? "filterOnly" : ""]
-            .filter(Boolean)
-            .join(" ")}
+          className={["searchFilterPanel", filterOnly ? "filterOnly" : ""].filter(Boolean).join(" ")}
           hidden={!isExpanded}
         >
           {panelFields.map((field, index) => renderField(field, index))}
 
           {dateFields.length > 0 && (
-            <div className="searchDateGroup">
-              {dateFields.map((field, index) => renderField(field, index))}
-            </div>
+            <div className="searchDateGroup">{dateFields.map((field, index) => renderField(field, index))}</div>
           )}
 
           {/* filterOnly: 키워드 행이 없으므로 버튼을 패널 끝에 배치 */}

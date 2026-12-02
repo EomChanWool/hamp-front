@@ -2032,6 +2032,57 @@
   color-scheme: dark;
 }
 
+/* SelectBox 트리거만 흰 배경 + 테두리 (input은 기존 회색 유지) */
+.selectBox .selectBoxTrigger {
+  background: var(--bg-card, #ffffff);
+  border-color: var(--border-strong, #c7cdd5);
+}
+
+/* hover: 배경 대신 테두리로 반응 (검증 실패 상태는 빨간 테두리 유지) */
+.selectBox .selectBoxTrigger:hover:not(:disabled):not([aria-invalid="true"]) {
+  background: var(--bg-card, #ffffff);
+  border-color: var(--text-muted, #9aa3b0);
+}
+
+/* 열림/포커스: 기존 규칙(primary 테두리 + 링)이 그대로 적용됨 */
+
+.selectBox .selectBoxTrigger:disabled {
+  background: var(--bg-subtle, #f8fafc);
+}
+
+[data-theme="dark"] .selectBox .selectBoxTrigger {
+  border-color: #334155;
+}
+
+/* 폼 컨트롤 공통: 흰 배경 + 테두리 (input / textarea / SelectBox 트리거 / 담당자 검색) */
+.formPage .formInput,
+.selectBox .selectBoxTrigger,
+.formPage .userMultiSelect .userMultiSelectSearchInput {
+  background: var(--bg-card, #ffffff);
+  border-color: var(--border-strong, #c7cdd5);
+}
+
+/* hover: 배경 대신 테두리로 반응 (검증 실패 상태는 빨간 테두리 유지) */
+.formPage .formInput:hover:not(:disabled):not([aria-invalid="true"]),
+.selectBox .selectBoxTrigger:hover:not(:disabled):not([aria-invalid="true"]),
+.formPage .userMultiSelect .userMultiSelectSearchInput:hover:not(:disabled) {
+  background: var(--bg-card, #ffffff);
+  border-color: var(--text-muted, #9aa3b0);
+}
+
+/* 비활성 */
+.formPage .formInput:disabled,
+.selectBox .selectBoxTrigger:disabled,
+.formPage .userMultiSelect .userMultiSelectSearchInput:disabled {
+  background: var(--bg-subtle, #f8fafc);
+}
+
+[data-theme="dark"] .formPage .formInput,
+[data-theme="dark"] .selectBox .selectBoxTrigger,
+[data-theme="dark"] .formPage .userMultiSelect .userMultiSelectSearchInput {
+  border-color: #334155;
+}
+
 /* 단위 suffix (입력칸 안쪽 우측) */
 .formInputWrap {
   position: relative;

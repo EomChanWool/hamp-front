@@ -1,0 +1,628 @@
+/* ---------- Root: 카드가 아니라 카드들의 컨테이너 ---------- */
+
+.searchBand {
+  --sb-radius: 8px;
+  --sb-border-strong: color-mix(in srgb, var(--text-muted) 38%, var(--border));
+  --sb-border-bar: color-mix(in srgb, var(--text-muted) 26%, var(--border));
+  --sb-ring: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+  --sb-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.07);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+/* 라벨은 시각적으로만 숨김 (aria-labelledby 는 유지) */
+.searchKeywordRow .keywordField > p,
+.searchKeywordRow .scopeField > p,
+.searchBand .btnLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Search Bar (주인공 카드) ---------- */
+
+.searchKeywordRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--sb-border-bar);
+  border-radius: 10px;
+  box-shadow: var(--sb-shadow);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.searchKeywordRow:has(.keywordField input:focus) {
+  border-color: var(--primary);
+  box-shadow: var(--sb-ring), var(--sb-shadow);
+}
+
+.searchLeadIcon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  color: var(--text-muted);
+}
+
+.searchKeywordRow .searchField.keywordField {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 120px;
+}
+
+/* 보더리스 입력: 포커스 링은 바 전체(:has)가 담당 */
+.searchBand .keywordField input,
+.searchBand .keywordField input:hover,
+.searchBand .keywordField input:focus {
+  height: 40px;
+  padding: 0 4px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 14px;
+  color: var(--text-heading);
+}
+
+/* ---------- 검색 조건 select: 바 안의 작은 pill ---------- */
+
+.searchKeywordRow .scopeField {
+  flex: 0 0 150px;
+  width: 150px;
+}
+
+.searchBand .scopeField .selectTrigger {
+  height: 36px;
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.searchBand .scopeField .selectTrigger:hover {
+  border-color: var(--border);
+}
+
+.searchBand .scopeField .selectTrigger:focus,
+.searchBand .scopeField .selectTrigger[aria-expanded="true"] {
+  background: var(--bg-card);
+  border-color: var(--primary);
+}
+
+.searchBand .scopeField .selectList {
+  top: calc(100% + 4px);
+}
+
+/* input 없이 select 만 있는 경우: 라벨이 보이는 일반 필드 레이아웃 */
+.searchKeywordRow.selectsOnly {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.searchKeywordRow > .searchSelectField.topSelectField {
+  flex: 0 0 260px;
+  width: 260px;
+}
+
+/* ---------- Actions ---------- */
+
+.searchHeaderActions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.searchHeaderActions button {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--sb-radius);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.searchHeaderActions button:active {
+  transform: translateY(1px);
+}
+
+.searchHeaderActions .iconButton {
+  width: 40px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+}
+
+.searchHeaderActions .iconButton:hover {
+  background: var(--bg-subtle);
+  color: var(--text-heading);
+}
+
+.searchHeaderActions .iconButton svg {
+  width: 20px;
+  height: 20px;
+}
+
+.searchHeaderActions .detailToggle[aria-expanded="true"] {
+  background: var(--bg-subtle);
+  color: var(--text-heading);
+}
+
+.searchHeaderActions .primaryButton {
+  min-width: 76px;
+  margin-left: 4px;
+  padding: 0 20px;
+  background: var(--text-heading);
+  color: #fff;
+}
+
+.searchHeaderActions .primaryButton:hover {
+  opacity: 0.88;
+}
+
+/* ---------- Filter Panel (한 단계 낮은 위계) ---------- */
+
+.searchFilterPanel {
+  --sb-cols: 5;
+  --sb-gap: 12px;
+  --sb-col-w: calc(
+    (100% - (var(--sb-cols) - 1) * var(--sb-gap)) / var(--sb-cols)
+  );
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px var(--sb-gap);
+  padding: 18px 20px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  animation: searchPanelIn 0.18s ease;
+}
+
+.searchFilterPanel[hidden] {
+  display: none;
+}
+
+.searchField,
+.searchSelectField {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 패널 필드: N칼럼 격자처럼 꽉 차게 */
+.searchFilterPanel .searchField,
+.searchFilterPanel .searchSelectField {
+  flex: 0 0 auto;
+  width: var(--sb-col-w);
+}
+
+/* 기간 필드는 2칸 */
+.searchFilterPanel .searchField.dateRangeField {
+  flex: 0 0 auto;
+  width: calc(var(--sb-col-w) * 2 + var(--sb-gap));
+}
+
+/* 빠른 선택 칩: 기간 필드 바로 옆에 붙는다 */
+.searchFilterPanel .dateQuickRange {
+  flex: 0 0 auto;
+}
+
+/* 날짜 그룹 래퍼는 레이아웃에서 제외 → 자식이 다른 필드와 같은 줄에 흐른다 */
+.searchDateGroup {
+  display: contents;
+}
+
+/* filterOnly: 버튼은 줄 끝 오른쪽 */
+.searchFilterPanel.filterOnly .searchHeaderActions {
+  margin-left: auto;
+}
+
+.searchFilterPanel .searchHeaderActions .iconButton {
+  width: auto;
+  padding: 0 14px;
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+
+.searchFilterPanel .searchHeaderActions .btnLabel {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+}
+
+@keyframes searchPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.searchField p,
+.searchSelectField > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 4px;
+}
+
+/* ---------- Input (패널 안) ---------- */
+
+.searchBand input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--sb-radius);
+  color: var(--text-heading);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.searchBand input::placeholder {
+  color: color-mix(in srgb, var(--text-muted) 65%, transparent);
+}
+
+.searchBand input:hover {
+  border-color: var(--sb-border-strong);
+}
+
+.searchBand input:focus {
+  border-color: var(--primary);
+  box-shadow: var(--sb-ring);
+}
+
+/* ---------- Date Range + 칩 ---------- */
+
+.dateRangeGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+
+.dateRangeGroup input {
+  padding: 0 8px;
+}
+
+.dateRangeGroup span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dateQuickRange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+
+.dateQuickRange button {
+  height: 36px;
+  padding: 0 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.dateQuickRange button:hover {
+  border-color: var(--sb-border-strong);
+  color: var(--text-heading);
+}
+
+.dateQuickRange button.active {
+  background: var(--text-heading);
+  border-color: var(--text-heading);
+  color: #fff;
+}
+
+/* ---------- Custom Select ---------- */
+
+.searchBand select.selectNative {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  border: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.searchBand .selectTrigger {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--sb-radius);
+  color: var(--text-heading);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.searchBand .selectTrigger:hover {
+  border-color: var(--sb-border-strong);
+}
+
+.searchBand .selectTrigger:focus,
+.searchBand .selectTrigger[aria-expanded="true"] {
+  border-color: var(--primary);
+  box-shadow: var(--sb-ring);
+}
+
+.searchBand .selectValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchBand .selectTrigger svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+}
+
+.searchBand .selectTrigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.searchBand .selectList {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 100;
+  min-width: 100%;
+  width: max-content;
+  max-width: 320px;
+  max-height: 240px;
+  padding: 6px;
+  overflow-y: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow:
+    0 12px 28px rgba(15, 23, 42, 0.12),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.searchBand .selectOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  color: var(--text-heading);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.searchBand .selectOption:hover,
+.searchBand .selectOption.active {
+  background: var(--bg-subtle);
+}
+
+.searchBand .selectOption.selected {
+  background: var(--primary-light);
+  color: #08764f;
+  font-weight: 600;
+}
+
+.searchBand .selectOption svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+/* ---------- Dark Mode ---------- */
+
+[data-theme="dark"] .searchBand {
+  --sb-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="dark"] .searchBand .selectList {
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .searchBand .selectOption.selected {
+  color: var(--primary);
+}
+
+[data-theme="dark"] .searchBand input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
+  cursor: pointer;
+}
+
+[data-theme="dark"] .dateQuickRange button.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #0f1117;
+}
+
+/* app.css 의 [data-theme="dark"] .resetButton 보다 우선하도록 .searchHeaderActions 를 붙인다 */
+[data-theme="dark"] .searchHeaderActions .iconButton {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .searchFilterPanel .searchHeaderActions .iconButton {
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .searchHeaderActions .iconButton:hover,
+[data-theme="dark"] .searchHeaderActions .detailToggle[aria-expanded="true"] {
+  background: var(--bg-subtle);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .searchHeaderActions .primaryButton {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #0f1117;
+}
+
+/* ---------- Responsive ---------- */
+
+/* 패널 칼럼 수: 컨테이너 폭에 따라 5 → 4 → 3 → 2 */
+@container content (max-width: 1100px) {
+  .searchFilterPanel {
+    --sb-cols: 4;
+  }
+}
+
+@container content (max-width: 860px) {
+  .searchFilterPanel {
+    --sb-cols: 3;
+  }
+}
+
+@container content (max-width: 640px) {
+  .searchFilterPanel {
+    --sb-cols: 2;
+  }
+
+  .searchKeywordRow {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+
+  /* 좁은 화면에서는 검색 조건을 일반 필드처럼 한 줄로 */
+  .searchKeywordRow .scopeField {
+    flex: 1 1 100%;
+    width: 100%;
+    height: 40px;
+    order: 2;
+    align-self: auto;
+  }
+
+  .searchKeywordRow .keywordField {
+    flex: 1 1 0;
+  }
+
+  .searchKeywordRow .searchHeaderActions {
+    width: 100%;
+    order: 3;
+    justify-content: flex-end;
+  }
+}
+
+@container content (max-width: 520px) {
+  .searchFilterPanel {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+
+  .searchFilterPanel .searchField,
+  .searchFilterPanel .searchSelectField,
+  .searchFilterPanel .searchField.dateRangeField,
+  .searchKeywordRow > .searchSelectField.topSelectField {
+    flex: none;
+    width: 100%;
+  }
+}
+
+/* ---------- Accessibility ---------- */
+
+.searchBand button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .searchBand *,
+  .searchBand *::before,
+  .searchBand *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
