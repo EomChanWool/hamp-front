@@ -6,9 +6,16 @@ import { isValidPhone } from "@/utils/common";
 
 import {
   BusinessPartnerApi,
-  type BusinessPartnerCreateRequest
+  BP_DIVISION,
+  BP_DIVISION_LABEL,
+  type BusinessPartnerCreateRequest,
 } from "@/api/sales/BusinessPartner";
 import "@/pages/layout/Layout.css";
+
+/** 이 페이지의 거래처 소속 (씨드영업관리 = 식품) — 사용자가 선택하지 않고 자동 지정 */
+const DIVISION = BP_DIVISION.FOOD;
+/** 이 페이지의 기본 경로 */
+const BASE_PATH = "/seed-sales/business-partner";
 
 type SummaryRow = {
   label: string;
@@ -21,9 +28,10 @@ export function SeedSalesBusinessPartnerCreatePage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 폼 상태 관리
+  // 폼 상태 관리 (bpDivision은 페이지 소속으로 고정)
   const [form, setForm] = useState<BusinessPartnerCreateRequest>({
     bpCode: "",
+    bpDivision: DIVISION,
     bpNm: "",
     ceoNm: "",
     phone: "",
@@ -32,14 +40,14 @@ export function SeedSalesBusinessPartnerCreatePage() {
     managerPhone: "",
   });
 
-  const handleChange = (key: string, value: string) => {
+  const handleChange = (key: keyof Omit<BusinessPartnerCreateRequest, "bpDivision">, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
   // 취소 버튼 클릭 시 (기존 검색/페이지 조건 유지)
   const handleCancel = () => {
     const queryString = searchParams.toString();
-    navigate(queryString ? `/seed-sales/business-partner?${queryString}` : "/seed-sales/business-partner");
+    navigate(queryString ? `${BASE_PATH}?${queryString}` : BASE_PATH);
   };
 
   // 유효성 검사
@@ -74,11 +82,13 @@ export function SeedSalesBusinessPartnerCreatePage() {
   const handleSubmit = async (e: SyntheticEvent) => {
     e.preventDefault();
 
+    if (isSubmitting) return;
     if (!validateForm()) return;
 
-    // 빈 문자열은 null로 변환하여 전송
+    // 빈 문자열은 null로 변환하여 전송, 소속은 페이지 기준 고정값
     const payload: BusinessPartnerCreateRequest = {
       bpCode: form.bpCode.trim(),
+      bpDivision: DIVISION,
       bpNm: form.bpNm?.trim() || null,
       ceoNm: form.ceoNm?.trim() || null,
       phone: form.phone?.trim() || null,
@@ -92,7 +102,7 @@ export function SeedSalesBusinessPartnerCreatePage() {
     try {
       await BusinessPartnerApi.create(payload);
       alert("성공적으로 등록되었습니다.");
-      navigate("/seed-sales/business-partner", { replace: true });
+      navigate(BASE_PATH, { replace: true });
     } catch (error) {
       console.error("거래처 등록 실패:", error);
       const message = axios.isAxiosError(error)
@@ -106,6 +116,7 @@ export function SeedSalesBusinessPartnerCreatePage() {
 
   // ---- 요약 패널용 파생 값 ----
   const summaryRows: SummaryRow[] = [
+    { label: "소속", value: BP_DIVISION_LABEL[DIVISION] },
     { label: "거래처코드", value: form.bpCode.trim() },
     { label: "거래처명", value: form.bpNm?.trim() ?? "" },
     { label: "대표자", value: form.ceoNm?.trim() ?? "" },
@@ -133,7 +144,9 @@ export function SeedSalesBusinessPartnerCreatePage() {
               <div className="formCardHead">
                 <div>
                   <h2 className="formCardTitle" id="bp-sec-basic">기본정보</h2>
-                  <p className="formCardDesc">거래처를 구분하는 코드와 상호, 대표자, 연락처, 주소를 입력합니다.</p>
+                  <p className="formCardDesc">
+                    거래처를 구분하는 코드와 상호, 대표자, 연락처, 주소를 입력합니다.
+                  </p>
                 </div>
               </div>
 
@@ -179,7 +192,7 @@ export function SeedSalesBusinessPartnerCreatePage() {
                     autoComplete="off"
                     onChange={(e) => handleChange("ceoNm", e.target.value)}
                     placeholder="예: 홍길동"
-                    maxLength={50}
+                    maxLength={100}
                   />
                 </div>
 
@@ -230,7 +243,7 @@ export function SeedSalesBusinessPartnerCreatePage() {
                     autoComplete="off"
                     onChange={(e) => handleChange("managerNm", e.target.value)}
                     placeholder="예: 김담당"
-                    maxLength={50}
+                    maxLength={100}
                   />
                 </div>
 

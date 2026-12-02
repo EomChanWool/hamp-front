@@ -1,16 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { AddressSearchInput } from "@/components/common/AddressSearchInput"; // 주소 컴포넌트 임포트
+import { AddressSearchInput } from "@/components/common/AddressSearchInput";
 import { formatDateTime } from "@/utils/common";
 import { isValidPhone } from "@/utils/common";
 import axios from "axios";
-import { BusinessPartnerApi } from "@/api/sales/BusinessPartner";
-import type {
-  BusinessPartnerResponse,
-  BusinessPartnerUpdateRequest,
+import {
+  BusinessPartnerApi,
+  BP_DIVISION,
+  BP_DIVISION_LABEL,
+  type BusinessPartnerResponse,
+  type BusinessPartnerUpdateRequest,
 } from "@/api/sales/BusinessPartner";
 import Spinner from "@/components/common/Spinner";
 import { DetailLayout, type DetailSection } from "@/pages/layout/DetailLayout";
+
+/** 이 페이지의 거래처 소속 (씨드영업관리 = 식품) */
+const DIVISION = BP_DIVISION.FOOD;
+/** 이 페이지의 기본 경로 */
+const BASE_PATH = "/seed-sales/business-partner";
+
+/** 응답 → 폼 값 변환 */
+const toForm = (data: BusinessPartnerResponse): Record<string, string> => ({
+  bpCode: data.bpCode,
+  bpNm: data.bpNm || "",
+  ceoNm: data.ceoNm || "",
+  phone: data.phone || "",
+  address: data.address || "",
+  managerNm: data.managerNm || "",
+  managerPhone: data.managerPhone || "",
+  createdAt: formatDateTime(data.createdAt),
+});
 
 export function SeedSalesBusinessPartnerDetailPage() {
   const { bpCode } = useParams<{ bpCode: string }>();
@@ -26,13 +45,17 @@ export function SeedSalesBusinessPartnerDetailPage() {
 
   const isBusy = isUpdating || isDeleting;
 
+  const goList = useCallback(() => {
+    navigate({ pathname: BASE_PATH, search: location.search });
+  }, [navigate, location.search]);
+
   // 필드 정의: 헤더/섹션 구조에 맞게 그룹핑
   const sections: DetailSection<BusinessPartnerResponse>[] = [
     {
       title: "기본 정보",
       fields: [
         { label: "거래처명", key: "bpNm", editable: true, maxLength: 100 },
-        { label: "대표자명", key: "ceoNm", editable: true, maxLength: 50 },
+        { label: "대표자명", key: "ceoNm", editable: true, maxLength: 100 },
         { label: "전화번호", key: "phone", editable: true, maxLength: 30 },
       ],
     },
@@ -52,7 +75,7 @@ export function SeedSalesBusinessPartnerDetailPage() {
     {
       title: "담당자 정보",
       fields: [
-        { label: "담당자명", key: "managerNm", editable: true, maxLength: 50 },
+        { label: "담당자명", key: "managerNm", editable: true, maxLength: 100 },
         { label: "담당자 연락처", key: "managerPhone", editable: true, maxLength: 30 },
       ],
     },
@@ -67,27 +90,25 @@ export function SeedSalesBusinessPartnerDetailPage() {
       const response = await BusinessPartnerApi.getDetail(bpCode);
       const data = response.data;
 
-      if (data) {
-        setPartner(data);
-        setForm({
-          bpCode: data.bpCode,
-          bpNm: data.bpNm || "",
-          ceoNm: data.ceoNm || "",
-          phone: data.phone || "",
-          address: data.address || "",
-          managerNm: data.managerNm || "",
-          managerPhone: data.managerPhone || "",
-          createdAt: formatDateTime(data.createdAt),
-        });
+      if (!data) return;
+
+      // 다른 소속 거래처를 URL로 직접 접근한 경우 차단
+      if (data.bpDivision && data.bpDivision !== DIVISION) {
+        alert(`${BP_DIVISION_LABEL[DIVISION]} 거래처가 아닙니다.`);
+        goList();
+        return;
       }
+
+      setPartner(data);
+      setForm(toForm(data));
     } catch (error) {
       console.error("거래처 상세 조회 실패:", error);
       alert("상세 정보를 불러오는 중 오류가 발생했습니다.");
-      navigate({ pathname: "/seed-sales/business-partner", search: location.search });
+      goList();
     } finally {
       setIsLoading(false);
     }
-  }, [bpCode, navigate, location.search]);
+  }, [bpCode, goList]);
 
   useEffect(() => {
     fetchPartnerDetail();
@@ -96,16 +117,7 @@ export function SeedSalesBusinessPartnerDetailPage() {
   // 수정 모드 취소 시 롤백
   useEffect(() => {
     if (partner && !isEditing) {
-      setForm({
-        bpCode: partner.bpCode,
-        bpNm: partner.bpNm || "",
-        ceoNm: partner.ceoNm || "",
-        phone: partner.phone || "",
-        address: partner.address || "",
-        managerNm: partner.managerNm || "",
-        managerPhone: partner.managerPhone || "",
-        createdAt: formatDateTime(partner.createdAt),
-      });
+      setForm(toForm(partner));
     }
   }, [isEditing, partner]);
 
@@ -126,7 +138,7 @@ export function SeedSalesBusinessPartnerDetailPage() {
     return true;
   };
 
-  // 저장 처리
+  // 저장 처리 (소속은 변경 불가하므로 전송하지 않음)
   const handleSave = async () => {
     if (!partner || isUpdating) return;
 
@@ -162,14 +174,14 @@ export function SeedSalesBusinessPartnerDetailPage() {
   const handleDelete = async () => {
     if (!partner || isDeleting) return;
 
-    const confirmed = window.confirm(`${partner.bpNm} 거래처를 삭제하시겠습니까?`);
+    const confirmed = window.confirm(`${partner.bpNm || partner.bpCode} 거래처를 삭제하시겠습니까?`);
     if (!confirmed) return;
 
     setIsDeleting(true);
     try {
       await BusinessPartnerApi.delete(partner.bpCode);
       alert("거래처가 삭제되었습니다.");
-      navigate({ pathname: "/seed-sales/business-partner", search: location.search });
+      goList();
     } catch (error) {
       console.error("거래처 삭제 실패:", error);
       const message = axios.isAxiosError(error) ? error.response?.data?.message : null;
@@ -196,9 +208,9 @@ export function SeedSalesBusinessPartnerDetailPage() {
   return (
     <section className="screenStack">
       <DetailLayout
-        title={partner.bpNm}
+        title={partner.bpNm || partner.bpCode}
         subtitle={form.bpCode}
-        meta={`등록일자 ${form.createdAt}`}
+        meta={`${BP_DIVISION_LABEL[DIVISION]} · 등록일자 ${form.createdAt}`}
         sections={sections}
         form={form}
         isEditing={isEditing}
@@ -245,9 +257,7 @@ export function SeedSalesBusinessPartnerDetailPage() {
               <button
                 type="button"
                 className="ghostButton"
-                onClick={() =>
-                  navigate({ pathname: "/seed-sales/business-partner", search: location.search })
-                }
+                onClick={goList}
                 disabled={isBusy}
               >
                 목록
