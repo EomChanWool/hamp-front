@@ -5,7 +5,7 @@ import {
   FiberWorkOrderApi,
   type FiberWorkInputScanResponse,
   type FiberWorkOrderResponse,
-} from '@/api/FiberWorkOrder'
+} from '@/api/inpi/FiberWorkOrder'
 import { formatHm, formatKg } from '@/pages/page/inpi/inpiPerfUtils'
 import { FIBER_WO_STATUS_LABEL, FIBER_WO_STATUS_TONE, getErrorMessage } from '@/utils/fiberWorkOrder'
 import { formatDateTime } from '@/utils/common'

@@ -1,6 +1,6 @@
 import { apiClient } from '@/api/apiClient';
 import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
-import type { FiberWorkOrderStatus } from '@/api/FiberWorkOrder';
+import type { FiberWorkOrderStatus } from '@/api/inpi/FiberWorkOrder';
 
 /** 원물 LOT별 투입 요청 */
 export interface FiberWorkPerformanceInputRequest {

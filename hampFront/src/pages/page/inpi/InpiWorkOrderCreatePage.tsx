@@ -6,7 +6,7 @@ import {
   type FiberSalesOrderDetailResponse,
   type FiberSalesOrderOptionResponse,
 } from '@/api/sales/FiberSalesOrder'
-import { FiberWorkOrderApi } from '@/api/FiberWorkOrder'
+import { FiberWorkOrderApi } from '@/api/inpi/FiberWorkOrder'
 import { SelectBox, type SelectBoxOption } from '@/components/common/SelectBox'
 import { focusField } from '@/utils/common'
 import { todayString } from '@/utils/fiberSalesOrderAllocation'
