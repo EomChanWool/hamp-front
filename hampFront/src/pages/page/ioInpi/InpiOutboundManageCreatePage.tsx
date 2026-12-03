@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { UserApi, type UserOptionResponse } from '@/api/User'
-import { FiberWorkOrderApi, type FiberWorkOrderResponse } from '@/api/FiberWorkOrder'
-import { FiberShipmentApi } from '@/api/ioInpi/FiberShipment'
-import { SelectBox, type SelectBoxOption } from '@/components/common/SelectBox'
-import { focusField, formatDateTime } from '@/utils/common'
-import { todayString } from '@/utils/fiberSalesOrderAllocation'
-import { fmtKg, getErrorMessage } from '@/utils/fiberWorkOrder'
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { UserApi, type UserOptionResponse } from "@/api/User";
+import { FiberWorkOrderApi, type FiberWorkOrderResponse } from "@/api/FiberWorkOrder";
+import { FiberShipmentApi } from "@/api/ioInpi/FiberShipment";
+import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
+import { focusField, formatDateTime } from "@/utils/common";
+import { todayString } from "@/utils/fiberSalesOrderAllocation";
+import { fmtKg, getErrorMessage } from "@/utils/fiberWorkOrder";
 import {
   buildPackageIds,
   groupPackagesByLot,
@@ -17,160 +17,165 @@ import {
   validateShipPackages,
   type PackagePicks,
   type ShippableLotGroup,
-} from '@/utils/fiberShipment'
-import { FiberShipmentPackagePicker } from '@/pages/page/ioInpi/FiberShipmentPackagePicker'
-import '@/pages/layout/Layout.css'
-import '@/pages/page/inpiSales/InpiSales.css'
-import '@/pages/page/inpi/Inpi.css'
-import '@/pages/page/ioInpi/InpiOutbound.css'
+} from "@/utils/fiberShipment";
+import { FiberShipmentPackagePicker } from "@/pages/page/ioInpi/FiberShipmentPackagePicker";
+import "@/pages/layout/Layout.css";
+import "@/pages/page/inpiSales/InpiSales.css";
+import "@/pages/page/inpi/Inpi.css";
+import "@/pages/page/ioInpi/InpiOutbound.css";
+import { CubeIcon, Square3Stack3DIcon } from "@heroicons/react/24/outline";
 
-const LIST_PATH = '/io/inpi-outbound-manage'
+const LIST_PATH = "/io/inpi-outbound-manage";
 /** 완료된 작업지시를 한 번에 가져올 개수 (출고 가능한 수주 후보) */
-const ORDER_FETCH_SIZE = 500
+const ORDER_FETCH_SIZE = 500;
 // 필수: 수주 · 출고 예정일 · 포장
-const REQUIRED_TOTAL = 3
+const REQUIRED_TOTAL = 3;
 
 export function InpiOutboundManageCreatePage() {
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [showRequiredErrors, setShowRequiredErrors] = useState(false)
-  const [formError, setFormError] = useState('')
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const [form, setForm] = useState({
-    orderCode: '',
+    orderCode: "",
     shipDate: todayString(),
-    shipDest: '',
-    managerId: '',
-    note: '',
-  })
+    shipDest: "",
+    managerId: "",
+    note: "",
+  });
 
   /** 출고 가능한 수주 = 작업지시가 완료된 수주 (완료된 작업지시 목록에서 뽑는다) */
-  const [orders, setOrders] = useState<FiberWorkOrderResponse[]>([])
-  const [userOptions, setUserOptions] = useState<UserOptionResponse[]>([])
-  const [lots, setLots] = useState<ShippableLotGroup[]>([])
-  const [isLotLoading, setIsLotLoading] = useState(false)
-  const [picks, setPicks] = useState<PackagePicks>(new Set())
+  const [orders, setOrders] = useState<FiberWorkOrderResponse[]>([]);
+  const [userOptions, setUserOptions] = useState<UserOptionResponse[]>([]);
+  const [lots, setLots] = useState<ShippableLotGroup[]>([]);
+  const [isLotLoading, setIsLotLoading] = useState(false);
+  const [picks, setPicks] = useState<PackagePicks>(new Set());
 
-  const orderSelectRef = useRef<HTMLButtonElement>(null)
-  const shipDateRef = useRef<HTMLInputElement>(null)
+  const orderSelectRef = useRef<HTMLButtonElement>(null);
+  const shipDateRef = useRef<HTMLInputElement>(null);
 
   // 완료 작업지시(=출고 가능 수주) + 담당자 옵션
   useEffect(() => {
-    let ignore = false
+    let ignore = false;
     Promise.allSettled([
-      FiberWorkOrderApi.getList({ status: 'COMPLETED', page: 0, size: ORDER_FETCH_SIZE }),
+      FiberWorkOrderApi.getList({ status: "COMPLETED", page: 0, size: ORDER_FETCH_SIZE }),
       UserApi.getOptions(),
     ]).then(([woRes, userRes]) => {
-      if (ignore) return
-      if (woRes.status === 'fulfilled') {
+      if (ignore) return;
+      if (woRes.status === "fulfilled") {
         // 수주 1건당 작업지시 1개지만, 혹시 몰라 수주번호로 중복 제거
-        const map = new Map<string, FiberWorkOrderResponse>()
-        ;(woRes.value.data?.content ?? []).forEach((wo) => {
-          if (!map.has(wo.orderCode)) map.set(wo.orderCode, wo)
-        })
-        setOrders([...map.values()])
+        const map = new Map<string, FiberWorkOrderResponse>();
+        (woRes.value.data?.content ?? []).forEach((wo) => {
+          if (!map.has(wo.orderCode)) map.set(wo.orderCode, wo);
+        });
+        setOrders([...map.values()]);
       } else {
-        console.error('출고 가능 수주(완료 작업지시) 조회 실패:', woRes.reason)
-        window.alert(getErrorMessage(woRes.reason, '출고할 수 있는 수주 목록을 불러오지 못했습니다.'))
+        console.error("출고 가능 수주(완료 작업지시) 조회 실패:", woRes.reason);
+        window.alert(getErrorMessage(woRes.reason, "출고할 수 있는 수주 목록을 불러오지 못했습니다."));
       }
-      if (userRes.status === 'fulfilled') setUserOptions(userRes.value.data ?? [])
-    })
+      if (userRes.status === "fulfilled") setUserOptions(userRes.value.data ?? []);
+    });
     return () => {
-      ignore = true
-    }
-  }, [])
+      ignore = true;
+    };
+  }, []);
 
   // 수주 선택 시 실을 수 있는 포장 조회 (LOT별로 묶여 옴)
   useEffect(() => {
-    setPicks(new Set())
+    setPicks(new Set());
     if (!form.orderCode) {
-      setLots([])
-      setIsLotLoading(false)
-      return
+      setLots([]);
+      setIsLotLoading(false);
+      return;
     }
-    let ignore = false
-    setLots([])
-    setIsLotLoading(true)
+    let ignore = false;
+    setLots([]);
+    setIsLotLoading(true);
     FiberShipmentApi.getShippablePackages(form.orderCode)
       .then((res) => {
-        if (!ignore) setLots(groupPackagesByLot(res.data ?? []))
+        if (!ignore) setLots(groupPackagesByLot(res.data ?? []));
       })
       .catch((error) => {
-        if (ignore) return
-        console.error('출고 가능 포장 조회 실패:', error)
-        window.alert(getErrorMessage(error, '포장 목록을 불러오지 못했습니다.'))
+        if (ignore) return;
+        console.error("출고 가능 포장 조회 실패:", error);
+        window.alert(getErrorMessage(error, "포장 목록을 불러오지 못했습니다."));
       })
       .finally(() => {
-        if (!ignore) setIsLotLoading(false)
-      })
+        if (!ignore) setIsLotLoading(false);
+      });
     return () => {
-      ignore = true
-    }
-  }, [form.orderCode])
+      ignore = true;
+    };
+  }, [form.orderCode]);
 
   const orderSelectOptions = useMemo<SelectBoxOption[]>(
     () =>
       orders.map((wo) => ({
         value: wo.orderCode,
-        label: `${wo.orderCode} · ${wo.bpNm ?? '-'}`,
-        description: `${wo.rawItemNm || wo.rawItemCode || '-'} · 납기 ${wo.dueDate || '-'}`,
+        label: `${wo.orderCode} · ${wo.bpNm ?? "-"}`,
+        description: `${wo.rawItemNm || wo.rawItemCode || "-"} · 납기 ${wo.dueDate || "-"}`,
       })),
     [orders],
-  )
+  );
 
   const managerSelectOptions = useMemo<SelectBoxOption[]>(
     () => [
-      { value: '', label: '미지정' },
-      ...userOptions.map((user) => ({ value: user.userId, label: user.userNm ?? user.userId, description: user.userId })),
+      { value: "", label: "미지정" },
+      ...userOptions.map((user) => ({
+        value: user.userId,
+        label: user.userNm ?? user.userId,
+        description: user.userId,
+      })),
     ],
     [userOptions],
-  )
+  );
 
-  const selectedOrder = orders.find((o) => o.orderCode === form.orderCode) ?? null
-  const selectedManager = userOptions.find((u) => u.userId === form.managerId)
+  const selectedOrder = orders.find((o) => o.orderCode === form.orderCode) ?? null;
+  const selectedManager = userOptions.find((u) => u.userId === form.managerId);
 
-  const items = pickedItems(lots, picks)
-  const pickCount = items.length
-  const totalQty = round2(items.reduce((sum, i) => sum + i.qty, 0))
-  const productSums = sumByProduct(items)
+  const items = pickedItems(lots, picks);
+  const pickCount = items.length;
+  const totalQty = round2(items.reduce((sum, i) => sum + i.qty, 0));
+  const productSums = sumByProduct(items);
 
-  const availablePkgs = lots.flatMap((l) => l.packages)
-  const availableQty = sumPackageQty(availablePkgs)
+  const availablePkgs = lots.flatMap((l) => l.packages);
+  const availableQty = sumPackageQty(availablePkgs);
 
-  const missing = { orderCode: !form.orderCode, shipDate: !form.shipDate, lines: pickCount === 0 }
-  const isInvalid = (key: keyof typeof missing) => (showRequiredErrors && missing[key]) || undefined
-  const requiredDone = [!missing.orderCode, !missing.shipDate, !missing.lines].filter(Boolean).length
+  const missing = { orderCode: !form.orderCode, shipDate: !form.shipDate, lines: pickCount === 0 };
+  const isInvalid = (key: keyof typeof missing) => (showRequiredErrors && missing[key]) || undefined;
+  const requiredDone = [!missing.orderCode, !missing.shipDate, !missing.lines].filter(Boolean).length;
 
   const handleCancel = () => {
-    const qs = searchParams.toString()
-    navigate(qs ? `${LIST_PATH}?${qs}` : LIST_PATH)
-  }
+    const qs = searchParams.toString();
+    navigate(qs ? `${LIST_PATH}?${qs}` : LIST_PATH);
+  };
 
   const handleSubmit = async (e: SyntheticEvent) => {
-    e.preventDefault()
-    setFormError('')
+    e.preventDefault();
+    setFormError("");
 
     if (missing.orderCode || missing.shipDate) {
-      setShowRequiredErrors(true)
+      setShowRequiredErrors(true);
       if (missing.orderCode) {
-        window.alert('섬유 수주를 선택해 주세요.')
-        focusField(orderSelectRef.current)
+        window.alert("섬유 수주를 선택해 주세요.");
+        focusField(orderSelectRef.current);
       } else {
-        window.alert('출고 예정일을 입력해 주세요.')
-        focusField(shipDateRef.current)
+        window.alert("출고 예정일을 입력해 주세요.");
+        focusField(shipDateRef.current);
       }
-      return
+      return;
     }
-    const pickError = validateShipPackages(lots, picks)
+    const pickError = validateShipPackages(lots, picks);
     if (pickError) {
-      setShowRequiredErrors(true)
-      setFormError(pickError)
-      window.alert(pickError)
-      return
+      setShowRequiredErrors(true);
+      setFormError(pickError);
+      window.alert(pickError);
+      return;
     }
 
-    setIsSubmitting(true)
+    setIsSubmitting(true);
     try {
       const res = await FiberShipmentApi.create({
         orderCode: form.orderCode,
@@ -179,28 +184,28 @@ export function InpiOutboundManageCreatePage() {
         managerId: form.managerId || undefined,
         note: form.note.trim() || undefined,
         packageIds: buildPackageIds(lots, picks),
-      })
-      const shipId = res.data?.shipId
-      window.alert(`출고지시서${shipId ? ` ${shipId}` : ''}가 등록되었습니다. (출고 대기 · 포장 ${pickCount}개)`)
-      navigate(shipId ? `${LIST_PATH}/${encodeURIComponent(shipId)}` : LIST_PATH, { replace: true })
+      });
+      const shipId = res.data?.shipId;
+      window.alert(`출고지시서${shipId ? ` ${shipId}` : ""}가 등록되었습니다. (출고 대기 · 포장 ${pickCount}개)`);
+      navigate(shipId ? `${LIST_PATH}/${encodeURIComponent(shipId)}` : LIST_PATH, { replace: true });
     } catch (error) {
-      console.error('섬유 출고지시서 등록 실패:', error)
-      const message = getErrorMessage(error, '섬유 출고지시서 등록 중 오류가 발생했습니다.')
-      setFormError(message)
-      window.alert(message)
+      console.error("섬유 출고지시서 등록 실패:", error);
+      const message = getErrorMessage(error, "섬유 출고지시서 등록 중 오류가 발생했습니다.");
+      setFormError(message);
+      window.alert(message);
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }
+  };
 
   const summaryRows: { label: string; value: string }[] = [
-    { label: '지시서', value: '등록 시 발급' },
-    { label: '거래처', value: selectedOrder?.bpNm ?? '' },
-    { label: '수주', value: selectedOrder?.orderCode ?? '' },
-    { label: '예정일', value: form.shipDate },
-    { label: '담당자', value: selectedManager ? selectedManager.userNm ?? selectedManager.userId : '' },
-    { label: '포장', value: pickCount ? `${pickCount}개` : '' },
-  ]
+    { label: "지시서", value: "등록 시 발급" },
+    { label: "거래처", value: selectedOrder?.bpNm ?? "" },
+    { label: "수주", value: selectedOrder?.orderCode ?? "" },
+    { label: "예정일", value: form.shipDate },
+    { label: "담당자", value: selectedManager ? (selectedManager.userNm ?? selectedManager.userId) : "" },
+    { label: "포장", value: pickCount ? `${pickCount}개` : "" },
+  ];
 
   return (
     <section className="screenStack">
@@ -208,8 +213,10 @@ export function InpiOutboundManageCreatePage() {
         <div className="formPageHead">
           <h1 className="formPageTitle">신규 섬유 출고지시서 등록</h1>
           <span className="formPageMeta">
-            <span className="required" aria-hidden="true">*</span> 표시는 필수 입력 항목입니다 · 번호는 출고 예정일 기준으로
-            발급됩니다
+            <span className="required" aria-hidden="true">
+              *
+            </span>{" "}
+            표시는 필수 입력 항목입니다 · 번호는 출고 예정일 기준으로 발급됩니다
           </span>
         </div>
 
@@ -219,10 +226,12 @@ export function InpiOutboundManageCreatePage() {
             <section className="formCard" aria-labelledby="fsh-sec-order">
               <div className="formCardHead">
                 <div>
-                  <h2 className="formCardTitle" id="fsh-sec-order">수주</h2>
+                  <h2 className="formCardTitle" id="fsh-sec-order">
+                    수주
+                  </h2>
                   <p className="formCardDesc">
-                    출고할 거래처 수주를 고릅니다. 작업지시가 완료된 수주만 표시되고, 한 수주를 여러 장으로 나눠 출고해도
-                    됩니다.
+                    출고할 거래처 수주를 고릅니다. 작업지시가 완료된 수주만 표시되고, 한 수주를 여러 장으로 나눠
+                    출고해도 됩니다.
                   </p>
                 </div>
               </div>
@@ -230,7 +239,10 @@ export function InpiOutboundManageCreatePage() {
               <div className="formGrid">
                 <div className="formField col6">
                   <label className="formLabel" htmlFor="fsh-order">
-                    섬유 수주 <span className="required" aria-hidden="true">*</span>
+                    섬유 수주{" "}
+                    <span className="required" aria-hidden="true">
+                      *
+                    </span>
                   </label>
                   <SelectBox
                     ref={orderSelectRef}
@@ -241,7 +253,7 @@ export function InpiOutboundManageCreatePage() {
                     searchPlaceholder="수주번호 또는 거래처 검색"
                     searchable
                     disabled={isSubmitting}
-                    invalid={isInvalid('orderCode')}
+                    invalid={isInvalid("orderCode")}
                     onChange={(orderCode) => setForm((prev) => ({ ...prev, orderCode }))}
                   />
                   {orders.length === 0 && (
@@ -251,26 +263,66 @@ export function InpiOutboundManageCreatePage() {
               </div>
 
               {selectedOrder && (
-                <dl className="fwo-readGrid" style={{ marginTop: 16 }}>
-                  <div><dt>거래처</dt><dd>{selectedOrder.bpNm || '-'}</dd></div>
-                  <div>
-                    <dt>작업지시</dt>
-                    <dd>
-                      <span className="fwo-code">{selectedOrder.workId}</span>
-                      <span className="fwo-sub">완료 {selectedOrder.endAt ? formatDateTime(selectedOrder.endAt) : '-'}</span>
-                    </dd>
+                <div className="fshPick">
+                  <div className="fshPick__head">
+                    <span className="fshPick__tag">선택한 수주</span>
+                    <span className="fshPick__state">작업지시 완료</span>
                   </div>
-                  <div><dt>납기</dt><dd>{selectedOrder.dueDate || '-'}</dd></div>
-                  <div><dt>투입원료</dt><dd>{selectedOrder.rawItemNm || selectedOrder.rawItemCode || '-'}</dd></div>
-                  <div>
-                    <dt>고를 수 있는 LOT</dt>
-                    <dd>{isLotLoading ? '불러오는 중...' : `${lots.length}개`}</dd>
+
+                  <dl className="fshPick__meta">
+                    <div className="fshPick__cell">
+                      <dt>수주번호</dt>
+                      <dd className="is-strong">{selectedOrder.orderCode}</dd>
+                    </div>
+                    <div className="fshPick__cell">
+                      <dt>거래처</dt>
+                      <dd className="is-strong">{selectedOrder.bpNm || "-"}</dd>
+                    </div>
+                    <div className="fshPick__cell">
+                      <dt>투입원료</dt>
+                      <dd className="is-strong">{selectedOrder.rawItemNm || selectedOrder.rawItemCode || "-"}</dd>
+                    </div>
+
+                    <div className="fshPick__cell">
+                      <dt className="is-sub">작업지시 {selectedOrder.workId}</dt>
+                      <dd className="is-sub">완료 {selectedOrder.endAt ? formatDateTime(selectedOrder.endAt) : "-"}</dd>
+                    </div>
+                    <div className="fshPick__cell">
+                      <dt>납기 예정일</dt>
+                      <dd className="is-strong">{selectedOrder.dueDate || "-"}</dd>
+                    </div>
+                    <div className="fshPick__cell">
+                      <dt>원료 정보</dt>
+                      <dd className="is-sub">{selectedOrder.rawItemCode ? "등록된 원료" : "-"}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="fshStats">
+                    <div className="fshStat">
+                      <div className="fshStat__head">
+                        <span>고를 수 있는 LOT</span>
+                        <Square3Stack3DIcon className="fshStat__icon" aria-hidden="true" />
+                      </div>
+                      <div className="fshStat__value">
+                        <b>{isLotLoading ? "…" : String(lots.length).padStart(2, "0")}</b>
+                        <small>개</small>
+                      </div>
+                      <p className="fshStat__sub">출고 가능 생산 단위</p>
+                    </div>
+
+                    <div className="fshStat is-accent">
+                      <div className="fshStat__head">
+                        <span>고를 수 있는 포장</span>
+                        <CubeIcon className="fshStat__icon" aria-hidden="true" />
+                      </div>
+                      <div className="fshStat__value">
+                        <b>{isLotLoading ? "…" : String(availablePkgs.length).padStart(2, "0")}</b>
+                        <small>개</small>
+                      </div>
+                      <p className="fshStat__sub">{isLotLoading ? "불러오는 중..." : `총 ${fmtKg(availableQty)} kg`}</p>
+                    </div>
                   </div>
-                  <div>
-                    <dt>고를 수 있는 포장</dt>
-                    <dd>{isLotLoading ? '불러오는 중...' : `${availablePkgs.length}개 · ${fmtKg(availableQty)} kg`}</dd>
-                  </div>
-                </dl>
+                </div>
               )}
             </section>
 
@@ -280,12 +332,15 @@ export function InpiOutboundManageCreatePage() {
                 <div className="formCardHead">
                   <div>
                     <h2 className="formCardTitle" id="fsh-sec-lot">
-                      실을 포장 <span className="required" aria-hidden="true">*</span>
+                      실을 포장{" "}
+                      <span className="required" aria-hidden="true">
+                        *
+                      </span>
                     </h2>
                     <p className="formCardDesc">
-                      실적 화면에서 나눈 포장(베일·캔)입니다. LOT을 체크하면 그 LOT 포장 전부, <b>펼치기</b>로 포장별로 고를
-                      수 있습니다. 출고 중량은 입력하지 않습니다(포장 무게 합계). 다른 지시서(취소 제외)에 들어간 포장은
-                      나오지 않습니다.
+                      실적 화면에서 나눈 포장(베일·캔)입니다. LOT을 체크하면 그 LOT 포장 전부, <b>펼치기</b>로 포장별로
+                      고를 수 있습니다. 출고 중량은 입력하지 않습니다(포장 무게 합계). 다른 지시서(취소 제외)에 들어간
+                      포장은 나오지 않습니다.
                     </p>
                   </div>
                 </div>
@@ -293,13 +348,15 @@ export function InpiOutboundManageCreatePage() {
                   lots={lots}
                   picks={picks}
                   onChange={(next) => {
-                    setPicks(next)
-                    setFormError('')
+                    setPicks(next);
+                    setFormError("");
                   }}
                   loading={isLotLoading}
                   disabled={isSubmitting}
                 />
-                {isInvalid('lines') && <p className="fwo-fieldError fsh-blockError">출고할 포장을 1개 이상 선택해 주세요.</p>}
+                {isInvalid("lines") && (
+                  <p className="fwo-fieldError fsh-blockError">출고할 포장을 1개 이상 선택해 주세요.</p>
+                )}
               </section>
             )}
 
@@ -307,9 +364,12 @@ export function InpiOutboundManageCreatePage() {
             <section className="formCard" aria-labelledby="fsh-sec-info">
               <div className="formCardHead">
                 <div>
-                  <h2 className="formCardTitle" id="fsh-sec-info">출고 정보</h2>
+                  <h2 className="formCardTitle" id="fsh-sec-info">
+                    출고 정보
+                  </h2>
                   <p className="formCardDesc">
-                    담당자는 지시서에 인쇄되는 사람입니다(선택). 실제 출고자는 PC에서 출고 확인을 누른 사람으로 기록됩니다.
+                    담당자는 지시서에 인쇄되는 사람입니다(선택). 실제 출고자는 PC에서 출고 확인을 누른 사람으로
+                    기록됩니다.
                   </p>
                 </div>
               </div>
@@ -317,7 +377,10 @@ export function InpiOutboundManageCreatePage() {
               <div className="formGrid">
                 <div className="formField col3">
                   <label className="formLabel" htmlFor="fsh-date">
-                    출고 예정일 <span className="required" aria-hidden="true">*</span>
+                    출고 예정일{" "}
+                    <span className="required" aria-hidden="true">
+                      *
+                    </span>
                   </label>
                   <input
                     ref={shipDateRef}
@@ -325,14 +388,16 @@ export function InpiOutboundManageCreatePage() {
                     type="date"
                     className="formInput"
                     value={form.shipDate}
-                    aria-invalid={isInvalid('shipDate')}
+                    aria-invalid={isInvalid("shipDate")}
                     disabled={isSubmitting}
                     onChange={(e) => setForm((prev) => ({ ...prev, shipDate: e.target.value }))}
                   />
                 </div>
 
                 <div className="formField col3">
-                  <label className="formLabel" htmlFor="fsh-manager">출고 담당자</label>
+                  <label className="formLabel" htmlFor="fsh-manager">
+                    출고 담당자
+                  </label>
                   <SelectBox
                     id="fsh-manager"
                     value={form.managerId}
@@ -346,7 +411,9 @@ export function InpiOutboundManageCreatePage() {
                 </div>
 
                 <div className="formField col6">
-                  <label className="formLabel" htmlFor="fsh-dest">인도 장소</label>
+                  <label className="formLabel" htmlFor="fsh-dest">
+                    인도 장소
+                  </label>
                   <input
                     id="fsh-dest"
                     className="formInput"
@@ -359,7 +426,9 @@ export function InpiOutboundManageCreatePage() {
                 </div>
 
                 <div className="formField col6">
-                  <label className="formLabel" htmlFor="fsh-note">인수자 · 특이사항</label>
+                  <label className="formLabel" htmlFor="fsh-note">
+                    인수자 · 특이사항
+                  </label>
                   <textarea
                     id="fsh-note"
                     className="formInput"
@@ -381,7 +450,9 @@ export function InpiOutboundManageCreatePage() {
             <div className="formProgress">
               <div className="formProgressText">
                 <span>필수 입력</span>
-                <strong>{requiredDone}/{REQUIRED_TOTAL}</strong>
+                <strong>
+                  {requiredDone}/{REQUIRED_TOTAL}
+                </strong>
               </div>
               <div
                 className="formProgressBar"
@@ -399,7 +470,7 @@ export function InpiOutboundManageCreatePage() {
               {summaryRows.map((row) => (
                 <div className="formSummaryRow" key={row.label}>
                   <dt>{row.label}</dt>
-                  <dd className={row.value ? undefined : 'isEmpty'}>{row.value || '미입력'}</dd>
+                  <dd className={row.value ? undefined : "isEmpty"}>{row.value || "미입력"}</dd>
                 </div>
               ))}
             </dl>
@@ -411,7 +482,9 @@ export function InpiOutboundManageCreatePage() {
                 productSums.map((p) => (
                   <li key={p.name}>
                     <span>{p.name}</span>
-                    <b>{p.count}포장 · {fmtKg(p.qty)} kg</b>
+                    <b>
+                      {p.count}포장 · {fmtKg(p.qty)} kg
+                    </b>
                   </li>
                 ))
               )}
@@ -425,7 +498,7 @@ export function InpiOutboundManageCreatePage() {
 
             <div className="formActions">
               <button type="submit" className="primaryButton" disabled={isSubmitting || isLotLoading}>
-                {isSubmitting ? '등록 중...' : '출고지시서 등록'}
+                {isSubmitting ? "등록 중..." : "출고지시서 등록"}
               </button>
               <button type="button" className="ghostButton" onClick={handleCancel} disabled={isSubmitting}>
                 취소
@@ -435,5 +508,5 @@ export function InpiOutboundManageCreatePage() {
         </div>
       </form>
     </section>
-  )
+  );
 }

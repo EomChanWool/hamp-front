@@ -15,10 +15,8 @@
   width: 100%;
 }
 
-/* 라벨은 시각적으로만 숨김 (aria-labelledby 는 유지) */
-.searchKeywordRow .keywordField > p,
-.searchKeywordRow .scopeField > p,
-.searchBand .btnLabel {
+/* 키워드 라벨은 시각적으로만 숨김 (placeholder가 라벨 역할) */
+.searchKeywordRow .keywordField > p {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -30,15 +28,16 @@
   border: 0;
 }
 
-/* ---------- Search Bar (주인공 카드) ---------- */
+/* ---------- Search Bar: 돋보기 | 입력 | 필터 | 조회 ---------- */
 
 .searchKeywordRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: 56px;
   box-sizing: border-box;
-  padding: 0 10px;
+  padding: 8px 12px;
   background: var(--bg-card);
   border: 1px solid var(--sb-border-bar);
   border-radius: 10px;
@@ -61,7 +60,7 @@
 }
 
 .searchKeywordRow .searchField.keywordField {
-  flex: 1 1 auto;
+  flex: 1 1 200px;
   width: auto;
   min-width: 120px;
 }
@@ -80,38 +79,8 @@
   color: var(--text-heading);
 }
 
-/* ---------- 검색 조건 select: 바 안의 작은 pill ---------- */
-
-.searchKeywordRow .scopeField {
-  flex: 0 0 150px;
-  width: 150px;
-}
-
-.searchBand .scopeField .selectTrigger {
-  height: 36px;
-  background: var(--bg-subtle);
-  border-color: var(--border);
-  border-radius: 8px;
-  font-weight: 600;
-}
-
-.searchBand .scopeField .selectTrigger:hover {
-  border-color: var(--border);
-}
-
-.searchBand .scopeField .selectTrigger:focus,
-.searchBand .scopeField .selectTrigger[aria-expanded="true"] {
-  background: var(--bg-card);
-  border-color: var(--primary);
-}
-
-.searchBand .scopeField .selectList {
-  top: calc(100% + 4px);
-}
-
 /* input 없이 select 만 있는 경우: 라벨이 보이는 일반 필드 레이아웃 */
 .searchKeywordRow.selectsOnly {
-  flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
   padding: 16px 20px;
@@ -122,17 +91,17 @@
   width: 260px;
 }
 
-/* ---------- Actions ---------- */
+/* ---------- Actions: 필터 / 조회 ---------- */
 
 .searchHeaderActions {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 4px;
+  gap: 8px;
   margin-left: auto;
 }
 
-.searchHeaderActions button {
+.searchHeaderActions > button {
   height: 40px;
   display: inline-flex;
   align-items: center;
@@ -153,36 +122,12 @@
     transform 0.15s ease;
 }
 
-.searchHeaderActions button:active {
+.searchHeaderActions > button:active {
   transform: translateY(1px);
-}
-
-.searchHeaderActions .iconButton {
-  width: 40px;
-  padding: 0;
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-muted);
-}
-
-.searchHeaderActions .iconButton:hover {
-  background: var(--bg-subtle);
-  color: var(--text-heading);
-}
-
-.searchHeaderActions .iconButton svg {
-  width: 20px;
-  height: 20px;
-}
-
-.searchHeaderActions .detailToggle[aria-expanded="true"] {
-  background: var(--bg-subtle);
-  color: var(--text-heading);
 }
 
 .searchHeaderActions .primaryButton {
   min-width: 76px;
-  margin-left: 4px;
   padding: 0 20px;
   background: var(--text-heading);
   color: #fff;
@@ -190,6 +135,52 @@
 
 .searchHeaderActions .primaryButton:hover {
   opacity: 0.88;
+}
+
+/* 필터 버튼 / 텍스트 버튼(초기화): 아이콘 + 텍스트가 있는 테두리 버튼 */
+.searchBand .filterButton,
+.searchBand .textButton {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--sb-radius);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.searchBand .filterButton svg,
+.searchBand .textButton svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.searchBand .filterButton:hover,
+.searchBand .textButton:hover {
+  background: var(--bg-subtle);
+  border-color: var(--sb-border-strong);
+  color: var(--text-heading);
+}
+
+/* 필터 패널이 열려 있는 상태 */
+.searchBand .filterButton[aria-expanded="true"] {
+  background: var(--bg-subtle);
+  border-color: var(--sb-border-strong);
+  color: var(--text-heading);
 }
 
 /* ---------- Filter Panel (한 단계 낮은 위계) ---------- */
@@ -248,24 +239,14 @@
   display: contents;
 }
 
-/* filterOnly: 버튼은 줄 끝 오른쪽 */
-.searchFilterPanel.filterOnly .searchHeaderActions {
+/* 패널 끝 초기화 버튼: 오른쪽 정렬 */
+.searchFilterPanel .panelReset {
   margin-left: auto;
 }
 
-.searchFilterPanel .searchHeaderActions .iconButton {
-  width: auto;
-  padding: 0 14px;
-  background: var(--bg-card);
-  border-color: var(--border);
-}
-
-.searchFilterPanel .searchHeaderActions .btnLabel {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  clip: auto;
+/* filterOnly: 버튼은 줄 끝 오른쪽 */
+.searchFilterPanel.filterOnly .searchHeaderActions {
+  margin-left: auto;
 }
 
 @keyframes searchPanelIn {
@@ -292,7 +273,7 @@
   padding-left: 4px;
 }
 
-/* ---------- Input (패널 안) ---------- */
+/* ---------- Input (패널 안: 날짜) ---------- */
 
 .searchBand input {
   width: 100%;
@@ -526,21 +507,19 @@
   color: #0f1117;
 }
 
-/* app.css 의 [data-theme="dark"] .resetButton 보다 우선하도록 .searchHeaderActions 를 붙인다 */
-[data-theme="dark"] .searchHeaderActions .iconButton {
-  background: transparent;
-  border-color: transparent;
+/* app.css 의 [data-theme="dark"] .resetButton 보다 우선하도록 .searchBand 를 붙인다 */
+[data-theme="dark"] .searchBand .filterButton,
+[data-theme="dark"] .searchBand .textButton {
+  background: var(--bg-card);
+  border-color: var(--border);
   color: var(--text-muted);
 }
 
-[data-theme="dark"] .searchFilterPanel .searchHeaderActions .iconButton {
-  background: var(--bg-card);
-  border-color: var(--border);
-}
-
-[data-theme="dark"] .searchHeaderActions .iconButton:hover,
-[data-theme="dark"] .searchHeaderActions .detailToggle[aria-expanded="true"] {
+[data-theme="dark"] .searchBand .filterButton:hover,
+[data-theme="dark"] .searchBand .textButton:hover,
+[data-theme="dark"] .searchBand .filterButton[aria-expanded="true"] {
   background: var(--bg-subtle);
+  border-color: var(--sb-border-strong);
   color: var(--text-main);
 }
 
@@ -570,18 +549,9 @@
     --sb-cols: 2;
   }
 
+  /* 좁은 화면: 윗줄은 돋보기 + 입력, 아랫줄은 액션 영역 */
   .searchKeywordRow {
-    flex-wrap: wrap;
     padding: 8px 12px;
-  }
-
-  /* 좁은 화면에서는 검색 조건을 일반 필드처럼 한 줄로 */
-  .searchKeywordRow .scopeField {
-    flex: 1 1 100%;
-    width: 100%;
-    height: 40px;
-    order: 2;
-    align-self: auto;
   }
 
   .searchKeywordRow .keywordField {
@@ -589,8 +559,7 @@
   }
 
   .searchKeywordRow .searchHeaderActions {
-    width: 100%;
-    order: 3;
+    flex: 1 1 100%;
     justify-content: flex-end;
   }
 }
@@ -608,6 +577,10 @@
   .searchKeywordRow > .searchSelectField.topSelectField {
     flex: none;
     width: 100%;
+  }
+
+  .searchFilterPanel .panelReset {
+    margin-left: 0;
   }
 }
 

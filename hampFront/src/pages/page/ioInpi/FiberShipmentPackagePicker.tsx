@@ -1,171 +1,276 @@
-import { Fragment, useEffect, useState } from 'react'
-import { fmtKg } from '@/utils/fiberWorkOrder'
-import {
-  isPartiallyPicked,
-  sortedPackages,
-  sumPackageQty,
-  type PackagePicks,
-  type ShippableLotGroup,
-} from '@/utils/fiberShipment'
+import { useEffect, useState } from "react";
+import "./FiberShipmentPackagePicker.css";
 
-interface Props {
-  lots: ShippableLotGroup[]
-  picks: PackagePicks
-  onChange: (next: PackagePicks) => void
-  loading?: boolean
-  disabled?: boolean
+export interface ShippablePackage {
+  packageId: number;
+  packageCode: string;
+  seq: number;
+  qty: number;
 }
 
-/**
- * 출고지시서에 실을 포장(베일·캔) 선택 표 (등록 / 상세 수정 공용)
- * - LOT을 체크하면 그 LOT의 고를 수 있는 포장 전부, 펼치기로 포장별로 고른다
- * - 출고 중량은 입력하지 않는다(고른 포장 무게 합계)
- * - lots = GET /shippable-packages 결과를 LOT별로 묶은 것 (다른 지시서(취소 제외)에 안 들어간 포장 + 수정 중이면 자기 지시서 포장)
- */
-export function FiberShipmentPackagePicker({ lots, picks, onChange, loading, disabled }: Props) {
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
+export interface ShippableLotGroup {
+  perfId: number;
+  productLotCode: string;
+  workDate?: string;
+  productItemCode: string;
+  productItemNm?: string;
+  packages: ShippablePackage[];
+}
 
-  // 목록이 새로 오면 일부만 고른 LOT은 펼쳐 둔다 (수정 진입 시 어떤 포장이 빠졌는지 바로 보이게)
+export type PackagePicks = Set<number>;
+
+interface Props {
+  lots?: ShippableLotGroup[];
+  picks?: PackagePicks;
+  onChange?: (next: PackagePicks) => void;
+  loading?: boolean;
+  disabled?: boolean;
+}
+
+const fmtKg = (val: number) =>
+  Number(val || 0).toLocaleString("ko-KR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+
+const sortedPackages = (lot: ShippableLotGroup) => [...lot.packages].sort((a, b) => a.seq - b.seq);
+
+const sumPackageQty = (pkgs: ShippablePackage[]) => pkgs.reduce((acc, p) => acc + (Number(p.qty) || 0), 0);
+
+const isPartiallyPicked = (lot: ShippableLotGroup, picks: PackagePicks) => {
+  if (lot.packages.length === 0) return false;
+  const pickedCount = lot.packages.filter((p) => picks.has(p.packageId)).length;
+  return pickedCount > 0 && pickedCount < lot.packages.length;
+};
+
+const DEMO_LOTS: ShippableLotGroup[] = [
+  {
+    perfId: 101,
+    productLotCode: "LOT-20261203-01",
+    workDate: "2026-12-03",
+    productItemCode: "FBR-PSF-001",
+    productItemNm: "폴리에스터 단섬유 1.5D × 38mm (고강력)",
+    packages: [
+      { packageId: 1001, packageCode: "PKG-1001", seq: 1, qty: 248.5 },
+      { packageId: 1002, packageCode: "PKG-1002", seq: 2, qty: 251.0 },
+      { packageId: 1003, packageCode: "PKG-1003", seq: 3, qty: 249.2 },
+      { packageId: 1004, packageCode: "PKG-1004", seq: 4, qty: 250.4 },
+      { packageId: 1005, packageCode: "PKG-1005", seq: 5, qty: 247.8 },
+      { packageId: 1006, packageCode: "PKG-1006", seq: 6, qty: 250.0 },
+    ],
+  },
+  {
+    perfId: 102,
+    productLotCode: "LOT-20261202-04",
+    workDate: "2026-12-02",
+    productItemCode: "FBR-PSF-002",
+    productItemNm: "재생 폴리에스터 단섬유 3.0D × 51mm",
+    packages: [
+      { packageId: 2001, packageCode: "PKG-2001", seq: 1, qty: 252.0 },
+      { packageId: 2002, packageCode: "PKG-2002", seq: 2, qty: 249.6 },
+      { packageId: 2003, packageCode: "PKG-2003", seq: 3, qty: 251.3 },
+      { packageId: 2004, packageCode: "PKG-2004", seq: 4, qty: 248.9 },
+    ],
+  },
+];
+
+export function FiberShipmentPackagePicker({
+  lots = DEMO_LOTS,
+  picks: controlledPicks,
+  onChange,
+  loading = false,
+  disabled = false,
+}: Props) {
+  const [internalPicks, setInternalPicks] = useState<PackagePicks>(() => new Set([1001, 1002]));
+  const picks = controlledPicks ?? internalPicks;
+  const handleChange = (next: PackagePicks) => {
+    if (controlledPicks === undefined) {
+      setInternalPicks(next);
+    }
+    onChange?.(next);
+  };
+
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set([101]));
+
   useEffect(() => {
-    setExpanded(new Set(lots.filter((l) => isPartiallyPicked(l, picks)).map((l) => l.perfId)))
-  }, [lots])
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      lots.forEach((l) => {
+        if (isPartiallyPicked(l, picks)) next.add(l.perfId);
+      });
+      return next;
+    });
+  }, [lots]);
 
-  const rows = lots.filter((l) => l.packages.length > 0)
-  const allIds = rows.flatMap((l) => l.packages.map((p) => p.packageId))
-  const allOn = allIds.length > 0 && allIds.every((id) => picks.has(id))
-  const someOn = allIds.some((id) => picks.has(id))
+  const rows = lots.filter((l) => l.packages.length > 0);
+  const allPackages = rows.flatMap((l) => l.packages);
+  const allIds = allPackages.map((p) => p.packageId);
+  const allOn = allIds.length > 0 && allIds.every((id) => picks.has(id));
+  const someOn = allIds.some((id) => picks.has(id));
+
+  const selectedPackages = allPackages.filter((p) => picks.has(p.packageId));
+  const totalSelectedCount = selectedPackages.length;
+  const totalSelectedWeight = sumPackageQty(selectedPackages);
+  const totalAvailableWeight = sumPackageQty(allPackages);
 
   const setMany = (ids: number[], on: boolean) => {
-    const next = new Set(picks)
-    ids.forEach((id) => (on ? next.add(id) : next.delete(id)))
-    onChange(next)
-  }
+    if (disabled) return;
+    const next = new Set(picks);
+    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+    handleChange(next);
+  };
 
   const toggleExpand = (perfId: number) =>
     setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(perfId)) next.delete(perfId)
-      else next.add(perfId)
-      return next
-    })
+      const next = new Set(prev);
+      if (next.has(perfId)) next.delete(perfId);
+      else next.add(perfId);
+      return next;
+    });
 
   return (
-    <div className="fwo-tableWrap">
-      <table className="fwo-table fsh-lotTable">
-        <thead>
-          <tr>
-            <th style={{ width: 44 }}>
-              <input
-                type="checkbox"
-                className="fsh-check"
-                aria-label="전체 선택"
-                checked={allOn}
-                ref={(el) => {
-                  if (el) el.indeterminate = someOn && !allOn
-                }}
-                disabled={disabled || allIds.length === 0}
-                onChange={(e) => setMany(allIds, e.target.checked)}
-              />
-            </th>
-            <th>제품 LOT · 작업일</th>
-            <th>제품</th>
-            <th className="is-num">고를 수 있는 포장</th>
-            <th className="is-num">고른 포장</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {loading ? (
-            <tr>
-              <td colSpan={6} className="fwo-empty">포장 목록을 불러오는 중...</td>
-            </tr>
-          ) : rows.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="fwo-empty">
-                고를 수 있는 포장이 없습니다. 이 수주는 전부 출고됐거나 다른 지시서에 들어가 있습니다.
-              </td>
-            </tr>
-          ) : (
-            rows.map((lot) => {
-              const pkgs = sortedPackages(lot)
-              const ids = pkgs.map((p) => p.packageId)
-              const sel = pkgs.filter((p) => picks.has(p.packageId))
-              const lotAll = sel.length === pkgs.length
-              const lotSome = sel.length > 0 && !lotAll
-              const open = expanded.has(lot.perfId)
+    <>
+      <div className={`fpk${disabled ? " is-disabled" : ""}`}>
+        <div className="fpk__bar">
+          <label className="fpk__all">
+            <input
+              type="checkbox"
+              className="fpk__check"
+              aria-label="전체 포장 선택"
+              checked={allOn}
+              ref={(el) => {
+                if (el) el.indeterminate = someOn && !allOn;
+              }}
+              disabled={disabled || allIds.length === 0}
+              onChange={(e) => setMany(allIds, e.target.checked)}
+            />
+            <span>전체 선택</span>
+          </label>
+
+          <p className="fpk__sum">
+            선택됨 <b>{totalSelectedCount}</b> / {allIds.length}개 · <b>{fmtKg(totalSelectedWeight)}</b> kg
+            <span className="fpk__sumTotal">/ 전체 {fmtKg(totalAvailableWeight)} kg</span>
+          </p>
+        </div>
+
+        {loading ? (
+          <p className="fpk__empty">포장 목록을 불러오는 중입니다...</p>
+        ) : rows.length === 0 ? (
+          <p className="fpk__empty">
+            출고 가능한 포장이 없습니다. 해당 수주 물량이 모두 출고되었거나 다른 출고지시서에 배정되었습니다.
+          </p>
+        ) : (
+          <ul className="fpk__list">
+            {rows.map((lot) => {
+              const pkgs = sortedPackages(lot);
+              const ids = pkgs.map((p) => p.packageId);
+              const sel = pkgs.filter((p) => picks.has(p.packageId));
+              const lotAll = sel.length === pkgs.length;
+              const lotSome = sel.length > 0 && !lotAll;
+              const open = expanded.has(lot.perfId);
+              const ratio = pkgs.length > 0 ? Math.round((sel.length / pkgs.length) * 100) : 0;
+
               return (
-                <Fragment key={lot.perfId}>
-                  <tr className={`fsh-lotRow${sel.length ? ' fsh-on' : ''}`}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        className="fsh-check"
-                        aria-label={`${lot.productLotCode} 포장 전부 선택`}
-                        checked={lotAll}
-                        ref={(el) => {
-                          if (el) el.indeterminate = lotSome
-                        }}
-                        disabled={disabled}
-                        onChange={(e) => setMany(ids, e.target.checked)}
-                      />
-                    </td>
-                    <td>
-                      <span className="fwo-code">{lot.productLotCode}</span>
-                      <span className="fwo-sub">{lot.workDate || '-'}</span>
-                    </td>
-                    <td>{lot.productItemNm || lot.productItemCode}</td>
-                    <td className="is-num">
-                      {pkgs.length}개 · {fmtKg(sumPackageQty(pkgs))} kg
-                    </td>
-                    <td className="is-num">
-                      <b>
-                        {sel.length}개 · {fmtKg(sumPackageQty(sel))} kg
-                      </b>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="fsh-linkBtn"
-                        aria-expanded={open}
-                        onClick={() => toggleExpand(lot.perfId)}
-                      >
-                        {open ? '접기' : '펼치기'}
-                      </button>
-                    </td>
-                  </tr>
+                <li key={lot.perfId} className={`fpk__lot${sel.length > 0 ? " is-on" : ""}`}>
+                  <div className="fpk__row">
+                    <input
+                      type="checkbox"
+                      className="fpk__check fpk__lotCheck"
+                      aria-label={`${lot.productLotCode} 포장 전체 선택`}
+                      checked={lotAll}
+                      ref={(el) => {
+                        if (el) el.indeterminate = lotSome;
+                      }}
+                      disabled={disabled}
+                      onChange={(e) => setMany(ids, e.target.checked)}
+                    />
+
+                    <div className="fpk__info">
+                      <span className="fpk__code">{lot.productLotCode}</span>
+                      <span className="fpk__date">{lot.workDate || "-"}</span>
+                    </div>
+
+                    <div className="fpk__product">{lot.productItemNm || lot.productItemCode}</div>
+
+                    <div className="fpk__count">
+                      <span className="fpk__countText">
+                        <b>{sel.length}</b> / {pkgs.length}개
+                      </span>
+                      <span className="fpk__meter" aria-hidden="true">
+                        <i style={{ width: `${ratio}%` }} />
+                      </span>
+                      <small>
+                        {fmtKg(sumPackageQty(sel))} / {fmtKg(sumPackageQty(pkgs))} kg
+                      </small>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="fpk__toggle"
+                      aria-expanded={open}
+                      onClick={() => toggleExpand(lot.perfId)}
+                    >
+                      <span>{open ? "접기" : "상세"}</span>
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path
+                          d="M4 6L8 10L12 6"
+                          stroke="currentColor"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+
                   {open && (
-                    <tr className="fsh-pkgRow">
-                      <td />
-                      <td colSpan={5}>
-                        <div className="fsh-pkgPick">
-                          {pkgs.map((p) => {
-                            const on = picks.has(p.packageId)
-                            return (
-                              <label key={p.packageId} className={`fsh-pkChip${on ? ' is-on' : ''}`}>
-                                <input
-                                  type="checkbox"
-                                  aria-label={`${p.packageCode} 선택`}
-                                  checked={on}
-                                  disabled={disabled}
-                                  onChange={(e) => setMany([p.packageId], e.target.checked)}
-                                />
-                                <span>
-                                  <span className="fwo-code">-{String(p.seq).padStart(2, '0')}</span>
-                                  <small>{fmtKg(p.qty)} kg</small>
-                                </span>
-                              </label>
-                            )
-                          })}
-                        </div>
-                      </td>
-                    </tr>
+                    <div className="fpk__pkgs">
+                      <div className="fpk__chips">
+                        {pkgs.map((p) => {
+                          const on = picks.has(p.packageId);
+                          return (
+                            <label key={p.packageId} className={`fpk__chip${on ? " is-on" : ""}`}>
+                              <input
+                                type="checkbox"
+                                className="fpk__chipInput"
+                                aria-label={`${p.packageCode} 선택`}
+                                checked={on}
+                                disabled={disabled}
+                                onChange={(e) => setMany([p.packageId], e.target.checked)}
+                              />
+                              <span className="fpk__chipSeq">-{String(p.seq).padStart(2, "0")}</span>
+                              <span className="fpk__chipQty">{fmtKg(p.qty)} kg</span>
+                              <span className="fpk__tick" aria-hidden="true">
+                                <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                                  <path
+                                    d="M2.5 6L5 8.5L9.5 3.5"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                </svg>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
-                </Fragment>
-              )
-            })
-          )}
-        </tbody>
-      </table>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <div style={{ padding: 24, maxWidth: 960, margin: "0 auto" }}>
+      <FiberShipmentPackagePicker />
     </div>
-  )
+  );
 }

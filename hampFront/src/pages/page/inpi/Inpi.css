@@ -935,7 +935,7 @@
   }
 }
 
-/* ── 수주 카드 ── */
+/* ── 수주 카드 (기본형: 좌측 id 영역 + 우측 KPI 3칸) ── */
 .fshOrder {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
@@ -985,45 +985,53 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* KPI 영역: 칸을 선으로 나누지 않고, 간격을 둔 독립 타일로 배치 */
 .fshOrder__kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin: 0;
+  padding: 12px;
 }
 
+/* KPI 타일: 라벨(위) → 값(아래) */
 .fshOrder__kpis > div {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 14px;
   min-width: 0;
-  padding: 20px 24px;
-}
-
-.fshOrder__kpis > div + div {
-  border-left: 1px solid var(--border);
+  min-height: 92px;
+  padding: 16px 18px;
+  background: var(--bg-subtle);
+  border-radius: 8px;
 }
 
 .fshOrder__kpis dt {
   font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
   color: var(--text-muted);
 }
 
 .fshOrder__kpis dd {
   display: flex;
   align-items: baseline;
+  align-self: start;
   gap: 4px;
   margin: 0;
   color: var(--text-heading);
   font-variant-numeric: tabular-nums;
 }
 
+/* 숫자 값 */
 .fshOrder__kpis dd b {
   font-size: 26px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
+/* 단위 */
 .fshOrder__kpis dd small {
   font-size: 13px;
   font-weight: 500;
@@ -1060,10 +1068,67 @@
 @media (max-width: 560px) {
   .fshOrder__kpis {
     grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 10px;
   }
 
-  .fshOrder__kpis > div + div {
-    border-left: 0;
-    border-top: 1px solid var(--border);
+  .fshOrder__kpis > div {
+    min-height: 0;
+    gap: 8px;
+    padding: 14px 16px;
+  }
+}
+
+/* ── 수주 카드 변형: id 영역 없이 5개 타일 ──
+   <div className="fshOrder fshOrder--cells"> 로 사용한다. (기본형 .fshOrder 는 그대로)
+   - 바깥 카드(테두리·배경)를 없애고 타일만 둔다. 이미 formCard 안에 들어가므로 카드가 겹쳐 보이지 않게 한다.
+   - InpiOutbound.css 등에 같은 이름의 옛 .fshOrder 규칙이 남아 있어도 이기도록
+     선택자를 .fshOrder.fshOrder--cells 로 한 단계 높여 둔다.
+   - 5칸 비율: 수주번호 / 거래처 / 투입원료 / LOT / 포장 */
+.fshOrder.fshOrder--cells {
+  grid-template-columns: minmax(0, 1fr);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.fshOrder.fshOrder--cells .fshOrder__kpis {
+  grid-template-columns:
+    minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  padding: 0;
+}
+
+.fshOrder.fshOrder--cells .fshOrder__kpis dd.is-code {
+  font-size: 20px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* dd 안에 들어간 보조 문구 */
+.fshOrder.fshOrder--cells .fshOrder__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+/* 900px 이하: 수주번호 타일을 윗줄 전체 폭으로, 나머지 4개는 2×2 */
+@media (max-width: 900px) {
+  .fshOrder.fshOrder--cells .fshOrder__kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fshOrder.fshOrder--cells .fshOrder__kpis > div:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 560px 이하: 1열 */
+@media (max-width: 560px) {
+  .fshOrder.fshOrder--cells .fshOrder__kpis {
+    grid-template-columns: 1fr;
   }
 }

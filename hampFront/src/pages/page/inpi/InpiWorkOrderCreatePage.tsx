@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CubeIcon, Square3Stack3DIcon } from '@heroicons/react/24/outline'
 import { UserApi, type UserOptionResponse } from '@/api/User'
 import {
   FiberSalesOrderApi,
@@ -14,6 +15,7 @@ import { CLOSED_ORDER_STATUSES, calcPct, fmtKg, getErrorMessage } from '@/utils/
 import '@/pages/layout/Layout.css'
 import '@/pages/page/inpiSales/InpiSales.css'
 import '@/pages/page/inpi/Inpi.css'
+import '@/pages/page/ioInpi/InpiOutbound.css'
 
 const LIST_PATH = '/inpi/work-orders'
 // 필수: 수주 · 예정 시작일
@@ -114,6 +116,7 @@ export function InpiWorkOrderCreatePage() {
   const bpNm = orderDetail?.bpNm ?? selectedOption?.bpNm ?? ''
   const rawItemNm = orderDetail?.rawItemNm ?? selectedOption?.rawItemNm ?? orderDetail?.rawItemCode ?? selectedOption?.rawItemCode ?? ''
   const detailLines = orderDetail?.lines ?? []
+  const allocatedTotal = detailLines.reduce((sum, line) => sum + line.allocatedInputQty, 0)
 
   const handleOrderChange = (orderCode: string) => {
     setForm((prev) => ({ ...prev, orderCode }))
@@ -187,7 +190,7 @@ export function InpiWorkOrderCreatePage() {
 
         <div className="formLayout">
           <div className="formMain">
-            {/* 1. 수주 */}
+            {/* 수주 */}
             <section className="formCard" aria-labelledby="fwo-sec-order">
               <div className="formCardHead">
                 <div>
@@ -222,39 +225,86 @@ export function InpiWorkOrderCreatePage() {
               </div>
 
               {selectedOption && (
-                <dl className="fwo-readGrid" style={{ marginTop: 16 }}>
-                  <div><dt>거래처</dt><dd>{bpNm || '-'}</dd></div>
-                  <div><dt>투입원료</dt><dd>{rawItemNm || '-'}</dd></div>
-                  <div><dt>납기</dt><dd>{isDetailLoading ? '불러오는 중...' : orderDetail?.dueDate ?? '-'}</dd></div>
-                  <div>
-                    <dt>수주 원물</dt>
-                    <dd>
-                      {isDetailLoading ? '불러오는 중...' : orderDetail ? `${fmtKg(orderDetail.requestInputQty)} kg` : '-'}
-                    </dd>
+                <div className="fshPick">
+                  <div className="fshPick__head">
+                    <span className="fshPick__tag">선택한 수주</span>
+                    <span className="fshPick__state">작업지시 미배정</span>
                   </div>
-                  <div className="is-wide">
-                    <dt>제품별 배분 (수주에서 가져옴)</dt>
-                    <dd>
-                      {isDetailLoading
-                        ? '불러오는 중...'
-                        : detailLines.length > 0 && orderDetail
-                          ? detailLines
-                              .map(
-                                (line) =>
-                                  `${line.productItemNm || line.productItemCode} ${fmtKg(line.allocatedInputQty)}kg (${calcPct(
-                                    line.allocatedInputQty,
-                                    orderDetail.requestInputQty,
-                                  )}%)`,
-                              )
-                              .join(' / ')
-                          : '-'}
-                    </dd>
+
+                  <dl className="fshPick__meta">
+                    <div className="fshPick__cell">
+                      <dt>수주번호</dt>
+                      <dd className="is-strong">{selectedOption.orderCode}</dd>
+                    </div>
+                    <div className="fshPick__cell">
+                      <dt>거래처</dt>
+                      <dd className="is-strong">{bpNm || '-'}</dd>
+                    </div>
+                    <div className="fshPick__cell">
+                      <dt>투입원료</dt>
+                      <dd className="is-strong">{rawItemNm || '-'}</dd>
+                    </div>
+
+                    <div className="fshPick__cell">
+                      <dt>납기 예정일</dt>
+                      <dd className="is-strong">{isDetailLoading ? '불러오는 중...' : orderDetail?.dueDate ?? '-'}</dd>
+                    </div>
+                    <div className="fshPick__cell">
+                      <dt>작업지시</dt>
+                      <dd className="is-sub">등록 시 발급</dd>
+                    </div>
+                    <div className="fshPick__cell">
+                      <dt>담당자</dt>
+                      <dd className="is-sub">
+                        {selectedManager ? selectedManager.userNm ?? selectedManager.userId : '미지정'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="fshStats">
+                    <div className="fshStat">
+                      <div className="fshStat__head">
+                        <span>수주 원물</span>
+                        <Square3Stack3DIcon className="fshStat__icon" aria-hidden="true" />
+                      </div>
+                      <div className="fshStat__value">
+                        <b>{isDetailLoading ? '…' : orderDetail ? fmtKg(orderDetail.requestInputQty) : '-'}</b>
+                        <small>kg</small>
+                      </div>
+                      <p className="fshStat__sub">작업지시로 투입할 원물</p>
+                    </div>
+
+                    <div className="fshStat is-accent">
+                      <div className="fshStat__head">
+                        <span>제품별 배분</span>
+                        <CubeIcon className="fshStat__icon" aria-hidden="true" />
+                      </div>
+                      <div className="fshStat__value">
+                        <b>{isDetailLoading ? '…' : String(detailLines.length).padStart(2, '0')}</b>
+                        <small>개</small>
+                      </div>
+                      <p className="fshStat__sub">
+                        {isDetailLoading
+                          ? '불러오는 중...'
+                          : detailLines.length > 0 && orderDetail
+                            ? detailLines
+                                .map(
+                                  (line) =>
+                                    `${line.productItemNm || line.productItemCode} ${fmtKg(line.allocatedInputQty)}kg (${calcPct(
+                                      line.allocatedInputQty,
+                                      orderDetail.requestInputQty,
+                                    )}%)`,
+                                )
+                                .join(' / ')
+                            : `배분 원물 ${fmtKg(allocatedTotal)} kg`}
+                      </p>
+                    </div>
                   </div>
-                </dl>
+                </div>
               )}
             </section>
 
-            {/* 2. 지시 내용 */}
+            {/* 지시 내용 */}
             <section className="formCard" aria-labelledby="fwo-sec-plan">
               <div className="formCardHead">
                 <div>
