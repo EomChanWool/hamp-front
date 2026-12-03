@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import Barcode from "react-barcode";
+import { CubeIcon, Square3Stack3DIcon } from "@heroicons/react/24/outline";
 import { Badge } from "@/components/common/Badge";
 import Spinner from "@/components/common/Spinner";
 import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
@@ -517,39 +518,70 @@ export function InpiOutboundManageDetailPage() {
                   <p className="formCardDesc">수주는 바꿀 수 없습니다. 다른 수주면 지시서를 새로 등록합니다.</p>
                 </div>
               </div>
-              <div className="fshOrder">
-                <div className="fshOrder__id">
-                  <div className="fshOrder__item">
-                    <span className="fshOrder__label">수주번호</span>
-                    <strong className="fshOrder__code">{s.orderCode}</strong>
-                  </div>
-                  <div className="fshOrder__item">
-                    <span className="fshOrder__label">거래처</span>
-                    <strong className="fshOrder__name">{s.bpNm || "-"}</strong>
-                    <span className="fshOrder__sub">{s.bpCode || "-"}</span>
-                  </div>
+
+              <div className="fshPick">
+                <div className="fshPick__head">
+                  <span className="fshPick__tag">출고지시서 {s.shipId}</span>
+                  <Badge tone={FIBER_SHIP_STATUS_TONE[status] ?? "muted"}>
+                    {FIBER_SHIP_STATUS_LABEL[status] ?? status}
+                  </Badge>
                 </div>
 
-                <dl className="fshOrder__kpis">
-                  <div>
-                    <dt>포장</dt>
-                    <dd>
-                      <b>{s.lineCount ?? pkgTotal}</b>
-                      <small>개</small>
-                    </dd>
+                <dl className="fshPick__meta">
+                  <div className="fshPick__cell">
+                    <dt>수주번호</dt>
+                    <dd className="is-strong">{s.orderCode}</dd>
                   </div>
-                  <div>
-                    <dt>출고 중량</dt>
-                    <dd>
-                      <b>{fmtKg(s.totalShipQty)}</b>
-                      <small>kg</small>
-                    </dd>
+                  <div className="fshPick__cell">
+                    <dt>거래처</dt>
+                    <dd className="is-strong">{s.bpNm || "-"}</dd>
                   </div>
-                  <div>
+                  <div className="fshPick__cell">
+                    <dt>출고 예정일</dt>
+                    <dd className="is-strong">{s.shipDate || "-"}</dd>
+                  </div>
+
+                  <div className="fshPick__cell">
+                    <dt>출고 담당자</dt>
+                    <dd className="is-sub">{s.managerNm || s.managerId || "미지정"}</dd>
+                  </div>
+                  <div className="fshPick__cell">
                     <dt>검수 마감</dt>
-                    <dd className="is-date">{s.scannedAt ? formatDateTime(s.scannedAt) : "-"}</dd>
+                    <dd className="is-sub">{s.scannedAt ? formatDateTime(s.scannedAt) : "-"}</dd>
+                  </div>
+                  <div className="fshPick__cell">
+                    <dt>출고 일시</dt>
+                    <dd className="is-sub">{s.shippedAt ? formatDateTime(s.shippedAt) : "-"}</dd>
                   </div>
                 </dl>
+
+                <div className="fshStats">
+                  <div className="fshStat">
+                    <div className="fshStat__head">
+                      <span>출고 중량</span>
+                      <Square3Stack3DIcon className="fshStat__icon" aria-hidden="true" />
+                    </div>
+                    <div className="fshStat__value">
+                      <b>{fmtKg(s.totalShipQty)}</b>
+                      <small>kg</small>
+                    </div>
+                    <p className="fshStat__sub">포장 무게 합계</p>
+                  </div>
+
+                  <div className="fshStat is-accent">
+                    <div className="fshStat__head">
+                      <span>실린 포장</span>
+                      <CubeIcon className="fshStat__icon" aria-hidden="true" />
+                    </div>
+                    <div className="fshStat__value">
+                      <b>{String(s.lineCount ?? pkgTotal).padStart(2, "0")}</b>
+                      <small>개</small>
+                    </div>
+                    <p className="fshStat__sub">
+                      {showCheck ? `현장 확인 ${pkgChecked} / ${pkgTotal}` : "현장 검수 전"}
+                    </p>
+                  </div>
+                </div>
               </div>
             </section>
 
