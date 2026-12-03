@@ -7,7 +7,7 @@ import {
   type FiberInputReceiptResponse,
   type FiberWorkInputScanResponse,
   type FiberWorkOrderDetailResponse,
-} from '@/api/FiberWorkOrder'
+} from '@/api/inpi/FiberWorkOrder'
 import {
   FiberWorkPerformanceApi,
   type FiberWorkPerformanceResponse,

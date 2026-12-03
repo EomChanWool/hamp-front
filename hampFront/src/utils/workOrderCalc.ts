@@ -59,6 +59,39 @@ export interface ParkInfo {
   dry: number;
 }
 
+type ParkPreview = NonNullable<InstructQtyPreviewResponse["park"]>;
+
+const isNum = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+
+/** 서버가 내려준 PARK 라인 투입량 합계 (①=ratioKept / ②=targetYieldKept). 값이 하나라도 없으면 null */
+const serverParkLineSum = (park: ParkPreview, m: "A" | "B"): number | null => {
+  const ls = park.lines;
+  if (!ls || ls.length === 0) return null;
+  let sum = 0;
+  for (const l of ls) {
+    const v = m === "A" ? l.ratioKeptQty : l.targetYieldKeptQty;
+    if (!isNum(v)) return null;
+    sum += v;
+  }
+  return round1(sum);
+};
+
+/**
+ * ①/② 방식의 서버 헴프박 발생량 / 건조 후 공급량(PARK 풀)
+ * - 서버 미리보기의 건조헴프박(ratioKeptDryQty 등)과 작업지시 저장 시 서버 검증 풀이
+ *   반올림 차이로 0.1 어긋나는 경우가 있다 (예: 미리보기 204.2 / 저장 검증 204.1).
+ *   서버가 같이 내려준 PARK 라인 투입량 합계(132.7 + 71.4 = 204.1)는 저장 검증을 통과하는 값이므로
+ *   풀은 둘 중 작은 값으로 잡는다. → 프론트가 풀을 204.2 로 보고 라인 값을 키워 보내는 일을 막는다.
+ */
+export function serverParkInfo(park: ParkPreview | null | undefined, m: "A" | "B"): ParkInfo | null {
+  if (!park) return null;
+  const byproduct = m === "A" ? park.ratioKeptByproductQty : park.targetYieldKeptByproductQty;
+  const dry = m === "A" ? park.ratioKeptDryQty : park.targetYieldKeptDryQty;
+  if (!isNum(byproduct) || !isNum(dry)) return null;
+  const lineSum = serverParkLineSum(park, m);
+  return { byproduct, dry: lineSum != null ? Math.min(dry, lineSum) : dry };
+}
+
 /** 오일 투입량(탈피씨드) → 헴프박 발생량 / 건조 후 공급량 */
 export function calcParkFromOil(
   oilQty: number,
@@ -69,9 +102,9 @@ export function calcParkFromOil(
   const dryRate = park?.dryYieldPercent;
   if (!oilPreview || !park || bp == null || dryRate == null) return null;
 
+  // 오일 투입량이 ①/② 서버 값과 같으면 서버 풀(저장 검증과 맞춘 값)을 그대로 쓴다
   const matched = matchServerQty(oilPreview, oilQty);
-  if (matched === "A") return { byproduct: park.ratioKeptByproductQty, dry: park.ratioKeptDryQty };
-  if (matched === "B") return { byproduct: park.targetYieldKeptByproductQty, dry: park.targetYieldKeptDryQty };
+  if (matched) return serverParkInfo(park, matched);
 
   const byproduct = round1((oilQty * bp) / 100); // 건조 전 헴프박 발생량
   return { byproduct, dry: round1((byproduct * dryRate) / 100) }; // 건조 후 = PARK 그룹 투입 가능 풀
