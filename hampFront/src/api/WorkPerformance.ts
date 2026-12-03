@@ -5,7 +5,7 @@ import type { ApiResponsePageWorkOrderResponse, MaterialIoType } from '@/api/Wor
 
 /**
  * 생산 실적 API (WorkPerformance)
- * - 태블릿 작업자 화면에서 쓰는 /work-performances/** 엔드포인트 모음
+ * - 태블릿 작업자 화면 / 포장구역 PC 화면에서 쓰는 /work-performances/** 엔드포인트 모음
  * - 작업지시 자체(등록/수정/조회/집계/스캔)는 WorkOrder.ts 에서 관리한다
  */
 
@@ -108,6 +108,39 @@ export interface WorkOrderProductionLineResponse {
     finalQty: number | null;
 }
 
+// ── 산출 입력 대기(finish-ready) 응답 모델 ─────────────────────────────────────────
+// GET /work-performances/finish-ready
+// GET /work-performances/finish-ready/stream (SSE)
+// 포장구역 PC 화면에서 최종공정 산출 입력 대기 목록을 그릴 때 쓴다
+
+/** 산출 입력 대기 라인 한 건 (최종공정만) */
+export interface FinishReadyLineResponse {
+    /** 작업지시 라인 ID */
+    workOrderLineId: number;
+    /** 작업지시 번호 */
+    workId: string;
+    /** 수주 번호 */
+    orderCode: string;
+    /** 산출 예정 품목코드 */
+    itemCode: string;
+    /** 산출 예정 품목명 */
+    itemNm: string;
+    /** 단위 */
+    unit: string;
+    /** 최종공정 코드 */
+    operCode: string;
+    /** 최종공정명 */
+    operNm: string;
+    /** 이 공정에 정의된 산출(OUT) 자재 목록 - 입력 화면이 그대로 입력폼으로 씀 */
+    requiredMaterials: ItemOptionResponse[];
+    /** 대기 시작 시각 (직전 자재공정이 끝난 시각, 자재공정이 이 하나뿐이면 null) */
+    waitingSince: string | null;
+    /** 작업지시 담당자 ID */
+    managerId: string;
+    /** 작업지시 담당자명 */
+    managerNm: string;
+}
+
 // ── API 최종 응답 타입 ────────────────────────────────────────────────────────
 
 /** 작업지시 생산라인 현황 조회 API 최종 응답 타입 */
@@ -116,8 +149,33 @@ export type ApiResponseListWorkOrderProductionLineResponse = ApiResponse<WorkOrd
 /** 작업지시 라인 공정 진행 상태 조회 API 최종 응답 타입 */
 export type ApiResponseWorkOrderPerformanceStatusResponse = ApiResponse<WorkOrderPerformanceStatusResponse>;
 
+/** 산출 입력 대기 목록 조회 API 최종 응답 타입 (SSE 이벤트 payload 도 동일) */
+export type ApiResponseListFinishReadyLineResponse = ApiResponse<FinishReadyLineResponse[]>;
+
 /** 공정 시작/종료 확정 API 최종 응답 타입 (data 없음) */
 export type ApiResponseVoid = ApiResponse<null>;
+
+// ── SSE 구독 옵션 ─────────────────────────────────────────────────────────────
+
+export interface FinishReadyStreamHandlers {
+    /** 목록이 바뀔 때마다 전체 목록을 받는다 */
+    onData: (list: FinishReadyLineResponse[]) => void;
+    /** 연결 오류 (EventSource 는 기본적으로 자동 재연결을 시도한다) */
+    onError?: (e: Event) => void;
+    /** 연결 성공 */
+    onOpen?: () => void;
+    /**
+     * 서버가 SseEmitter.event().name(...) 으로 이름 붙인 이벤트를 보내는 경우 그 이름
+     * - 지정하지 않으면 기본 'message' 이벤트만 받는다
+     */
+    eventName?: string;
+}
+
+/** apiClient 의 baseURL 을 붙인 SSE 접속 URL 생성 */
+const buildStreamUrl = (path: string): string => {
+    const base = (apiClient.defaults.baseURL ?? '').replace(/\/+$/, '');
+    return `${base}${path}`;
+};
 
 // ── 생산 실적 API 함수 ────────────────────────────────────────────────────────
 
@@ -158,6 +216,56 @@ export const WorkPerformanceApi = {
     },
 
     /**
+     * 산출 입력 대기 목록 조회 (포장구역 PC 화면용, 최종공정만)
+     * GET /work-performances/finish-ready
+     * - 화면 최초 진입 시 한 번 불러오고, 이후 변경은 subscribeFinishReady 로 받는다
+     */
+    getFinishReadyList: async (): Promise<ApiResponseListFinishReadyLineResponse> => {
+        const res = await apiClient.get('/work-performances/finish-ready');
+        return res.data;
+    },
+
+    /**
+     * 산출 입력 대기 목록 변경 구독 (SSE, 포장구역 PC 화면용)
+     * GET /work-performances/finish-ready/stream
+     * - 이벤트마다 ApiResponse<FinishReadyLineResponse[]> 형태의 전체 목록이 온다
+     * - 반환값(해제 함수)을 컴포넌트 unmount 시 반드시 호출할 것
+     *
+     * 사용 예)
+     *   useEffect(() => {
+     *       const unsubscribe = WorkPerformanceApi.subscribeFinishReady({ onData: setList });
+     *       return unsubscribe;
+     *   }, []);
+     */
+    subscribeFinishReady: (handlers: FinishReadyStreamHandlers): (() => void) => {
+        const { onData, onError, onOpen, eventName } = handlers;
+        const es = new EventSource(buildStreamUrl('/work-performances/finish-ready/stream'), {
+            withCredentials: true,
+        });
+
+        const handleMessage = (e: MessageEvent<string>) => {
+            try {
+                const parsed = JSON.parse(e.data) as ApiResponseListFinishReadyLineResponse | FinishReadyLineResponse[];
+                // 응답 래퍼(ApiResponse)로 오든 배열 그대로 오든 처리
+                const list = Array.isArray(parsed) ? parsed : (parsed?.data ?? []);
+                onData(list);
+            } catch (err) {
+                console.error('[finish-ready/stream] 이벤트 파싱 실패', err, e.data);
+            }
+        };
+
+        const type = eventName ?? 'message';
+        es.addEventListener(type, handleMessage as EventListener);
+        if (onOpen) es.onopen = () => onOpen();
+        if (onError) es.onerror = (e) => onError(e);
+
+        return () => {
+            es.removeEventListener(type, handleMessage as EventListener);
+            es.close();
+        };
+    },
+
+    /**
      * 공정 시작 확정 (투입수량 등록)
      * POST /work-performances/performance/start
      */
@@ -169,6 +277,7 @@ export const WorkPerformanceApi = {
     /**
      * 공정 종료 확정
      * POST /work-performances/performance/finish
+     * - 포장구역 PC 화면의 산출 입력도 이 API 로 확정한다 (FinishReadyLineResponse 의 workOrderLineId, operCode 사용)
      */
     finishPerformance: async (data: WorkOrderPerformanceFinishRequest): Promise<ApiResponseVoid> => {
         const res = await apiClient.post('/work-performances/performance/finish', data);

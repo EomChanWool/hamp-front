@@ -873,3 +873,8 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* 포장대기 카드는 태블릿에서 누를 수 없지만 진행 상태라 흐리게 하지 않는다 */
+.woLineCard--PACK:disabled {
+  background: rgba(168, 85, 247, 0.05);
+}
