@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import Barcode from 'react-barcode'
+import { CubeIcon, Square3Stack3DIcon } from '@heroicons/react/24/outline'
 import { Badge } from '@/components/common/Badge'
 import Spinner from '@/components/common/Spinner'
 import { SelectBox, type SelectBoxOption } from '@/components/common/SelectBox'
@@ -28,6 +29,7 @@ import {
 import '@/pages/layout/Layout.css'
 import '@/pages/page/inpiSales/InpiSales.css'
 import '@/pages/page/inpi/Inpi.css'
+import '@/pages/page/ioInpi/InpiOutbound.css'
 
 const LIST_PATH = '/inpi/work-orders'
 
@@ -250,6 +252,7 @@ export function InpiWorkOrderDetailPage() {
   const perfCount = wo.performanceCount ?? 0
   const editable = canEditWo(status)
   const receivedQty = receipts.reduce((sum, r) => sum + r.receiptQty, 0)
+  const allocatedTotal = products.reduce((sum, p) => sum + p.allocatedQty, 0)
 
   const handleSave = () => {
     if (!form.workDate) {
@@ -393,39 +396,66 @@ export function InpiWorkOrderDetailPage() {
                   </p>
                 </div>
               </div>
-              <div className="fshOrder">
-                <div className="fshOrder__id">
-                  <div className="fshOrder__item">
-                    <span className="fshOrder__label">수주번호</span>
-                    <strong className="fshOrder__code">{wo.orderCode}</strong>
-                  </div>
-                  <div className="fshOrder__item">
-                    <span className="fshOrder__label">거래처</span>
-                    <strong className="fshOrder__name">{wo.bpNm || '-'}</strong>
-                    <span className="fshOrder__sub">납기 {wo.dueDate || '-'}</span>
-                  </div>
+
+              <div className="fshPick">
+                <div className="fshPick__head">
+                  <span className="fshPick__tag">작업지시 {wo.workId}</span>
+                  <Badge tone={FIBER_WO_STATUS_TONE[status] ?? 'muted'}>{FIBER_WO_STATUS_LABEL[status] ?? status}</Badge>
                 </div>
 
-                <dl className="fshOrder__kpis">
-                  <div>
+                <dl className="fshPick__meta">
+                  <div className="fshPick__cell">
+                    <dt>수주번호</dt>
+                    <dd className="is-strong">{wo.orderCode}</dd>
+                  </div>
+                  <div className="fshPick__cell">
+                    <dt>거래처</dt>
+                    <dd className="is-strong">{wo.bpNm || '-'}</dd>
+                  </div>
+                  <div className="fshPick__cell">
                     <dt>투입원료</dt>
-                    <dd className="is-text">{wo.rawItemNm || wo.rawItemCode}</dd>
+                    <dd className="is-strong">{wo.rawItemNm || wo.rawItemCode || '-'}</dd>
                   </div>
-                  <div>
+
+                  <div className="fshPick__cell">
+                    <dt>납기 예정일</dt>
+                    <dd className="is-strong">{wo.dueDate || '-'}</dd>
+                  </div>
+                  <div className="fshPick__cell">
                     <dt>수주 원물</dt>
-                    <dd>
-                      <b>{fmtKg(wo.requestInputQty)}</b>
-                      <small>kg</small>
-                    </dd>
+                    <dd className="is-strong">{fmtKg(wo.requestInputQty)} kg</dd>
                   </div>
-                  <div>
-                    <dt>입고 LOT</dt>
-                    <dd>
-                      <b>{receipts.length}</b>
-                      <small>건 · {fmtKg(receivedQty)} kg</small>
-                    </dd>
+                  <div className="fshPick__cell">
+                    <dt>담당자</dt>
+                    <dd className="is-sub">{wo.managerNm || wo.managerId || '미지정'}</dd>
                   </div>
                 </dl>
+
+                <div className="fshStats">
+                  <div className="fshStat">
+                    <div className="fshStat__head">
+                      <span>입고 LOT</span>
+                      <Square3Stack3DIcon className="fshStat__icon" aria-hidden="true" />
+                    </div>
+                    <div className="fshStat__value">
+                      <b>{String(receipts.length).padStart(2, '0')}</b>
+                      <small>건</small>
+                    </div>
+                    <p className="fshStat__sub">총 {fmtKg(receivedQty)} kg 입고</p>
+                  </div>
+
+                  <div className="fshStat is-accent">
+                    <div className="fshStat__head">
+                      <span>배분 제품</span>
+                      <CubeIcon className="fshStat__icon" aria-hidden="true" />
+                    </div>
+                    <div className="fshStat__value">
+                      <b>{String(products.length).padStart(2, '0')}</b>
+                      <small>개</small>
+                    </div>
+                    <p className="fshStat__sub">배분 원물 {fmtKg(allocatedTotal)} kg</p>
+                  </div>
+                </div>
               </div>
             </section>
 

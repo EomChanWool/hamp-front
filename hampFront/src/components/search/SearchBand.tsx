@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { AdjustmentsHorizontalIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import { CheckIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
+import { AdjustmentsHorizontalIcon, MagnifyingGlassIcon } from "@heroicons/react/20/solid";
+import { ArrowPathIcon, CheckIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
 import "./SearchBand.css";
 
 /* =========================================================
@@ -12,7 +12,7 @@ type BaseField = {
   isPrimary?: boolean;
 };
 
-// 텍스트 입력 필드
+// 텍스트 입력 필드 (모두 상단 통합 검색으로 합쳐진다)
 type SearchInputField = BaseField & {
   type: "input";
   label: string;
@@ -69,7 +69,7 @@ type SearchSelectProps = {
   selectRef: RefObject<HTMLSelectElement | null>;
   options: { value: string; label: string }[];
   resetKey: number;
-  // 위치별로 폭 등을 다르게 줄 때 쓰는 추가 클래스 (예: "topSelectField", "scopeField")
+  // 위치별로 폭 등을 다르게 줄 때 쓰는 추가 클래스 (예: "topSelectField")
   className?: string;
   onChange?: (value: string) => void;
 };
@@ -280,9 +280,6 @@ function SearchSelect({ label, selectRef, options, resetKey, className, onChange
    상수 / 유틸
    ========================================================= */
 
-// 통합 검색(검색조건 select + 검색어)에 쓰이는 input 필드의 최대 개수
-const SCOPE_LIMIT = 2;
-
 // 날짜 빠른 선택 버튼 목록
 const QUICK_RANGES = [
   { key: "today", label: "오늘" },
@@ -323,12 +320,12 @@ const getQuickRangeStart = (key: QuickRangeKey, today: Date) => {
   return new Date(today);
 };
 
-// 통합 검색(검색조건 select + 검색어)에 사용되는 input 필드 (최대 SCOPE_LIMIT개)
+// 통합 검색에 쓰이는 input 필드: 모든 input 필드가 대상이다. (개수 제한 없음)
 const getScopeFields = (fields: SearchField[]) =>
-  fields.filter((field): field is SearchInputField => field.type === "input").slice(0, SCOPE_LIMIT);
+  fields.filter((field): field is SearchInputField => field.type === "input");
 
 // input이 하나도 없을 때, 상단 행의 빈 자리를 채울 select (개수 제한 없음)
-// → 이 select들은 상세검색 패널이 아니라 상단 행에 노출된다.
+// → 이 select들은 필터 패널이 아니라 상단 행에 노출된다.
 const getTopSelects = (fields: SearchField[]) => {
   const hasInput = fields.some((field) => field.type === "input");
   if (hasInput) return [];
@@ -362,28 +359,24 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
 
   /* ---------- 레이아웃 분류 ---------- */
 
-  const scopeFields = getScopeFields(fields);
+  const scopeFields = getScopeFields(fields); // 모든 input → 통합 검색
   const topSelects = getTopSelects(fields); // input이 없을 때 상단 행에 올라가는 select
-  const unified = scopeFields.length > 1; // input 2개 이상 → 통합 검색
+  const unified = scopeFields.length > 1; // input 2개 이상 → 통합 검색(검색 조건 select는 필터 패널 맨 앞)
   const single = scopeFields.length === 1 ? scopeFields[0] : null; // input 1개 → 단일 검색어
   // 상단 키워드 행 표시 여부 (input 또는 상단 select가 있을 때)
   const hasKeywordRow = scopeFields.length > 0 || topSelects.length > 0;
 
-  // 상세검색 패널에 들어가는 필드:
-  // 상단으로 올라가지 않은 select + (통합검색에 쓰이지 않은) 보조 input
-  const panelFields = fields.filter(
-    (field) =>
-      (field.type === "select" && !topSelects.includes(field)) ||
-      (field.type === "input" && !scopeFields.includes(field)),
-  );
-  // 날짜(기간 / 단일 날짜)는 퀵 버튼이 많아 항상 상세검색 패널에 둔다.
+  // 필터 패널에 들어가는 필드: 상단으로 올라가지 않은 select(카테고리)
+  const panelFields = fields.filter((field) => field.type === "select" && !topSelects.includes(field));
+  // 날짜(기간 / 단일 날짜)도 필터 패널에 둔다.
   const dateFields = fields.filter((field) => field.type === "date" || field.type === "single-date");
-  const hasFilters = panelFields.length + dateFields.length > 0;
+  // 통합 검색의 "검색 조건" select도 필터 패널에 들어가므로 패널이 필요하다.
+  const hasFilters = unified || panelFields.length + dateFields.length > 0;
 
   // 상단 행에 올릴 게 전혀 없고 패널 필드만 있는 경우 → 패널을 항상 펼침
   const filterOnly = !hasKeywordRow && hasFilters;
 
-  // 상세검색 패널 안(select / 보조 input / 날짜)에 값이 채워져 있는지 여부
+  // 필터 패널 안(select / 날짜)에 값이 채워져 있는지 여부
   // → 목록으로 돌아왔을 때 접힌 패널 속에 조건이 숨지 않도록 자동으로 펼친다.
   const hasActiveDetailFilter = [...panelFields, ...dateFields].some((field) => getFieldValues(field).some((v) => !!v));
 
@@ -466,12 +459,15 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
       if (keywordRef.current) {
         keywordRef.current.value = currentScopeFields[scopeIndex]?.value ?? "";
       }
+
+      // 첫 번째가 아닌 조건이 선택된 상태면, 접힌 패널 속에 조건이 숨지 않도록 펼친다.
+      if (scopeIndex > 0) setExpanded(true);
     }
 
     // 3) SearchSelect(커스텀 select)가 native select 값을 다시 읽어 표시 라벨을 갱신하도록 신호
     setResetKey((prev) => prev + 1);
 
-    // 4) 상세검색 패널 안에 값이 있으면 펼친다. (접는 동작은 사용자가 직접)
+    // 4) 필터 패널 안에 값이 있으면 펼친다. (접는 동작은 사용자가 직접)
     //    상단 행에 노출된 필드(검색어 / 상단 select)는 패널과 무관하므로 제외
     //    filterOnly 모드에서는 isExpanded가 항상 true라 영향 없음
     const hasDetailValue = currentFields.some(
@@ -570,24 +566,16 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
       );
     }
 
-    // input / single-date / date 공통 라벨 래퍼
+    // input 필드는 모두 상단 통합 검색에서 처리하므로 여기서는 렌더링하지 않는다.
+    if (field.type === "input") return null;
+
+    // single-date / date 공통 라벨 래퍼
     const fieldLabel = (
       <label
         key={`${field.label}-${index}`}
         className={["searchField", field.type === "date" ? "dateRangeField" : ""].filter(Boolean).join(" ")}
       >
         <p>{field.label}</p>
-
-        {field.type === "input" && (
-          <input
-            ref={field.ref}
-            type="text"
-            defaultValue=""
-            name={field.name}
-            placeholder={field.placeholder ?? `${field.label} 입력`}
-            onKeyDown={handleInputKeyDown}
-          />
-        )}
 
         {field.type === "single-date" && (
           <input ref={field.ref} type="date" defaultValue="" name={field.name} onKeyDown={handleInputKeyDown} />
@@ -638,31 +626,36 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
     );
   };
 
-  /* ---------- 액션 버튼 (상세검색 / 초기화 / 조회) ---------- */
+  /* ---------- 액션 영역 (필터 버튼 / 조회) ---------- */
 
-  // 일반 모드: 키워드 행 오른쪽에 배치
-  // filterOnly 모드: 필터 패널 맨 끝에 배치
-  const actions = (
+  // 초기화는 기본적으로 필터 패널 안에 둔다.
+  // 필터 패널이 없거나(필터 없음) 패널이 항상 열려 있는(filterOnly) 경우에는 이 영역에 함께 둔다.
+  const resetInActions = !!onReset && (!hasFilters || filterOnly);
+
+  // 일반 모드: 키워드 행 오른쪽에 배치 / filterOnly 모드: 필터 패널 맨 끝에 배치
+  const renderActions = () => (
     <div className="searchHeaderActions">
+      {resetInActions && (
+        <button type="button" className="textButton resetButton" onClick={handleReset}>
+          <ArrowPathIcon />
+          <span>초기화</span>
+        </button>
+      )}
+
+      {/* filterOnly에서는 항상 펼쳐져 있으므로 필터 버튼을 숨긴다 */}
       {hasFilters && !filterOnly && (
         <button
           type="button"
-          className="iconButton detailToggle"
-          title="상세검색"
+          className="filterButton"
           aria-expanded={expanded}
           aria-controls={panelId}
           onClick={() => setExpanded((prev) => !prev)}
         >
           <AdjustmentsHorizontalIcon />
-          <span className="btnLabel">상세검색</span>
+          <span>필터</span>
         </button>
       )}
-      {onReset && (
-        <button type="button" className="iconButton resetButton" title="초기화" onClick={handleReset}>
-          <XMarkIcon />
-          <span className="btnLabel">초기화</span>
-        </button>
-      )}
+
       <button type="button" className="primaryButton" onClick={handleSearch}>
         <span>조회</span>
       </button>
@@ -674,29 +667,14 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
   return (
     <section className="searchBand">
       {hasKeywordRow && (
-        <div
-          className={["searchKeywordRow", topSelects.length > 0 ? "selectsOnly" : "", unified ? "hasScope" : ""]
-            .filter(Boolean)
-            .join(" ")}
-        >
+        <div className={["searchKeywordRow", topSelects.length > 0 ? "selectsOnly" : ""].filter(Boolean).join(" ")}>
           {/* input 없이 select만 있는 경우: 라벨이 보이는 일반 필드 */}
           {topSelects.map((field, index) => renderField(field, index, "topSelectField"))}
 
-          {/* 통합 모드: 바 왼쪽 끝에 붙는 검색 조건 애드온 */}
-          {unified && (
-            <SearchSelect
-              label="검색 조건"
-              selectRef={scopeRef}
-              options={scopeOptions}
-              resetKey={resetKey}
-              className="scopeField"
-            />
-          )}
-
-          {/* 돋보기는 입력창 바로 앞 */}
+          {/* 돋보기 */}
           {scopeFields.length > 0 && <MagnifyingGlassIcon className="searchLeadIcon" aria-hidden="true" />}
 
-          {/* 검색어 input: 단일 모드면 해당 필드의 ref를 그대로 사용 */}
+          {/* 통합 검색어 input: 단일 모드면 해당 필드의 ref를 그대로 사용 */}
           {scopeFields.length > 0 && (
             <label className="searchField keywordField">
               <p>{single ? single.label : "검색어"}</p>
@@ -724,25 +702,38 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
               />
             ))}
 
-          {actions}
+          {/* 필터 버튼 / 조회 */}
+          {renderActions()}
         </div>
       )}
 
-      {/* 필터 패널 (select / 보조 input / 날짜) */}
+      {/* 필터 패널 ([검색 조건] / 카테고리 select / 날짜): 필터 버튼으로 펼침 */}
       {hasFilters && (
         <div
           id={panelId}
           className={["searchFilterPanel", filterOnly ? "filterOnly" : ""].filter(Boolean).join(" ")}
           hidden={!isExpanded}
         >
+          {/* 통합 검색의 검색 조건: 패널 맨 앞, 다른 셀렉트와 같은 스타일 */}
+          {unified && (
+            <SearchSelect label="검색 조건" selectRef={scopeRef} options={scopeOptions} resetKey={resetKey} />
+          )}
+
           {panelFields.map((field, index) => renderField(field, index))}
 
           {dateFields.length > 0 && (
             <div className="searchDateGroup">{dateFields.map((field, index) => renderField(field, index))}</div>
           )}
 
-          {/* filterOnly: 키워드 행이 없으므로 버튼을 패널 끝에 배치 */}
-          {filterOnly && actions}
+          {/* filterOnly: 키워드 행이 없으므로 버튼을 패널 끝에 배치 / 그 외: 초기화만 패널 끝에 */}
+          {filterOnly
+            ? renderActions()
+            : onReset && (
+                <button type="button" className="textButton resetButton panelReset" onClick={handleReset}>
+                  <ArrowPathIcon />
+                  <span>초기화</span>
+                </button>
+              )}
         </div>
       )}
     </section>

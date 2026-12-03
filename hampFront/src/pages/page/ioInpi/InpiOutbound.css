@@ -596,3 +596,190 @@
     border-top: 1px solid var(--border);
   }
 }
+
+/* ── 섹션 번호 ── */
+.fshNo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 1px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 수주 선택 요약: 읽기 전용 패널 (메타 + 통계 카드) ── */
+.fshPick {
+  margin-top: 20px;
+  display: grid;
+  gap: 20px;
+  padding: 20px 24px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fshPick__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fshPick__tag {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.fshPick__state {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--good-fg, #1b7a52);
+  background: color-mix(in srgb, var(--good-fg, #1b7a52) 14%, transparent);
+}
+
+.fshPick__meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 32px;
+  margin: 0;
+}
+
+.fshPick__cell {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fshPick__cell:nth-child(-n + 3) {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.fshPick__cell:nth-child(n + 4) {
+  padding-top: 16px;
+}
+
+.fshPick__cell dt {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.fshPick__cell dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fshPick__cell dd.is-strong {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.fshPick__cell dt.is-sub,
+.fshPick__cell dd.is-sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* 통계 카드 */
+.fshStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fshStat {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.fshStat__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.fshStat__icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.fshStat__value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fshStat__value b {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-heading);
+}
+
+.fshStat__value small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.fshStat__sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 포장 카드 강조 (기존 primary 변수 사용) */
+.fshStat.is-accent {
+  border-color: var(--primary, #57d3a1);
+}
+
+.fshStat.is-accent .fshStat__icon,
+.fshStat.is-accent .fshStat__value b {
+  color: var(--primary, #57d3a1);
+}
+
+@media (max-width: 640px) {
+  .fshPick {
+    padding: 16px;
+  }
+
+  .fshPick__meta {
+    grid-template-columns: 1fr;
+  }
+
+  .fshPick__cell:nth-child(n) {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .fshStats {
+    grid-template-columns: 1fr;
+  }
+}
