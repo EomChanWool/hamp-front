@@ -8,6 +8,7 @@ import { SearchBand, type SearchField } from '@components/search/SearchBand'
 import { CusTable } from '@components/table/CusTable'
 import { CusPagination } from '@components/table/CusPagination'
 import type { StatusTone } from '@/types'
+import { FoodFinishEntryPanel } from './FoodFinishEntryPanel'
 
 interface ProductionResultRow {
   resultNo: string
@@ -60,8 +61,8 @@ export function FoodProductionResultsPage() {
 
   const searchFields: SearchField[] = [
     { type: 'date', label: '등록', startRef: registeredStartRef, endRef: registeredEndRef },
-    { type: 'input', label: '작업지시번호', ref: workOrderNoRef, name: "equipmentName" },
-    { type: 'input', label: '품목명', ref: itemNameRef, name: "equipmentName" },
+    { type: 'input', label: '작업지시번호', ref: workOrderNoRef, name: 'workOrderNo' },
+    { type: 'input', label: '품목명', ref: itemNameRef, name: 'itemName' },
   ]
 
   const handleSearch = () => {
@@ -164,6 +165,13 @@ export function FoodProductionResultsPage() {
 
   return (
     <section className="screenStack">
+      {/* 최종공정 산출 입력 (포장구역 PC) - WorkPerformance API 연동 */}
+      <FoodFinishEntryPanel
+        // TODO: 식품 실적 목록 API 가 나오면 여기서 아래 목록/KPI 새로고침
+        onRegistered={() => undefined}
+      />
+
+      {/* 이하 식품 실적 API 연동 전까지 목업 */}
       <KpiGrid kpis={productionResultKpis} />
       <MesAreaChart title={productionResultChart.title} items={productionResultChart.items} />
 
