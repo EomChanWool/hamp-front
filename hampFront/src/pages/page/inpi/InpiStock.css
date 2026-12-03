@@ -1,0 +1,468 @@
+/* =========================================================================
+   인피 재고현황 / 재고관리 전용 (fstk- 접두사)
+   - 카드 · 드롭다운 · 차트는 Seed.css 클래스를 그대로 재사용
+   ========================================================================= */
+
+/* ── 재고현황: 전체 재고 KPI ── */
+.inventorySummaryCard__badgeIcon.total {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+[data-theme="dark"] .inventorySummaryCard__badgeIcon.total {
+  background: rgba(99, 102, 241, 0.18);
+  color: #a5b4fc;
+}
+
+.inventorySummaryCard .inventorySummaryCard__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding-left: 24px;
+  border-left: 1px solid var(--border, #e2e8f0);
+}
+
+.inventorySummaryCard .inventorySummaryCard__meta > span {
+  display: block;
+  margin: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
+}
+
+.inventorySummaryCard .inventorySummaryCard__meta > span:first-child {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-heading, #0f172a);
+}
+
+@container content (max-width: 1100px) {
+  .inventorySummaryCard .inventorySummaryCard__meta {
+    align-items: flex-start;
+    padding: 16px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--border, #e2e8f0);
+  }
+}
+
+.fstk-emptyBox {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-muted, #64748b);
+}
+
+.fstk-chart--loading {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+/* ── 재고관리: 목록 ── */
+.fstk-count {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+.fstk-caption {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-muted, #64748b);
+}
+
+.fstk-time {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fstk-lot {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading, #0f172a);
+  white-space: nowrap;
+}
+
+.fstk-dash {
+  color: var(--text-muted, #94a3b8);
+}
+
+/* 재고가 늘면 초록, 줄면 빨강 */
+.fstk-io,
+.fstk-qty {
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fstk-in,
+.fstk-io.in,
+.fstk-qty.in {
+  color: #1b7a52;
+}
+
+.fstk-out,
+.fstk-io.out,
+.fstk-qty.out {
+  color: #c0293d;
+}
+
+[data-theme="dark"] .fstk-in,
+[data-theme="dark"] .fstk-io.in,
+[data-theme="dark"] .fstk-qty.in {
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .fstk-out,
+[data-theme="dark"] .fstk-io.out,
+[data-theme="dark"] .fstk-qty.out {
+  color: #f87171;
+}
+
+.fstk-unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+.fstk-note {
+  display: block;
+  min-width: 240px;
+  max-width: 420px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted, #64748b);
+}
+
+/* ── 재고 조정 등록 모달 ── */
+.fstk-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.fstk-modal {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border-radius: 14px;
+  border: 1px solid var(--border, #ebecee);
+  background: var(--bg-card, #ffffff);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.2);
+  outline: none;
+}
+
+.fstk-modal__body {
+  display: grid;
+  gap: 18px;
+  padding: 22px 24px;
+}
+
+.fstk-modal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fstk-modal__head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-heading, #0f172a);
+}
+
+.fstk-iconButton {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+}
+
+.fstk-iconButton:hover:not(:disabled) {
+  background: var(--bg-subtle, #f1f5f9);
+}
+
+.fstk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fstk-label {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body, #1e293b);
+}
+
+legend.fstk-label {
+  margin-bottom: 8px;
+}
+
+.fstk-required {
+  color: #c0293d;
+}
+
+.fstk-hint {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fstk-hint--right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fstk-fieldError {
+  font-size: 12px;
+  font-weight: 500;
+  color: #c0293d;
+}
+
+.fstk-input {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text-heading, #0f172a);
+  background: var(--bg-subtle, #f3f4f5);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fstk-input:focus {
+  outline: none;
+  border-color: var(--primary, #57d3a1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #57d3a1) 22%, transparent);
+}
+
+.fstk-input[aria-invalid="true"] {
+  border-color: #c0293d;
+}
+
+.fstk-textarea {
+  height: auto;
+  min-height: 80px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.fstk-suffix {
+  position: relative;
+  display: block;
+}
+
+.fstk-suffix .fstk-input {
+  padding-right: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fstk-suffix > span {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+  pointer-events: none;
+}
+
+/* 증가 / 감소 선택 */
+.fstk-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fstk-seg label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--bg-subtle, #f3f4f5);
+  font-weight: 600;
+  color: var(--text-body, #1e293b);
+  cursor: pointer;
+}
+
+.fstk-seg label.is-checked {
+  border-color: var(--primary, #57d3a1);
+  background: color-mix(in srgb, var(--primary, #57d3a1) 14%, transparent);
+  color: var(--text-heading, #0f172a);
+}
+
+.fstk-seg input {
+  accent-color: var(--primary, #57d3a1);
+}
+
+/* 현재 → 조정 후 미리보기 */
+.fstk-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fstk-preview > div {
+  display: grid;
+  gap: 2px;
+}
+
+.fstk-preview small {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fstk-preview small em {
+  font-style: normal;
+  font-weight: 700;
+}
+
+.fstk-preview b {
+  font-size: 16px;
+  color: var(--text-heading, #0f172a);
+  font-variant-numeric: tabular-nums;
+}
+
+.fstk-preview__after {
+  text-align: right;
+}
+
+.fstk-preview__after b {
+  color: #2563eb;
+}
+
+.fstk-preview__arrow {
+  flex-shrink: 0;
+  color: var(--text-muted, #94a3b8);
+}
+
+.fstk-errorBox {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fbe9eb;
+  color: #c0293d;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fstk-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.fstk-button {
+  height: 42px;
+  padding: 0 20px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-body, #475569);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fstk-button.primary {
+  border-color: var(--primary, #57d3a1);
+  background: var(--primary, #57d3a1);
+  color: #ffffff;
+}
+
+.fstk-button.primary:hover:not(:disabled) {
+  background: var(--primary-hover, #43c18f);
+}
+
+.fstk-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.fstk-button:focus-visible,
+.fstk-iconButton:focus-visible {
+  outline: 2px solid var(--primary, #57d3a1);
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] .fstk-modal {
+  background: #1a1d27;
+  border-color: #2e3138;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] .fstk-input,
+[data-theme="dark"] .fstk-seg label,
+[data-theme="dark"] .fstk-preview {
+  background: #232733;
+  border-color: #343a46;
+}
+
+[data-theme="dark"] .fstk-seg label.is-checked {
+  border-color: var(--primary, #57d3a1);
+  background: rgba(87, 211, 161, 0.12);
+}
+
+[data-theme="dark"] .fstk-preview__after b {
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .fstk-errorBox {
+  background: rgba(248, 113, 113, 0.15);
+  color: #f87171;
+}
+
+[data-theme="dark"] .fstk-button {
+  background: #232733;
+  border-color: #343a46;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .fstk-button.primary {
+  background: var(--primary, #57d3a1);
+  border-color: var(--primary, #57d3a1);
+  color: #0f1117;
+}
+
+@media (max-width: 480px) {
+  .fstk-modal__body {
+    padding: 18px;
+  }
+
+  .fstk-modal__foot .fstk-button {
+    flex: 1;
+  }
+}
