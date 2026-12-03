@@ -32,6 +32,7 @@ import {
   round1,
   round3,
   sanitizeDecimal,
+  serverParkInfo,
   splitByRatio,
   toNum,
   type ParkInfo,
@@ -588,8 +589,11 @@ export function FoodWorkOrderCreatePage() {
         ? null
         : { byproduct, dry };
 
-    if (effMethod === "A") return pick(p.ratioKeptByproductQty, p.ratioKeptDryQty);
-    if (effMethod === "B") return pick(p.targetYieldKeptByproductQty, p.targetYieldKeptDryQty);
+    // ①/② 는 서버 풀을 쓰되, 저장 검증과 어긋나지 않게 PARK 라인 합계와 비교해 작은 값을 쓴다 (serverParkInfo)
+    if (effMethod === "A" || effMethod === "B") {
+      const s = serverParkInfo(p, effMethod);
+      return s ? pick(s.byproduct, s.dry) : null;
+    }
     const direct3 = calcPark(oilLine ? toNum(direct[oilLine.salesOrderLineId]) : 0);
     return direct3 ? pick(direct3.byproduct, direct3.dry) : null;
   }, [preview, effMethod, direct, oilLine, calcPark]);
@@ -613,8 +617,9 @@ export function FoodWorkOrderCreatePage() {
    * ①/② 방식의 합계 보정
    * - 서버는 라인별 투입량과 풀(건조헴프박 등)을 각각 반올림해서 계산하기 때문에
    *   라인 합계가 풀과 0.1 어긋날 수 있다 (예: 150.4 + 118.2 = 268.6 / 풀 268.7).
-   * - 차이가 오차(EPS) 이내면 서버 값을 비율로 삼아 풀에 정확히 맞춰 다시 나눈다.
-   *   (③ 과 같은 splitByRatio 를 쓰므로 합계 = 풀, 마지막 라인이 나머지를 가져간다)
+   * - 라인 합계가 풀을 "넘을 때만" 서버 값을 비율로 삼아 풀에 맞춰 줄인다.
+   *   라인 합계가 풀보다 작을 때 키워서 맞추면(204.1 → 204.2) 서버 저장 검증에서
+   *   WORK_ORDER_GROUP_INSTRUCT_QTY_EXCEEDS_POOL 로 거절된다. 모자란 쪽은 서버 값을 그대로 보낸다.
    * - 차이가 크면 서버 값이 의도된 값(예: ② 에서 입고가 모자란 경우)이므로 건드리지 않는다.
    */
   const alignedQtyMap = (() => {
@@ -630,7 +635,7 @@ export function FoodWorkOrderCreatePage() {
 
       const server = groupLines.map(serverQtyOf);
       const gap = round3(pool - round3(server.reduce((s, v) => s + v, 0)));
-      if (gap === 0 || Math.abs(gap) > EPS) return;
+      if (gap >= 0 || Math.abs(gap) > EPS) return; // 합계 ≤ 풀이면 서버 값 그대로 (늘리지 않는다)
 
       const aligned = splitByRatio(pool, server);
       groupLines.forEach((l, i) => map.set(l.salesOrderLineId, aligned[i]));
