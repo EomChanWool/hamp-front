@@ -1,6 +1,6 @@
 import type { LabelItem } from '@/components/modal/LabelPrintModal'
 import type { FiberWorkPerformanceResponse } from '@/api/inpi/FiberWorkPerformance'
-import type { FiberWorkInputScanResponse } from '@/api/FiberWorkOrder'
+import type { FiberWorkInputScanResponse } from '@/api/inpi/FiberWorkOrder'
 import { formatDateTime } from '@/utils/common'
 
 export function formatNum(value: number | null | undefined, maxDigits = 2) {

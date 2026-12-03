@@ -15,7 +15,7 @@ import {
   type FiberWorkInputScanResponse,
   type FiberWorkOrderDetailResponse,
   type FiberWorkOrderResponse,
-} from '@/api/FiberWorkOrder'
+} from '@/api/inpi/FiberWorkOrder'
 import {
   FiberWorkPerformanceApi,
   type FiberWorkPerformanceListParams,

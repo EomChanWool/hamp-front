@@ -13,7 +13,7 @@ import {
   FiberWorkOrderApi,
   type FiberInputReceiptResponse,
   type FiberWorkOrderDetailResponse,
-} from '@/api/FiberWorkOrder'
+} from '@/api/inpi/FiberWorkOrder'
 import {
   FIBER_WO_STATUS_LABEL,
   FIBER_WO_STATUS_TONE,

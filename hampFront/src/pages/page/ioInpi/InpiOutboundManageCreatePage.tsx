@@ -7,6 +7,16 @@ import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
 import { focusField, formatDateTime } from "@/utils/common";
 import { todayString } from "@/utils/fiberSalesOrderAllocation";
 import { fmtKg, getErrorMessage } from "@/utils/fiberWorkOrder";
+=======
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { UserApi, type UserOptionResponse } from '@/api/User'
+import { FiberWorkOrderApi, type FiberWorkOrderResponse } from '@/api/inpi/FiberWorkOrder'
+import { FiberShipmentApi } from '@/api/ioInpi/FiberShipment'
+import { SelectBox, type SelectBoxOption } from '@/components/common/SelectBox'
+import { focusField, formatDateTime } from '@/utils/common'
+import { todayString } from '@/utils/fiberSalesOrderAllocation'
+import { fmtKg, getErrorMessage } from '@/utils/fiberWorkOrder'
 import {
   buildPackageIds,
   groupPackagesByLot,
