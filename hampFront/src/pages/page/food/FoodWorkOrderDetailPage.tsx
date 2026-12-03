@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef, type MouseEvent } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef, type MouseEvent, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import { type ColumnDef } from "@tanstack/react-table";
@@ -16,6 +16,7 @@ import {
 } from "@/pages/page/food/FoodWorkOrderLineEditor";
 import "@/pages/layout/Layout.css";
 import "@/pages/page/food/Food.css";
+import "@/pages/page/ioInpi/InpiOutbound.css";
 
 // ==========================================
 // 타입
@@ -690,14 +691,35 @@ export function FoodWorkOrderDetailPage() {
         </div>
 
         {/* 진행 단계 */}
-        <div className="fwd-flow">
-          {flowSteps.map((step) => (
-            <div key={step.name} className={`fwd-flowStep is-${step.tone}`}>
-              <b>{step.name}</b>
-              <span>{step.desc}</span>
-            </div>
+        <ol className="fshStepper" aria-label="작업 진행 단계" style={{ "--steps": flowSteps.length } as CSSProperties}>
+          {flowSteps.map((step, i) => (
+            <li
+              key={step.name}
+              className={`fshStep is-${step.tone}`}
+              aria-current={step.tone === "now" || step.tone === "late" ? "step" : undefined}
+            >
+              <span className="fshStep__dot" aria-hidden="true">
+                {step.tone === "done" ? (
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                    <path
+                      d="M3 7.5l2.5 2.5L11 4.5"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : (
+                  i + 1
+                )}
+              </span>
+              <div className="fshStep__body">
+                <b>{step.name}</b>
+                <span>{step.desc}</span>
+              </div>
+            </li>
           ))}
-        </div>
+        </ol>
 
         <div className="formLayout">
           <div className="formMain">

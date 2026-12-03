@@ -328,7 +328,7 @@
 /* ── 진행 스테퍼 ── */
 .fshStepper {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--steps, 4), minmax(0, 1fr));
   list-style: none;
   margin: 0 0 16px;
   padding: 20px 24px;
@@ -420,6 +420,23 @@
 
 .fshStep.is-now .fshStep__body span {
   color: var(--blue, #2563eb);
+  font-weight: 600;
+}
+
+/* 지연 */
+.fshStep.is-late .fshStep__dot {
+  background: var(--danger, #c0293d);
+  border-color: var(--danger, #c0293d);
+  color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger, #c0293d) 18%, transparent);
+}
+
+.fshStep.is-late .fshStep__body b,
+.fshStep.is-late .fshStep__body span {
+  color: var(--danger, #c0293d);
+}
+
+.fshStep.is-late .fshStep__body span {
   font-weight: 600;
 }
 
@@ -621,6 +638,7 @@
   gap: 20px;
   padding: 20px 24px 24px;
   border: 1px solid var(--border);
+  border-left: 3px solid var(--primary, #57d3a1);
   border-radius: 12px;
   background: var(--bg-subtle, #f8fafc);
 }
