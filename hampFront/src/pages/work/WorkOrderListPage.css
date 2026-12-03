@@ -829,3 +829,34 @@
   font-size: 13px;
   line-height: 1.45;
 }
+
+/* ── 건조 화면: 기본값(헴프박 실적) 지우기 / 다시 채우기 ───────────────── */
+.woDryTools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: -4px 0 12px;
+}
+
+.woDryToolBtn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.woDryToolBtn:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.woDryToolBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

@@ -23,6 +23,7 @@ import type {
 } from '@/api/WorkPerformance';
 import { WorkPretreatmentApi, WORK_PRETREATMENT_SCAN_ERROR_MESSAGE } from '@/api/WorkPretreatment';
 import type { WorkPretreatmentDetailResponse } from '@/api/WorkPretreatment';
+import { WorkDryingApi } from '@/api/WorkDrying';
 import type { ItemOptionResponse } from '@/api/master/Item';
 import { DefectApi, type DefectOptionResponse } from '@/api/master/Defect';
 import { isValidWorkZone } from '@/utils/common';
@@ -42,7 +43,7 @@ import '@/pages/work/WorkOrderListPage.css';
 type FinishInputType = 'OUTPUT' | 'DEFECT';
 type LineStatus = 'WAIT' | 'PROGRESS' | 'DONE';
 type EntryMode = 'START' | 'FINISH';
-type ViewMode = 'list' | 'detail' | 'entry' | 'pretreat';
+type ViewMode = 'list' | 'detail' | 'entry' | 'pretreat' | 'drying';
 
 /** 화면 표시용 자재 내역 (전송용 payload 와 달리 이름/단위까지 들고 있음) */
 interface MaterialSummary {
@@ -137,6 +138,21 @@ const isOpenStatus = (status: string) => status !== 'LOCKED' && status !== 'DONE
  */
 const isPretreatmentLine = (pl: WorkOrderProductionLineResponse) => pl.operNm === '전처리';
 
+/* ── 건조(건조헴프박) 라인 ── */
+
+/**
+ * 생산라인 현황 중 건조 라인인지
+ * 건조는 일반 공정 입력(performance start/finish) 대신 전용 API(/drying/start, /drying/complete)를 쓴다.
+ * TODO: 백엔드 응답에 lineType 같은 구분 필드가 생기면 그걸로 교체
+ */
+const isDryingLine = (pl: WorkOrderProductionLineResponse) => pl.operNm === '건조';
+
+/** 건조 라인 카드 배지 문구 */
+const DRYING_CARD_LABEL: Record<string, string> = {
+  READY: '대기 · 투입입력',
+  PRODUCING: '건조중 · 산출입력',
+};
+
 /* ── 작업지시 라인 ID 찾기 ──
    production-lines 응답에는 workOrderLineId 가 없으므로
    작업지시 상세(GET /work-orders/{workId})의 라인 목록에서 품목 코드로 찾는다.
@@ -213,6 +229,16 @@ const productionOutputs = (pl: WorkOrderProductionLineResponse): MaterialSummary
 
 /** 생산라인 단위 (산출 자재 단위 → 없으면 빈 값) */
 const productionUnit = (pl: WorkOrderProductionLineResponse) => pl.outputs?.[0]?.unit ?? '';
+
+/**
+ * 착유(헴프오일) 라인 산출물 중 부산물 헴프박 → 건조 투입량 기본값
+ * - 착유 라인이 아직 실적을 기록하지 않았거나 헴프박 산출이 없으면 null
+ */
+const findHempCakeOutput = (lines: WorkOrderProductionLineResponse[]): MaterialSummary | null => {
+  const oilLine = lines.find((pl) => pl.operNm === '착유');
+  if (!oilLine) return null;
+  return productionOutputs(oilLine).find((m) => m.itemNm.includes('박') && m.qty > 0) ?? null;
+};
 
 /** 자재별 입력 수량 → 전송 payload / 화면 요약. 값이 잘못되면 null */
 const buildMaterialPayload = (
@@ -1726,6 +1752,318 @@ function PretreatmentView({
 }
 
 /* ================================================================
+   건조 화면 (건조헴프박 라인)
+   - READY     : 건조실 투입 헴프박 수량 입력 → POST /work-performances/{workId}/drying/start { inputQty }
+                 (착유 라인 실적의 헴프박 수량을 기본값으로 채운다 · 수정 가능)
+   - PRODUCING : 건조헴프박 산출수량 입력 → POST /work-performances/{workId}/drying/complete { outputQty }
+                 (수분 손실로 투입량보다 줄어드는 게 정상 → 투입량 초과는 막는다)
+   - 성공하면 상세로 돌아가 생산라인 현황을 다시 불러온다
+     (건조는 포장 단계 없음 → DONE → 농축/분쇄 라인 잠금 해제는 서버가 판단)
+   - 건조 전용 단건조회 API 가 없으므로 화면 모드는 생산라인 카드 상태(status)로 정한다
+================================================================ */
+
+function DryingView({
+  workId,
+  productionLine,
+  hempCake,
+  onCancel,
+  onDone,
+  onDirtyChange,
+}: {
+  workId: string;
+  productionLine: WorkOrderProductionLineResponse;
+  /** 착유 라인의 헴프박 산출 실적 (투입량 기본값, 없으면 null) */
+  hempCake: MaterialSummary | null;
+  onCancel: () => void;
+  onDone: (message: string) => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const unit = productionUnit(productionLine) || hempCake?.unit || 'KG';
+  const mode: 'START' | 'COMPLETE' | 'NONE' =
+    productionLine.status === 'READY' ? 'START' : productionLine.status === 'PRODUCING' ? 'COMPLETE' : 'NONE';
+
+  // 작업 시작 화면이면 헴프박 실적값을 미리 채워 둔다
+  const prefillText = mode === 'START' && hempCake ? String(hempCake.qty) : '';
+
+  const [qtyText, setQtyText] = useState(prefillText);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // 기본값에서 바뀌었을 때만 뒤로가기 확인
+  const isDirty = isSubmitting || qtyText !== prefillText;
+  useEffect(() => {
+    onDirtyChange(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+
+  const handleKeyPress = useCallback((key: string) => {
+    setError(null);
+    setQtyText((prev) => applyKeypad(prev, key));
+  }, []);
+
+  const qty = Number(qtyText || 0);
+  const inputQty = productionLine.inputQty;
+
+  /* ── 작업 시작 (투입량) ── */
+  const isOverHempCake = mode === 'START' && hempCake != null && qty > hempCake.qty + QTY_EPS;
+
+  /* ── 작업 완료 (산출량) ── */
+  const isOverInput = mode === 'COMPLETE' && inputQty != null && qty > inputQty + QTY_EPS;
+  const lossQty = mode === 'COMPLETE' && inputQty != null && qty > 0 ? inputQty - qty : null;
+  const lossRate = lossQty != null && inputQty ? (lossQty / inputQty) * 100 : null;
+
+  const handleStart = async () => {
+    if (isSubmitting) return;
+    if (Number.isNaN(qty) || qty <= 0) {
+      setError('건조실 투입 수량을 입력해 주세요.');
+      return;
+    }
+
+    const overText = isOverHempCake
+      ? `\n\n⚠ 착유 실적의 헴프박(${hempCake!.qty.toLocaleString()} ${unit})보다 많습니다.`
+      : '';
+    if (!window.confirm(`건조 작업을 시작하시겠습니까?\n\n투입 헴프박 ${qty.toLocaleString()} ${unit}${overText}`)) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      await WorkDryingApi.startDrying(workId, { inputQty: qty });
+      onDone('건조 작업이 시작되었습니다.');
+    } catch (err) {
+      setError(getErrorMessage(err, '건조 작업 시작에 실패했습니다.'));
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleComplete = async () => {
+    if (isSubmitting) return;
+    if (Number.isNaN(qty) || qty <= 0) {
+      setError('건조헴프박 산출 수량을 입력해 주세요.');
+      return;
+    }
+    if (isOverInput) {
+      setError(
+        `산출량(${qty.toLocaleString()} ${unit})이 투입량(${(inputQty as number).toLocaleString()} ${unit})보다 많습니다. 다시 계량해 주세요.`,
+      );
+      return;
+    }
+
+    const inputText = inputQty != null ? `투입 ${inputQty.toLocaleString()} ${unit}\n` : '';
+    const lossText =
+      lossQty != null && lossRate != null
+        ? `\n감량 ${lossQty.toLocaleString(undefined, { maximumFractionDigits: 3 })} ${unit} (${lossRate.toFixed(1)}%)`
+        : '';
+
+    if (
+      !window.confirm(
+        `건조 작업을 완료하시겠습니까?\n\n${inputText}산출 건조헴프박 ${qty.toLocaleString()} ${unit}${lossText}\n\n확정 후에는 되돌릴 수 없습니다.`,
+      )
+    ) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      await WorkDryingApi.completeDrying(workId, { outputQty: qty });
+      onDone('건조 작업이 완료되었습니다.');
+    } catch (err) {
+      setError(getErrorMessage(err, '건조 작업 완료 처리에 실패했습니다.'));
+      setIsSubmitting(false);
+    }
+  };
+
+  const chipMode = mode === 'COMPLETE' ? 'FINISH' : 'START';
+  const statusLabel = DRYING_CARD_LABEL[productionLine.status] ?? getProductionMeta(productionLine.status).label;
+
+  return (
+    <div className="woEntryView">
+      {/* 라인 / 공정 정보 */}
+      <div className="workOrderItemCard">
+        <div className="woEntryTitleRow">
+          <h2 className="woEntryTitle">
+            {mode === 'COMPLETE' ? '건조 산출량 입력' : '건조실 투입량 입력'}
+          </h2>
+        </div>
+        <div className="workOrderCardHead">
+          <span className="workOrderId">{productionLine.itemNm}</span>
+          <span className={`woLineOperChip woLineOperChip--${chipMode}`}>{productionLine.operNm}</span>
+          <span className={`woEntryChip woEntryChip--${chipMode}`}>{statusLabel}</span>
+        </div>
+        <div className="workScanInfoGrid">
+          <div className="workScanInfoItem">
+            <span>작업지시</span>
+            <strong>{workId}</strong>
+          </div>
+          <div className="workScanInfoItem">
+            <span>투입 원료</span>
+            <strong>{hempCake?.itemNm ?? '헴프박'}</strong>
+          </div>
+        </div>
+
+        {/* 착유 라인에서 나온 헴프박 (투입 기준값) */}
+        {hempCake && (
+          <div className="woEntryInputs">
+            <div className="woEntryInputsLabel">착유(헴프오일) 부산물</div>
+            <div className="woEntryInputsRow">
+              <span>{hempCake.itemNm}</span>
+              <strong>
+                {hempCake.qty.toLocaleString()} {hempCake.unit || unit}
+              </strong>
+            </div>
+          </div>
+        )}
+
+        {/* 완료 화면에서는 시작 때 기록한 투입량을 같이 보여준다 */}
+        {mode === 'COMPLETE' && inputQty != null && (
+          <div className="woEntryInputs">
+            <div className="woEntryInputsLabel">투입 내역</div>
+            <div className="woEntryInputsRow woEntryInputsRow--strong">
+              <span>건조실 투입량</span>
+              <strong>
+                {inputQty.toLocaleString()} {unit}
+              </strong>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="woEntryFormCard">
+        {mode === 'NONE' ? (
+          <div className="workPtBody">
+            <p className="workPtHint">
+              {productionLine.status === 'DONE'
+                ? '건조 작업이 완료되었습니다.'
+                : `지금은 입력할 수 없는 상태입니다. (${getProductionMeta(productionLine.status).label})`}
+            </p>
+            <div className="workScanActionRow">
+              <button type="button" className="workScanCancelBtn" onClick={onCancel}>
+                돌아가기
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="workOrderPerformanceForm">
+            <div className="workOrderPerformanceLabel">
+              {mode === 'START' ? '건조실 투입 헴프박 수량' : '건조헴프박 산출 수량'}
+            </div>
+            <div className="woEntryHelper">
+              {mode === 'START'
+                ? hempCake
+                  ? '※ 헴프오일 실적의 헴프박 수량이 자동 입력되어 있습니다. 실제 건조실에 넣은 양과 다르면 수정하세요.'
+                  : '※ 건조실에 투입할 헴프박을 저울로 계량한 값을 입력하세요.'
+                : '※ 건조가 끝난 헴프박을 계량한 값을 입력하세요. 수분이 빠져 투입량보다 줄어드는 게 정상입니다.'}
+            </div>
+
+            {/* 지금 입력 중인 수량 (크게) */}
+            <div className="woEntryQtyHero" aria-live="polite">
+              <span className="woEntryQtyHeroLabel">{mode === 'START' ? '투입량' : '산출량'}</span>
+              <strong className="woEntryQtyHeroValue">
+                {qtyText || '0'}
+                <span>{unit}</span>
+              </strong>
+            </div>
+
+            {/* 기본값이 채워져 있으면 키패드가 뒤에 이어 붙으므로 지우기 / 다시 채우기 버튼을 둔다 */}
+            <div className="woDryTools">
+              {mode === 'START' && hempCake && qtyText !== prefillText && (
+                <button
+                  type="button"
+                  className="woDryToolBtn"
+                  onClick={() => {
+                    setQtyText(prefillText);
+                    setError(null);
+                  }}
+                  disabled={isSubmitting}
+                >
+                  헴프박 실적값 넣기
+                </button>
+              )}
+              <button
+                type="button"
+                className="woDryToolBtn"
+                onClick={() => {
+                  setQtyText('');
+                  setError(null);
+                }}
+                disabled={isSubmitting || qtyText === ''}
+              >
+                전체 지우기
+              </button>
+            </div>
+
+            <NumericKeypad onPress={handleKeyPress} disabled={isSubmitting} />
+
+            {/* 기준값 대비 */}
+            {mode === 'START' && hempCake && (
+              <div className={`woEntryBalance ${isOverHempCake ? 'woEntryBalance--over' : ''}`}>
+                <span>투입 / 헴프박 실적</span>
+                <strong>
+                  {qty.toLocaleString()} / {hempCake.qty.toLocaleString()} {unit}
+                </strong>
+              </div>
+            )}
+            {mode === 'COMPLETE' && inputQty != null && (
+              <div className={`woEntryBalance ${isOverInput ? 'woEntryBalance--over' : ''}`}>
+                <span>
+                  산출 / 투입
+                  {lossRate != null && !isOverInput ? ` · 감량 ${lossRate.toFixed(1)}%` : ''}
+                </span>
+                <strong>
+                  {qty.toLocaleString()} / {inputQty.toLocaleString()} {unit}
+                </strong>
+              </div>
+            )}
+
+            {isOverHempCake && (
+              <div className="woEntryWarn">착유 실적의 헴프박보다 많이 투입합니다. 계량값을 확인해 주세요.</div>
+            )}
+            {isOverInput && (
+              <div className="woEntryWarn">산출량이 투입량보다 많습니다. 건조 후 다시 계량해 주세요.</div>
+            )}
+
+            {error && <div className="workScanErrorMsg">{error}</div>}
+
+            <div className="woEntryFooterNote">
+              {mode === 'START'
+                ? '작업 시작 시 건조실 투입량이 기록되고 건조중으로 전환됩니다.'
+                : '건조는 포장 단계 없이 완료 처리되며, 건조헴프박은 농축·분쇄 공정의 투입 원료로 사용됩니다.'}
+            </div>
+
+            <div className="workScanActionRow">
+              <button type="button" className="workScanCancelBtn" onClick={onCancel} disabled={isSubmitting}>
+                취소
+              </button>
+              {mode === 'START' ? (
+                <button
+                  type="button"
+                  className="workScanSubmitBtn woEntrySubmit--START"
+                  onClick={handleStart}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? '등록 중...' : '작업 시작'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="workScanSubmitBtn woEntrySubmit--FINISH"
+                  onClick={handleComplete}
+                  disabled={isSubmitting || isOverInput}
+                >
+                  {isSubmitting ? '등록 중...' : '작업 완료'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ================================================================
    페이지
 ================================================================ */
 
@@ -1756,6 +2094,9 @@ export function WorkOrderListPage() {
 
   /* ── 전처리 화면 (pretreatLine 이 있으면 QR 대기 / 계량 입력 화면) ── */
   const [pretreatLine, setPretreatLine] = useState<WorkOrderProductionLineResponse | null>(null);
+
+  /* ── 건조 화면 (dryingLine 이 있으면 건조 투입 / 산출 입력 화면) ── */
+  const [dryingLine, setDryingLine] = useState<WorkOrderProductionLineResponse | null>(null);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [completedBanner, setCompletedBanner] = useState<string | null>(null);
@@ -1830,6 +2171,7 @@ export function WorkOrderListPage() {
   const resetEntry = useCallback(() => {
     setEntryLine(null);
     setPretreatLine(null);
+    setDryingLine(null);
     formDirtyRef.current = false;
   }, []);
 
@@ -1859,22 +2201,31 @@ export function WorkOrderListPage() {
   const openEntry = (pl: WorkOrderProductionLineResponse) => {
     formDirtyRef.current = false;
     setPretreatLine(null);
+    setDryingLine(null);
     setEntryLine(pl);
   };
 
   const openPretreatment = (pl: WorkOrderProductionLineResponse) => {
     formDirtyRef.current = false;
     setEntryLine(null);
+    setDryingLine(null);
     setPretreatLine(pl);
   };
 
-  /** 입력 화면 / 전처리 화면 → 상세 (취소 버튼 / 상단 뒤로가기) */
+  const openDrying = (pl: WorkOrderProductionLineResponse) => {
+    formDirtyRef.current = false;
+    setEntryLine(null);
+    setPretreatLine(null);
+    setDryingLine(pl);
+  };
+
+  /** 입력 / 전처리 / 건조 화면 → 상세 (취소 버튼 / 상단 뒤로가기) */
   const closeEntry = () => {
     if (!confirmLeaveEntry()) return;
-    const wasPretreat = pretreatLine !== null;
+    const shouldReload = pretreatLine !== null || dryingLine !== null;
     resetEntry();
-    // 전처리 화면에서 스캔/작업시작을 했을 수 있으니 라인 현황을 조용히 다시 불러온다
-    if (wasPretreat && selectedWorkId) loadLines(selectedWorkId, true);
+    // 전처리(스캔/작업시작) · 건조(등록 실패 후 상태 변경 가능)는 라인 현황을 조용히 다시 불러온다
+    if (shouldReload && selectedWorkId) loadLines(selectedWorkId, true);
   };
 
   /* ── 자동으로 사라지는 안내/토스트 ── */
@@ -1901,7 +2252,18 @@ export function WorkOrderListPage() {
   );
 
   const viewMode: ViewMode =
-    selectedOrder === null ? 'list' : pretreatLine ? 'pretreat' : entryLine ? 'entry' : 'detail';
+    selectedOrder === null
+      ? 'list'
+      : pretreatLine
+        ? 'pretreat'
+        : dryingLine
+          ? 'drying'
+          : entryLine
+            ? 'entry'
+            : 'detail';
+
+  /** 착유 라인의 헴프박 산출 실적 (건조 투입 기본값 / 카드 문구) */
+  const hempCake = useMemo(() => findHempCakeOutput(productionLines ?? []), [productionLines]);
 
   // 화면이 바뀌면 맨 위부터 보이게
   useEffect(() => {
@@ -1916,26 +2278,29 @@ export function WorkOrderListPage() {
   const zoneLabel = isFoodZone ? '식품동' : '섬유동';
   const zoneVariant = isFoodZone ? 'food' : 'crop';
 
+  const isSubView = viewMode === 'entry' || viewMode === 'pretreat' || viewMode === 'drying';
+
   const handleBack = () => {
-    if (viewMode === 'entry' || viewMode === 'pretreat') closeEntry();
+    if (isSubView) closeEntry();
     else if (viewMode === 'detail') closeDetail();
     else navigate(`/work/home?zone=${encodeURIComponent(zone)}`);
   };
 
-  const backLabel =
-    viewMode === 'entry' || viewMode === 'pretreat' ? '← 상세' : viewMode === 'detail' ? '← 목록' : '← 돌아가기';
+  const backLabel = isSubView ? '← 상세' : viewMode === 'detail' ? '← 목록' : '← 돌아가기';
 
   /* ── 렌더 헬퍼 ── */
 
   /**
    * 생산라인 현황 카드 (production-lines 기준)
-   * - 전처리 라인 → 전처리 화면, 일반 라인 → 공정 입력 화면 (라인 ID 는 입력 화면에서 찾는다)
+   * - 전처리 라인 → 전처리 화면, 건조 라인 → 건조 화면,
+   *   일반 라인 → 공정 입력 화면 (라인 ID 는 입력 화면에서 찾는다)
    */
   const renderProductionLine = (pl: WorkOrderProductionLineResponse) => {
     const baseMeta = getProductionMeta(pl.status);
     const pretreat = isPretreatmentLine(pl);
-    const meta =
-      pretreat && PRETREAT_CARD_LABEL[pl.status] ? { ...baseMeta, label: PRETREAT_CARD_LABEL[pl.status] } : baseMeta;
+    const drying = !pretreat && isDryingLine(pl);
+    const customLabel = pretreat ? PRETREAT_CARD_LABEL[pl.status] : drying ? DRYING_CARD_LABEL[pl.status] : undefined;
+    const meta = customLabel ? { ...baseMeta, label: customLabel } : baseMeta;
     const unit = productionUnit(pl);
     const outs = productionOutputs(pl);
 
@@ -1982,12 +2347,27 @@ export function WorkOrderListPage() {
         .join(' · ');
     }
 
-    const open = isOpenStatus(pl.status);
-    const canEnter = open;
+    if (drying && pl.status === 'READY') {
+      subtitle = hempCake
+        ? `헴프오일 부산물 ${hempCake.itemNm} ${hempCake.qty.toLocaleString()} ${hempCake.unit || unit} 투입 대기`
+        : '헴프박을 건조실에 투입하고 투입량을 입력하세요';
+    }
+    if (drying && pl.status === 'PRODUCING') {
+      subtitle = [
+        pl.inputQty != null ? `투입 ${pl.inputQty.toLocaleString()} ${unit}` : null,
+        '건조 후 산출량을 입력하세요',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
+
+    // 건조는 포장 단계가 없으므로 포장대기 상태로는 들어가지 않는다 (서버가 그렇게 주면 진입만 막음)
+    const canEnter = isOpenStatus(pl.status) && !(drying && pl.status === 'AWAITING_PACK');
 
     const handleClick = () => {
       if (!canEnter) return;
       if (pretreat) openPretreatment(pl);
+      else if (drying) openDrying(pl);
       else openEntry(pl);
     };
 
@@ -2165,7 +2545,7 @@ export function WorkOrderListPage() {
         {/* 라인 버튼으로 공정을 시작/종료한다는 안내 */}
         {hasActionable && (
           <div className="workOrderNextStepBanner workOrderNextStepBanner--next">
-            <span>라인을 누르면 지금 해야 할 공정의 입력 화면으로 이동합니다 (전처리는 QR 스캔 화면)</span>
+            <span>라인을 누르면 지금 해야 할 공정의 입력 화면으로 이동합니다 (전처리는 QR 스캔, 건조는 건조 전용 화면)</span>
           </div>
         )}
 
@@ -2275,6 +2655,23 @@ export function WorkOrderListPage() {
     );
   };
 
+  /* ── 건조 화면 ── */
+  const renderDryingView = () => {
+    if (!selectedWorkId || !dryingLine) return null;
+
+    return (
+      <DryingView
+        key={`${selectedWorkId}:${dryingLine.seq}:${dryingLine.status}`}
+        workId={selectedWorkId}
+        productionLine={dryingLine}
+        hempCake={hempCake}
+        onCancel={closeEntry}
+        onDone={handlePerformanceDone}
+        onDirtyChange={handleDirtyChange}
+      />
+    );
+  };
+
   return (
     <div className="workTabletPage">
       <div className="workScanPanel">
@@ -2311,12 +2708,21 @@ export function WorkOrderListPage() {
                   </span>
                 </>
               )}
+              {viewMode === 'drying' && (
+                <>
+                  <ChevronRightIcon className="workTabletScanArrow" aria-hidden="true" />
+                  <span className={`workTabletScanProcessBadge workTabletScanProcessBadge--${zoneVariant}`}>
+                    건조
+                  </span>
+                </>
+              )}
             </div>
 
             {viewMode === 'list' && renderListView()}
             {viewMode === 'detail' && renderDetailView()}
             {viewMode === 'entry' && renderEntryView()}
             {viewMode === 'pretreat' && renderPretreatView()}
+            {viewMode === 'drying' && renderDryingView()}
           </div>
 
           {completedBanner && <div className="workScanSuccessToast">{completedBanner}</div>}
