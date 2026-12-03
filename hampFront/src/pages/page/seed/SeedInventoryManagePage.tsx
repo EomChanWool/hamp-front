@@ -24,6 +24,9 @@ const DIRECTION_OPTIONS: SelectBoxOption[] = [
 /** 검색/등록에 노출할 품목 구분 (0: 원료, 2: 완제품 / 1: 반제품 제외) */
 const SELECTABLE_CATEGORIES: ItemCategory[] = [0, 2];
 
+/** 등록 중인 새 행 식별용 ID */
+const NEW_ROW_ID = -999999;
+
 export function SeedInventoryManagePage() {
     const [historyList, setHistoryList] = useState<StockHistoryResponse[]>([]);
     // 등록/수정 행에서 쓰는 품목 옵션 (원료 + 완제품 전체)
@@ -163,8 +166,7 @@ export function SeedInventoryManagePage() {
                 name: 'itemCode',
                 options: [
                     { label: '전체', value: '' },
-                    // searchItemOptions (구분별로 조회된 옵션)
-                      ...searchItemOptions.map((opt) => ({
+                    ...searchItemOptions.map((opt) => ({
                         label: `${opt.itemNm} (${opt.itemCode ?? '-'})`,
                         value: opt.itemCode,
                     })),
@@ -214,6 +216,7 @@ export function SeedInventoryManagePage() {
         } finally {
             setIsLoading(false);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [page, searchFilters, sortParams, refreshKey]);
 
     useEffect(() => {
@@ -223,13 +226,8 @@ export function SeedInventoryManagePage() {
     const handleSearch = () => {
         setPage(0);
 
-        const itemCode =
-            itemCodeRef.current?.value.trim() ||
-            '';
-
-        const ioType =
-            ioTypeRef.current?.value.trim() ||
-            '';
+        const itemCode = itemCodeRef.current?.value.trim() || '';
+        const ioType = ioTypeRef.current?.value.trim() || '';
 
         setSearchFilters({
             category: categoryRef.current?.value || '',
@@ -367,13 +365,55 @@ export function SeedInventoryManagePage() {
         }
     };
 
+    /**
+     * 증가/감소 수량 셀 공용 렌더
+     * - 등록/수정 행: 선택한 증감구분과 같은 컬럼에만 수량 입력칸 표시
+     * - 조회 행: 값이 있으면 +/− 수량, 없으면 '-'
+     */
+    const renderQtyCell = (item: StockHistoryResponse, kind: 'INCREASE' | 'DECREASE') => {
+        const isNew = item.sthiId === NEW_ROW_ID;
+        const isEditing = item.sthiId === editingId;
+        const unit = (isNew || isEditing ? selectedItemUnit : '') || item.unit || '';
+
+        if (isNew || isEditing) {
+            if (selectedDirection !== kind) return '-';
+            return (
+                <div className="stockQtyInput">
+                    <input
+                        className="tableInput"
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        aria-label={kind === 'INCREASE' ? '증가 수량' : '감소 수량'}
+                        defaultValue={editFormRef.current.qty}
+                        onChange={(e) => {
+                            editFormRef.current.qty = e.target.value === '' ? undefined : Number(e.target.value);
+                        }}
+                    />
+                    {unit && <span className="stockQtyInput__unit">{unit}</span>}
+                </div>
+            );
+        }
+
+        const qty = kind === 'INCREASE' ? item.increaseQty : item.decreaseQty;
+        if (qty == null || qty <= 0) return '-';
+
+        return (
+            <span className={kind === 'INCREASE' ? 'qtyIncreaseText' : 'qtyDecreaseText'}>
+                {kind === 'INCREASE' ? '+' : '-'}
+                {qty.toLocaleString()}
+                {unit && <span className="stockQtyUnit"> {unit}</span>}
+            </span>
+        );
+    };
+
     const columns: ColumnDef<StockHistoryResponse>[] = useMemo(
         () => [
             {
                 accessorKey: 'processedDate',
                 header: '처리일자',
                 cell: ({ row }) => {
-                    const isNew = row.original.sthiId === -999999;
+                    const isNew = row.original.sthiId === NEW_ROW_ID;
                     if (isNew) return '-';
                     return row.original.processedDate ? row.original.processedDate.slice(0, 10) : '-';
                 },
@@ -382,7 +422,7 @@ export function SeedInventoryManagePage() {
                 accessorKey: 'itemCode',
                 header: '품목명',
                 cell: ({ row }) => {
-                    const isNew = row.original.sthiId === -999999;
+                    const isNew = row.original.sthiId === NEW_ROW_ID;
                     const isEditing = row.original.sthiId === editingId;
 
                     if (isNew || isEditing) {
@@ -417,7 +457,7 @@ export function SeedInventoryManagePage() {
                 accessorKey: 'ioType',
                 header: '처리구분',
                 cell: ({ row }) => {
-                    const isNew = row.original.sthiId === -999999;
+                    const isNew = row.original.sthiId === NEW_ROW_ID;
                     const isEditing = row.original.sthiId === editingId;
 
                     if (isNew || isEditing) {
@@ -468,50 +508,20 @@ export function SeedInventoryManagePage() {
                 },
             },
             {
+                accessorKey: 'increaseQty',
+                header: '증가수량',
+                cell: ({ row }) => renderQtyCell(row.original, 'INCREASE'),
+            },
+            {
                 accessorKey: 'decreaseQty',
                 header: '감소수량',
-                cell: ({ row }) => {
-                    const item = row.original;
-                    const isNew = item.sthiId === -999999;
-                    const isEditing = item.sthiId === editingId;
-                    const unit = (isNew || isEditing ? selectedItemUnit : '') || item.unit || '';
-
-                    if ((isNew || isEditing) && selectedDirection === 'DECREASE') {
-                        return (
-                            <div className="stockQtyInput">
-                                <input
-                                    className="tableInput"
-                                    type="number"
-                                    min="0.01"
-                                    step="any"
-                                    defaultValue={editFormRef.current.qty}
-                                    onChange={(e) => {
-                                        editFormRef.current.qty =
-                                            e.target.value === '' ? undefined : Number(e.target.value);
-                                    }}
-                                />
-                                {unit && (
-                                    <span className="stockQtyInput__unit">{unit}</span>
-                                )}
-                            </div>
-                        );
-                    }
-
-                    if (isNew || isEditing) return '-';
-
-                    return item.decreaseQty != null && item.decreaseQty > 0 ? (
-                        <span className="qtyDecreaseText">
-                            -{item.decreaseQty.toLocaleString()}
-                            {unit && <span className="stockQtyUnit"> {unit}</span>}
-                        </span>
-                    ) : '-';
-                },
+                cell: ({ row }) => renderQtyCell(row.original, 'DECREASE'),
             },
             {
                 accessorKey: 'note',
                 header: '비고',
                 cell: ({ row }) => {
-                    const isNew = row.original.sthiId === -999999;
+                    const isNew = row.original.sthiId === NEW_ROW_ID;
                     const isEditing = row.original.sthiId === editingId;
 
                     if (isNew || isEditing) {
@@ -520,6 +530,7 @@ export function SeedInventoryManagePage() {
                                 className="tableInput"
                                 type="text"
                                 placeholder="조정 사유 입력"
+                                maxLength={255}
                                 defaultValue={editFormRef.current.note}
                                 onChange={(e) => {
                                     editFormRef.current.note = e.target.value;
@@ -534,7 +545,7 @@ export function SeedInventoryManagePage() {
                 accessorKey: 'createdAt',
                 header: '등록일시',
                 cell: ({ row }) => {
-                    const isNew = row.original.sthiId === -999999;
+                    const isNew = row.original.sthiId === NEW_ROW_ID;
                     if (isNew) return '-';
                     return row.original.createdAt ? formatDateTime(row.original.createdAt) : '-';
                 },
@@ -543,7 +554,7 @@ export function SeedInventoryManagePage() {
                 id: 'actions',
                 header: '관리',
                 cell: ({ row }) => {
-                    const isNew = row.original.sthiId === -999999;
+                    const isNew = row.original.sthiId === NEW_ROW_ID;
                     const isEditing = row.original.sthiId === editingId;
                     const isAdjustable = row.original.ioType === '조정';
 
@@ -597,13 +608,23 @@ export function SeedInventoryManagePage() {
                 },
             },
         ],
-        [editingId, isCreatingNewRow, isUpdating, itemOptions, selectedDirection, selectedItemUnit]
+        // selectedItemCode / itemSelectOptions 가 빠지면 품목 셀렉트가 이전 값으로 고정됨
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [
+            editingId,
+            isCreatingNewRow,
+            isUpdating,
+            itemSelectOptions,
+            selectedItemCode,
+            selectedDirection,
+            selectedItemUnit,
+        ]
     );
 
     const displayList = useMemo(() => {
         if (isCreatingNewRow) {
             const dummyNewRow: StockHistoryResponse = {
-                sthiId: -999999,
+                sthiId: NEW_ROW_ID,
                 itemCode: '',
                 itemNm: '',
                 unit: '',
