@@ -16,6 +16,7 @@ import { apiClient } from '@/api/apiClient';
 import type { WorkOrderResponse } from '@/api/WorkOrder';
 import { WorkPerformanceApi } from '@/api/WorkPerformance';
 import type {
+  FinishReadyLineResponse,
   WorkOrderPerformanceDefectRequest,
   WorkOrderPerformanceMaterialQtyRequest,
   WorkOrderPerformanceStatusResponse,
@@ -112,7 +113,8 @@ const PRODUCTION_STATUS_META: Record<string, { label: string; variant: LineCardV
   LOCKED: { label: '잠김', variant: 'LOCKED', tone: 'LOCKED' },
   READY: { label: '대기 · 투입입력', variant: 'START', tone: 'WAIT' },
   PRODUCING: { label: '진행중 · 실적입력', variant: 'FINISH', tone: 'PROGRESS' },
-  AWAITING_PACK: { label: '포장대기 · 포장입력', variant: 'PACK', tone: 'PACK' },
+  /** 최종공정(산출 입력)은 포장구역 PC 화면에서 한다 → 태블릿에서는 진입 불가 */
+  AWAITING_PACK: { label: '포장대기 · PC입력', variant: 'PACK', tone: 'PACK' },
   DONE: { label: '완료', variant: 'DONE', tone: 'DONE' },
 };
 
@@ -128,8 +130,12 @@ const PRODUCTION_SUMMARY_ORDER: { status: string; label: string }[] = [
 const getProductionMeta = (status: string) =>
   PRODUCTION_STATUS_META[status] ?? { label: status || '-', variant: 'NONE' as const, tone: 'WAIT' as const };
 
-/** 입력 가능한 상태인지 (잠김 / 완료가 아니면 입력 가능) */
-const isOpenStatus = (status: string) => status !== 'LOCKED' && status !== 'DONE';
+/**
+ * 태블릿에서 입력 가능한 상태인지
+ * - READY(투입 입력) / PRODUCING(실적 입력)만 태블릿에서 처리
+ * - LOCKED / DONE 은 입력 불가
+ */
+const isOpenStatus = (status: string) => status === 'READY' || status === 'PRODUCING';
 
 /* ── 전처리(탈각씨드) 라인 ── */
 
@@ -148,6 +154,29 @@ const isPretreatmentLine = (pl: WorkOrderProductionLineResponse) => pl.operNm ==
  * TODO: 백엔드 응답에 lineType 같은 구분 필드가 생기면 그걸로 교체
  */
 const isDryingLine = (pl: WorkOrderProductionLineResponse) => pl.operNm === '건조';
+
+/* ── 포장구역 PC 산출 대기 라인 ──
+   → "포장대기 · PC입력" 배지, 태블릿 진입 불가
+   - 전처리 / 건조 라인은 태블릿 전용 화면에서 처리하므로 바꾸지 않는다
+   TODO: 백엔드가 production-lines 에서 바로 AWAITING_PACK 을 주면 이 보정은 제거 */
+
+/** 이 작업지시에서 PC 산출 대기 중인 품목코드 목록 */
+const pickPcFinishItemCodes = (list: FinishReadyLineResponse[] | null | undefined, workId: string) =>
+  new Set((list ?? []).filter((l) => l.workId === workId).map((l) => l.itemCode));
+
+/** 품목코드 집합 비교용 키 */
+const toItemCodeKey = (codes: Set<string>) => Array.from(codes).sort().join(',');
+
+const applyPcFinishStatus = (
+  pl: WorkOrderProductionLineResponse,
+  pcItemCodes: Set<string>,
+): WorkOrderProductionLineResponse =>
+  (pl.status === 'PRODUCING' || pl.status === 'READY') &&
+  !isPretreatmentLine(pl) &&
+  !isDryingLine(pl) &&
+  pcItemCodes.has(pl.itemCode)
+    ? { ...pl, status: 'AWAITING_PACK' }
+    : pl;
 
 /** 건조 라인 카드 배지 문구 */
 const DRYING_CARD_LABEL: Record<string, string> = {
@@ -492,7 +521,6 @@ function PerformanceFinishForm({
   ready,
   fallbackUnit,
   inputQty,
-  isPack,
   onCancel,
   onDone,
   onDirtyChange,
@@ -502,8 +530,6 @@ function PerformanceFinishForm({
   fallbackUnit: string;
   /** 공정 시작 때 기록한 투입량 (없으면 null → 투입량 대비 검사 생략) */
   inputQty: number | null;
-  /** 포장 대기 라인에서 들어온 경우 (문구만 다름) */
-  isPack: boolean;
   onCancel: () => void;
   onDone: (message: string) => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -709,7 +735,7 @@ function PerformanceFinishForm({
           }}
           disabled={isSubmitting}
         >
-          {isPack ? '포장 후 산출량' : '산출자재 입력'}
+          산출자재 입력
         </button>
 
         <button
@@ -728,7 +754,7 @@ function PerformanceFinishForm({
       {/* 산출자재 탭 */}
       {finishInputType === 'OUTPUT' && (
         <>
-          <div className="workOrderFinishLabel">{isPack ? '포장 후 산출량' : '산출자재 수량'}</div>
+          <div className="workOrderFinishLabel">산출자재 수량</div>
           <div className="woEntryHelper">※ 저울 계량값을 자재별로 입력하세요. 불합격·불량분은 "불량 입력" 탭에서 추가합니다.</div>
           <MaterialQtyInput
             materials={materials}
@@ -912,7 +938,7 @@ function PerformanceFinishForm({
       )}
 
       <div className="woEntryFooterNote">
-        작업 완료 시 실적이 기록되고, 포장 단계가 있는 품목은 포장대기로 전환됩니다.
+        작업 완료 시 실적이 기록되고, 포장 단계가 있는 품목은 포장대기로 전환되어 포장구역 PC에서 산출을 입력합니다.
       </div>
 
       <div className="workScanActionRow">
@@ -938,6 +964,10 @@ function PerformanceFinishForm({
      · action = START_READY  → 공정 시작 전: 투입자재(IN) 수량 입력 → POST start
      · action = FINISH_READY → 공정 종료 전: 산출자재(OUT) / 불량 입력 → POST finish
    - 화면 모드는 카드 상태가 아니라 서버 action 기준 (다른 태블릿에서 먼저 시작했어도 맞게 뜸)
+   - 최종공정 산출 입력은 포장구역 PC 담당
+     · FINISH_READY 인데 이 라인/공정이 산출 입력 대기 목록(GET /finish-ready)에 있으면
+       종료 폼 대신 "포장구역 PC에서 입력" 안내만 보여준다
+     · 대기 목록 조회에 실패하면 막지 않고 기존처럼 종료 폼을 보여준다
 ================================================================ */
 
 /** 카드 상태에서 기대하는 action (다르면 안내 문구만 보여준다) */
@@ -960,9 +990,10 @@ function PerformanceEntryView({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const unit = productionUnit(productionLine);
-  const isPack = productionLine.status === 'AWAITING_PACK';
 
   const [ready, setReady] = useState<WorkOrderPerformanceStatusResponse | null>(null);
+  /** 이 공정의 산출 입력을 포장구역 PC 에서 해야 하는지 */
+  const [isPcFinish, setIsPcFinish] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -984,7 +1015,22 @@ function PerformanceEntryView({
           ? data.requiredMaterials
           : ([{ itemCode: productionLine.itemCode, itemNm: productionLine.itemNm, unit }] as ItemOptionResponse[]);
 
+      // 종료 단계면 포장구역 PC 담당(최종공정)인지 확인
+      let pcFinish = false;
+      if (data.action === 'FINISH_READY') {
+        try {
+          const finishReady = await WorkPerformanceApi.getFinishReadyList();
+          pcFinish = (finishReady.data ?? []).some(
+            (l) => l.workOrderLineId === data.workOrderLineId && l.operCode === data.operCode,
+          );
+        } catch (e) {
+          // 확인을 못 하면 막지 않는다 (태블릿에서 그대로 종료 입력 가능)
+          console.warn('산출 입력 대기 목록 확인 실패 - 태블릿 입력을 허용합니다.', e);
+        }
+      }
+
       setReady({ ...data, requiredMaterials: materials });
+      setIsPcFinish(pcFinish);
       setLoadError(null);
     } catch (err) {
       console.error('공정 진행 상태를 불러오지 못했습니다.', err);
@@ -1032,8 +1078,7 @@ function PerformanceEntryView({
   const expected = EXPECTED_ACTION[productionLine.status];
   const isMismatch = expected !== undefined && expected !== mode;
 
-  const title =
-    mode === 'START' ? (isPack ? '포장 투입량 입력' : '원료 투입량 입력') : isPack ? '포장 후 산출량 입력' : '생산실적 입력';
+  const title = mode === 'START' ? '원료 투입량 입력' : isPcFinish ? '최종공정 산출 입력' : '생산실적 입력';
 
   return (
     <div className="woEntryView">
@@ -1046,7 +1091,7 @@ function PerformanceEntryView({
         <div className="workOrderCardHead">
           <span className="workOrderId">{productionLine.itemNm}</span>
           {productionLine.operNm && (
-            <span className={`woLineOperChip woLineOperChip--${isPack ? 'PACK' : mode}`}>
+            <span className={`woLineOperChip woLineOperChip--${isPcFinish ? 'PACK' : mode}`}>
               {productionLine.operNm}
             </span>
           )}
@@ -1078,10 +1123,10 @@ function PerformanceEntryView({
           </div>
         )}
 
-        {/* 포장 대기 라인이면 포장 전 산출 내역을 같이 보여준다 */}
-        {isPack && outs.length > 0 && (
+        {/* 이미 기록된 산출 내역이 있으면 같이 보여준다 */}
+        {outs.length > 0 && (
           <div className="woEntryInputs">
-            <div className="woEntryInputsLabel">포장 전 산출 내역</div>
+            <div className="woEntryInputsLabel">기록된 산출 내역</div>
             {outs.map((m, idx) => (
               <div key={`${m.itemCode}-${idx}`} className="woEntryInputsRow">
                 <span>{m.itemNm}</span>
@@ -1095,7 +1140,7 @@ function PerformanceEntryView({
       </div>
 
       {/* 카드 상태와 서버 상태가 다를 때 (다른 태블릿에서 먼저 처리한 경우 등) */}
-      {isMismatch && (
+      {isMismatch && !isPcFinish && (
         <div className="workOrderNextStepBanner workOrderNextStepBanner--next">
           <span>
             {mode === 'FINISH'
@@ -1107,7 +1152,25 @@ function PerformanceEntryView({
 
       {/* 입력 폼 (action 이 바뀌면 새 폼으로 다시 그린다) */}
       <div className="woEntryFormCard">
-        {mode === 'START' ? (
+        {mode === 'FINISH' && isPcFinish ? (
+          <div className="workOrderPerformanceForm">
+            <div className="woEntryNoMaterial">
+              <strong>포장구역 PC에서 산출량을 입력합니다</strong>
+              <span>
+                {ready.operNm} 공정은 최종공정입니다. 포장구역 PC의 [산출 입력] 화면 목록에 이 작업지시({workId})가 올라가
+                있으니, 그 화면에서 산출량과 불량을 입력해 주세요.
+              </span>
+            </div>
+            <div className="workScanActionRow">
+              <button type="button" className="workScanCancelBtn" onClick={onCancel}>
+                돌아가기
+              </button>
+              <button type="button" className="workScanSubmitBtn" onClick={loadReady} disabled={isLoading}>
+                {isLoading ? '확인 중...' : '상태 다시 확인'}
+              </button>
+            </div>
+          </div>
+        ) : mode === 'START' ? (
           <PerformanceStartForm
             key={`START-${ready.workOrderLineId}-${ready.operCode}`}
             ready={ready}
@@ -1122,7 +1185,6 @@ function PerformanceEntryView({
             ready={ready}
             fallbackUnit={unit}
             inputQty={productionLine.inputQty}
-            isPack={isPack}
             onCancel={onCancel}
             onDone={onDone}
             onDirtyChange={onDirtyChange}
@@ -2106,6 +2168,9 @@ export function WorkOrderListPage() {
   // 입력 폼에 값이 있는지 (뒤로가기 확인용)
   const formDirtyRef = useRef(false);
 
+  // 상세에 열린 작업지시의 PC 산출 대기 품목 (SSE 변경 감지용)
+  const pcFinishKeyRef = useRef<string | null>(null);
+
   const handleDirtyChange = useCallback((dirty: boolean) => {
     formDirtyRef.current = dirty;
   }, []);
@@ -2153,8 +2218,20 @@ export function WorkOrderListPage() {
     }
 
     try {
-      const res = await WorkPerformanceApi.getProductionLines(workId);
-      const list = [...(res.data ?? [])].sort((a, b) => a.seq - b.seq);
+      const [res, finishReady] = await Promise.all([
+        WorkPerformanceApi.getProductionLines(workId),
+        // PC 산출 대기 목록은 표시 보정용이라 실패해도 라인 현황은 그대로 보여준다
+        WorkPerformanceApi.getFinishReadyList().catch((e) => {
+          console.warn('산출 입력 대기 목록을 불러오지 못했습니다.', e);
+          return null;
+        }),
+      ]);
+      const pcItemCodes = pickPcFinishItemCodes(finishReady?.data, workId);
+      pcFinishKeyRef.current = finishReady ? toItemCodeKey(pcItemCodes) : null;
+
+      const list = [...(res.data ?? [])]
+        .map((pl) => applyPcFinishStatus(pl, pcItemCodes))
+        .sort((a, b) => a.seq - b.seq);
       setProductionLines(list);
       setLinesError(null);
     } catch (err) {
@@ -2229,6 +2306,23 @@ export function WorkOrderListPage() {
     // 전처리(스캔/작업시작) · 건조(등록 실패 후 상태 변경 가능)는 라인 현황을 조용히 다시 불러온다
     if (shouldReload && selectedWorkId) loadLines(selectedWorkId, true);
   };
+
+  /* ── 상세를 보는 동안 PC 산출 등록을 실시간 반영 ──
+     포장구역 PC 에서 산출을 등록하면 대기 목록이 바뀐다 → 이 작업지시 몫이 바뀌었으면 라인 현황을 조용히 다시 불러온다
+     (헴프오일 완료 → 건조헴프박 잠금 해제 같은 후속 라인 변화가 태블릿에 바로 보이게) */
+  useEffect(() => {
+    if (!selectedWorkId) return;
+    const unsubscribe = WorkPerformanceApi.subscribeFinishReady({
+      onData: (list) => {
+        const key = toItemCodeKey(pickPcFinishItemCodes(list, selectedWorkId));
+        if (key !== pcFinishKeyRef.current) {
+          pcFinishKeyRef.current = key;
+          loadLines(selectedWorkId, true);
+        }
+      },
+    });
+    return unsubscribe;
+  }, [selectedWorkId, loadLines]);
 
   /* ── 자동으로 사라지는 안내/토스트 ── */
   useEffect(() => {
@@ -2319,13 +2413,13 @@ export function WorkOrderListPage() {
         subtitle = pl.inputQty != null ? `투입 ${pl.inputQty.toLocaleString()} ${unit}` : '투입 내역 없음';
         break;
       case 'AWAITING_PACK':
-        subtitle =
-          [
-            pl.inputQty != null ? `투입 ${pl.inputQty.toLocaleString()} ${unit}` : null,
-            outs.length > 0 ? `산출 ${formatMaterials(outs)}` : null,
-          ]
-            .filter(Boolean)
-            .join(' · ') || '포장 실적을 입력하세요';
+        subtitle = [
+          pl.inputQty != null ? `투입 ${pl.inputQty.toLocaleString()} ${unit}` : null,
+          outs.length > 0 ? `산출 ${formatMaterials(outs)}` : null,
+          '포장구역 PC에서 산출 입력',
+        ]
+          .filter(Boolean)
+          .join(' · ');
         break;
       case 'DONE':
         subtitle =
@@ -2363,8 +2457,8 @@ export function WorkOrderListPage() {
         .join(' · ');
     }
 
-    // 건조는 포장 단계가 없으므로 포장대기 상태로는 들어가지 않는다 (서버가 그렇게 주면 진입만 막음)
-    const canEnter = isOpenStatus(pl.status) && !(drying && pl.status === 'AWAITING_PACK');
+    // 포장대기(최종공정 산출)는 포장구역 PC 담당이라 태블릿에서는 진입하지 않는다
+    const canEnter = isOpenStatus(pl.status);
 
     const handleClick = () => {
       if (!canEnter) return;
