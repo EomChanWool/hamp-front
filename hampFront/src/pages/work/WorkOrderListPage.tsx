@@ -12,12 +12,13 @@ import {
   QrCodeIcon,
 } from '@heroicons/react/24/outline';
 import axios from 'axios';
+import { apiClient } from '@/api/apiClient';
 import type { WorkOrderResponse } from '@/api/WorkOrder';
 import { WorkPerformanceApi } from '@/api/WorkPerformance';
 import type {
   WorkOrderPerformanceDefectRequest,
   WorkOrderPerformanceMaterialQtyRequest,
-  WorkOrderPerformanceReadyResponse,
+  WorkOrderPerformanceStatusResponse,
   WorkOrderProductionLineResponse,
 } from '@/api/WorkPerformance';
 import { WorkPretreatmentApi, WORK_PRETREATMENT_SCAN_ERROR_MESSAGE } from '@/api/WorkPretreatment';
@@ -136,8 +137,53 @@ const isOpenStatus = (status: string) => status !== 'LOCKED' && status !== 'DONE
  */
 const isPretreatmentLine = (pl: WorkOrderProductionLineResponse) => pl.operNm === '전처리';
 
-/** 일반 라인이 입력 화면으로 갈 수 있는지 (performance-status 호출에 라인 ID 필요) */
-const hasLineId = (pl: WorkOrderProductionLineResponse) => pl.workOrderLineId != null;
+/* ── 작업지시 라인 ID 찾기 ──
+   production-lines 응답에는 workOrderLineId 가 없으므로
+   작업지시 상세(GET /work-orders/{workId})의 라인 목록에서 품목 코드로 찾는다.
+   - 작업지시당 한 번만 조회하고 캐시 (실패하면 캐시하지 않아 다음 클릭 때 다시 시도)
+   - 응답 필드명이 조금 달라도 동작하도록 lines/workOrderLines, workOrderLineId/lineId 를 모두 본다 */
+
+const WORK_ORDER_DETAIL_URL = (workId: string) => `/work-orders/${encodeURIComponent(workId)}`;
+
+type LooseLine = { itemCode?: unknown; workOrderLineId?: unknown; lineId?: unknown };
+
+const lineIdCache = new Map<string, Promise<Map<string, number>>>();
+
+const fetchLineIdMap = async (workId: string): Promise<Map<string, number>> => {
+  const res = await apiClient.get(WORK_ORDER_DETAIL_URL(workId));
+  const data = (res.data?.data ?? {}) as { lines?: LooseLine[]; workOrderLines?: LooseLine[] };
+  const lines = data.lines ?? data.workOrderLines ?? [];
+  const map = new Map<string, number>();
+  for (const line of lines) {
+    const itemCode = typeof line.itemCode === 'string' ? line.itemCode : null;
+    const rawId = line.workOrderLineId ?? line.lineId;
+    const id = typeof rawId === 'number' ? rawId : Number(rawId);
+    // 같은 품목이 여러 라인이면 첫 라인을 쓴다
+    if (itemCode && Number.isFinite(id) && !map.has(itemCode)) map.set(itemCode, id);
+  }
+  return map;
+};
+
+/** 생산라인(품목) → 작업지시 라인 ID. 못 찾으면 에러 */
+const resolveWorkOrderLineId = async (workId: string, itemCode: string): Promise<number> => {
+  let pending = lineIdCache.get(workId);
+  if (!pending) {
+    pending = fetchLineIdMap(workId);
+    lineIdCache.set(workId, pending);
+    pending.catch(() => lineIdCache.delete(workId));
+  }
+  const map = await pending;
+  const id = map.get(itemCode);
+  if (id == null) {
+    // 작업지시가 수정됐을 수 있으니 다음엔 새로 조회
+    lineIdCache.delete(workId);
+    throw new Error(`작업지시 라인을 찾지 못했습니다. (${itemCode})`);
+  }
+  return id;
+};
+
+/** 작업지시 라인 ID 캐시 비우기 (상세를 새로 열 때) */
+const clearLineIdCache = (workId: string) => lineIdCache.delete(workId);
 
 /** 전처리 라인 카드 배지 문구 (READY/PRODUCING 은 공정 입력 문구 대신 전처리 흐름에 맞춘다) */
 const PRETREAT_CARD_LABEL: Record<string, string> = {
@@ -195,7 +241,7 @@ const buildMaterialPayload = (
    공통 입력 컴포넌트
 ================================================================ */
 
-function NumericKeypad({ onPress }: { onPress: (key: string) => void }) {
+function NumericKeypad({ onPress, disabled = false }: { onPress: (key: string) => void; disabled?: boolean }) {
   return (
     <div className="workScanKeypad">
       {KEYPAD_KEYS.map((key) => (
@@ -204,6 +250,8 @@ function NumericKeypad({ onPress }: { onPress: (key: string) => void }) {
           type="button"
           className="workScanKeypadBtn"
           onClick={() => onPress(key)}
+          disabled={disabled}
+          aria-label={key === 'back' ? '지우기' : key}
         >
           {key === 'back' ? '⌫' : key}
         </button>
@@ -212,22 +260,30 @@ function NumericKeypad({ onPress }: { onPress: (key: string) => void }) {
   );
 }
 
+/**
+ * 자재별 수량 입력 (자재 목록 + 선택된 자재의 큰 숫자 표시 + 키패드)
+ * - 목록에서 자재를 누르면 그 자재가 키패드 입력 대상이 된다
+ */
 function MaterialQtyInput({
   materials,
   values,
   activeCode,
   onSelect,
   onKeyPress,
+  disabled = false,
 }: {
   materials: ItemOptionResponse[];
   values: Record<string, string>;
   activeCode: string;
   onSelect: (itemCode: string) => void;
   onKeyPress: (key: string) => void;
+  disabled?: boolean;
 }) {
   if (materials.length === 0) {
     return <div className="workOrderMaterialEmpty">등록된 자재가 없습니다.</div>;
   }
+
+  const active = materials.find((m) => m.itemCode === activeCode) ?? materials[0];
 
   return (
     <>
@@ -238,6 +294,7 @@ function MaterialQtyInput({
             type="button"
             className={`workOrderMaterialRow ${activeCode === m.itemCode ? 'active' : ''}`}
             onClick={() => onSelect(m.itemCode)}
+            disabled={disabled}
           >
             <span className="workOrderMaterialName">{m.itemNm}</span>
             <strong className="workOrderMaterialQty">
@@ -246,13 +303,27 @@ function MaterialQtyInput({
           </button>
         ))}
       </div>
-      <NumericKeypad onPress={onKeyPress} />
+
+      {/* 지금 입력 중인 자재를 크게 보여준다 (태블릿에서 어느 칸을 입력 중인지 바로 보이게) */}
+      <div className="woEntryQtyHero" aria-live="polite">
+        <span className="woEntryQtyHeroLabel">{active.itemNm}</span>
+        <strong className="woEntryQtyHeroValue">
+          {values[active.itemCode] || '0'}
+          <span>{active.unit}</span>
+        </strong>
+      </div>
+
+      <NumericKeypad onPress={onKeyPress} disabled={disabled} />
     </>
   );
 }
 
+/** 단위가 같은지 (대소문자 무시, 한쪽이 비어 있으면 같다고 본다) */
+const isSameUnit = (a?: string | null, b?: string | null) =>
+  !a || !b || a.trim().toUpperCase() === b.trim().toUpperCase();
+
 /* ================================================================
-   공정 시작 폼 (투입자재 수량 입력)
+   공정 시작 폼 (START_READY → 투입자재 수량 입력)
 ================================================================ */
 
 function PerformanceStartForm({
@@ -260,11 +331,13 @@ function PerformanceStartForm({
   onCancel,
   onDone,
   onDirtyChange,
+  onRecheck,
 }: {
-  ready: WorkOrderPerformanceReadyResponse;
+  ready: WorkOrderPerformanceStatusResponse;
   onCancel: () => void;
   onDone: (message: string) => void;
   onDirtyChange: (dirty: boolean) => void;
+  onRecheck: () => void;
 }) {
   const materials = ready.requiredMaterials ?? [];
 
@@ -283,6 +356,7 @@ function PerformanceStartForm({
   const handleKeyPress = useCallback(
     (key: string) => {
       if (!activeItemCode) return;
+      setError(null);
       setMaterialQtys((prev) => ({
         ...prev,
         [activeItemCode]: applyKeypad(prev[activeItemCode] ?? '', key),
@@ -291,7 +365,14 @@ function PerformanceStartForm({
     [activeItemCode],
   );
 
+  // 투입 합계 (단위가 모두 같을 때만 의미가 있음)
+  const firstUnit = materials[0]?.unit ?? '';
+  const canSum = materials.length > 1 && materials.every((m) => isSameUnit(m.unit, firstUnit));
+  const totalQty = materials.reduce((sum, m) => sum + (Number(materialQtys[m.itemCode] || 0) || 0), 0);
+  const filledCount = materials.filter((m) => Number(materialQtys[m.itemCode] || 0) > 0).length;
+
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     const built = buildMaterialPayload(materials, materialQtys, { requireAll: true });
 
     if (!built) {
@@ -303,7 +384,7 @@ function PerformanceStartForm({
       .map((m) => `${m.itemNm} ${m.qty.toLocaleString()}${m.unit}`)
       .join('\n');
 
-    if (!window.confirm(`${ready.operNm} 공정을 아래 투입자재로 시작하시겠습니까?\n\n${summaryText}`)) {
+    if (!window.confirm(`${ready.operNm} 공정을 아래 투입량으로 시작하시겠습니까?\n\n${summaryText}`)) {
       return;
     }
 
@@ -324,7 +405,8 @@ function PerformanceStartForm({
 
   return (
     <div className="workOrderPerformanceForm">
-      <div className="workOrderPerformanceLabel">투입자재 수량 입력</div>
+      <div className="workOrderPerformanceLabel">원료 투입량 입력</div>
+      <div className="woEntryHelper">※ 투입할 원료를 저울로 계량한 값을 입력하세요. 모든 투입자재의 수량이 필요합니다.</div>
 
       <MaterialQtyInput
         materials={materials}
@@ -332,16 +414,42 @@ function PerformanceStartForm({
         activeCode={activeItemCode}
         onSelect={setActiveItemCode}
         onKeyPress={handleKeyPress}
+        disabled={isSubmitting}
       />
 
-      {error && <div className="workScanErrorMsg">{error}</div>}
+      {materials.length > 1 && (
+        <div className="woEntryBalance">
+          <span>
+            입력 {filledCount}/{materials.length}
+          </span>
+          {canSum && (
+            <strong>
+              투입 합계 {totalQty.toLocaleString()} {firstUnit}
+            </strong>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div className="workScanErrorMsg">
+          {error}
+          <button type="button" className="woEntryRecheckBtn" onClick={onRecheck} disabled={isSubmitting}>
+            상태 다시 확인
+          </button>
+        </div>
+      )}
 
       <div className="workScanActionRow">
         <button type="button" className="workScanCancelBtn" onClick={onCancel} disabled={isSubmitting}>
           취소
         </button>
-        <button type="button" className="workScanSubmitBtn" onClick={handleConfirm} disabled={isSubmitting}>
-          {isSubmitting ? '등록 중...' : '공정 시작'}
+        <button
+          type="button"
+          className="workScanSubmitBtn woEntrySubmit--START"
+          onClick={handleConfirm}
+          disabled={isSubmitting || materials.length === 0}
+        >
+          {isSubmitting ? '등록 중...' : '작업 시작'}
         </button>
       </div>
     </div>
@@ -349,21 +457,29 @@ function PerformanceStartForm({
 }
 
 /* ================================================================
-   공정 종료 폼 (산출자재 / 불량 입력)
+   공정 종료 폼 (FINISH_READY → 산출자재 / 불량 입력)
 ================================================================ */
 
 function PerformanceFinishForm({
   ready,
   fallbackUnit,
+  inputQty,
+  isPack,
   onCancel,
   onDone,
   onDirtyChange,
+  onRecheck,
 }: {
-  ready: WorkOrderPerformanceReadyResponse;
+  ready: WorkOrderPerformanceStatusResponse;
   fallbackUnit: string;
+  /** 공정 시작 때 기록한 투입량 (없으면 null → 투입량 대비 검사 생략) */
+  inputQty: number | null;
+  /** 포장 대기 라인에서 들어온 경우 (문구만 다름) */
+  isPack: boolean;
   onCancel: () => void;
   onDone: (message: string) => void;
   onDirtyChange: (dirty: boolean) => void;
+  onRecheck: () => void;
 }) {
   const materials = ready.requiredMaterials ?? [];
 
@@ -423,6 +539,7 @@ function PerformanceFinishForm({
   const handleMaterialKeyPress = useCallback(
     (key: string) => {
       if (!activeItemCode) return;
+      setError(null);
       setMaterialQtys((prev) => ({
         ...prev,
         [activeItemCode]: applyKeypad(prev[activeItemCode] ?? '', key),
@@ -432,6 +549,7 @@ function PerformanceFinishForm({
   );
 
   const handleDefectKeypadPress = useCallback((key: string) => {
+    setError(null);
     setDefectQty((prev) => applyKeypad(prev, key));
   }, []);
 
@@ -470,7 +588,19 @@ function PerformanceFinishForm({
     setError(null);
   };
 
+  /* ── 투입량 대비 합계 (모든 단위가 라인 단위와 같을 때만 비교) ── */
+  const outputTotal = materials.reduce((sum, m) => sum + (Number(materialQtys[m.itemCode] || 0) || 0), 0);
+  const totalDefectQty = defectEntries.reduce((sum, entry) => sum + entry.qty, 0);
+  const resultTotal = outputTotal + totalDefectQty;
+  const canCompare =
+    inputQty != null &&
+    inputQty > 0 &&
+    materials.every((m) => isSameUnit(m.unit, fallbackUnit)) &&
+    isSameUnit(defectUnit, fallbackUnit);
+  const isOverInput = canCompare && resultTotal > (inputQty as number) + QTY_EPS;
+
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     const built = buildMaterialPayload(materials, materialQtys, { requireAll: false });
 
     if (!built) {
@@ -490,17 +620,29 @@ function PerformanceFinishForm({
       return;
     }
 
-    const totalDefectQty = defectEntries.reduce((sum, entry) => sum + entry.qty, 0);
     const outputText =
       built.summary.length > 0
         ? built.summary.map((m) => `${m.itemNm} ${m.qty.toLocaleString()}${m.unit}`).join('\n')
         : '없음';
 
+    const defectText =
+      defectEntries.length > 0
+        ? defectEntries
+            .map((entry) => `${getDefectName(entry.defCode)} ${entry.qty.toLocaleString()}${defectUnit}`)
+            .join('\n')
+        : '없음';
+
+    const overText = isOverInput
+      ? `\n\n⚠ 산출 + 불량 합계(${resultTotal.toLocaleString()} ${fallbackUnit})가 ` +
+        `투입량(${(inputQty as number).toLocaleString()} ${fallbackUnit})보다 많습니다.`
+      : '';
+
     if (
       !window.confirm(
         `${ready.operNm} 공정을 종료하시겠습니까?\n\n` +
           `[산출자재]\n${outputText}\n\n` +
-          `[불량] ${totalDefectQty.toLocaleString()} ${defectUnit}`,
+          `[불량]\n${defectText}` +
+          overText,
       )
     ) {
       return;
@@ -537,8 +679,9 @@ function PerformanceFinishForm({
             setIsDefectDropdownOpen(false);
             setError(null);
           }}
+          disabled={isSubmitting}
         >
-          산출자재 입력
+          {isPack ? '포장 후 산출량' : '산출자재 입력'}
         </button>
 
         <button
@@ -548,21 +691,24 @@ function PerformanceFinishForm({
             setFinishInputType('DEFECT');
             setError(null);
           }}
+          disabled={isSubmitting}
         >
-          불량 입력
+          불량 입력{defectEntries.length > 0 ? ` (${defectEntries.length})` : ''}
         </button>
       </div>
 
       {/* 산출자재 탭 */}
       {finishInputType === 'OUTPUT' && (
         <>
-          <div className="workOrderFinishLabel">산출자재 수량</div>
+          <div className="workOrderFinishLabel">{isPack ? '포장 후 산출량' : '산출자재 수량'}</div>
+          <div className="woEntryHelper">※ 저울 계량값을 자재별로 입력하세요. 불합격·불량분은 "불량 입력" 탭에서 추가합니다.</div>
           <MaterialQtyInput
             materials={materials}
             values={materialQtys}
             activeCode={activeItemCode}
             onSelect={setActiveItemCode}
             onKeyPress={handleMaterialKeyPress}
+            disabled={isSubmitting}
           />
         </>
       )}
@@ -655,9 +801,14 @@ function PerformanceFinishForm({
             <span>{defectUnit}</span>
           </div>
 
-          <NumericKeypad onPress={handleDefectKeypadPress} />
+          <NumericKeypad onPress={handleDefectKeypadPress} disabled={isSubmitting} />
 
-          <button type="button" className="workOrderAddDefectBtn" onClick={handleAddDefect}>
+          <button
+            type="button"
+            className="workOrderAddDefectBtn"
+            onClick={handleAddDefect}
+            disabled={isSubmitting}
+          >
             불량 내역 추가
           </button>
         </>
@@ -707,16 +858,46 @@ function PerformanceFinishForm({
             );
           })
         )}
+
+        {/* 투입량 대비 합계 */}
+        {canCompare && (
+          <div className={`woEntryBalance ${isOverInput ? 'woEntryBalance--over' : ''}`}>
+            <span>산출 + 불량 / 투입</span>
+            <strong>
+              {resultTotal.toLocaleString()} / {(inputQty as number).toLocaleString()} {fallbackUnit}
+            </strong>
+          </div>
+        )}
       </div>
 
-      {error && <div className="workScanErrorMsg">{error}</div>}
+      {isOverInput && (
+        <div className="woEntryWarn">산출 + 불량 합계가 투입량보다 많습니다. 계량값을 다시 확인해 주세요.</div>
+      )}
+
+      {error && (
+        <div className="workScanErrorMsg">
+          {error}
+          <button type="button" className="woEntryRecheckBtn" onClick={onRecheck} disabled={isSubmitting}>
+            상태 다시 확인
+          </button>
+        </div>
+      )}
+
+      <div className="woEntryFooterNote">
+        작업 완료 시 실적이 기록되고, 포장 단계가 있는 품목은 포장대기로 전환됩니다.
+      </div>
 
       <div className="workScanActionRow">
         <button type="button" className="workScanCancelBtn" onClick={onCancel} disabled={isSubmitting}>
           취소
         </button>
-        <button type="button" className="workScanSubmitBtn" onClick={handleConfirm} disabled={isSubmitting}>
-          {isSubmitting ? '등록 중...' : '공정 종료'}
+        <button
+          type="button"
+          className="workScanSubmitBtn woEntrySubmit--FINISH"
+          onClick={handleConfirm}
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? '등록 중...' : '작업 완료'}
         </button>
       </div>
     </div>
@@ -724,10 +905,18 @@ function PerformanceFinishForm({
 }
 
 /* ================================================================
-   공정 입력 화면 (목업의 투입량 입력 / 생산실적 입력 화면)
-   - 진입 시 performance-status 로 지금 입력할 공정(시작/종료)과 자재 목록을 받는다
-   - 확정은 start / finish API 로 보낸다
+   공정 입력 화면 (목업의 원료 투입량 입력 / 생산실적 입력 화면)
+   - 라인 카드 클릭 → GET /work-performances/lines/{workOrderLineId}/performance-status
+     · action = START_READY  → 공정 시작 전: 투입자재(IN) 수량 입력 → POST start
+     · action = FINISH_READY → 공정 종료 전: 산출자재(OUT) / 불량 입력 → POST finish
+   - 화면 모드는 카드 상태가 아니라 서버 action 기준 (다른 태블릿에서 먼저 시작했어도 맞게 뜸)
 ================================================================ */
+
+/** 카드 상태에서 기대하는 action (다르면 안내 문구만 보여준다) */
+const EXPECTED_ACTION: Record<string, EntryMode> = {
+  READY: 'START',
+  PRODUCING: 'FINISH',
+};
 
 function PerformanceEntryView({
   workId,
@@ -742,26 +931,24 @@ function PerformanceEntryView({
   onDone: (message: string) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
-  const lineId = productionLine.workOrderLineId;
   const unit = productionUnit(productionLine);
   const isPack = productionLine.status === 'AWAITING_PACK';
 
-  const [ready, setReady] = useState<WorkOrderPerformanceReadyResponse | null>(null);
+  const [ready, setReady] = useState<WorkOrderPerformanceStatusResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadReady = useCallback(async () => {
-    if (lineId == null) {
-      setLoadError('연결된 작업지시 라인 정보가 없습니다.');
-      setIsLoading(false);
-      return;
-    }
-
     setIsLoading(true);
     try {
+      // 1) 품목 코드로 작업지시 라인 ID 를 찾고  2) 그 라인의 공정 진행 상태를 조회
+      const lineId = await resolveWorkOrderLineId(workId, productionLine.itemCode);
       const res = await WorkPerformanceApi.getPerformanceStatus(lineId);
       const data = res.data;
       if (!data) throw new Error('empty performance-status');
+      if (data.action !== 'START_READY' && data.action !== 'FINISH_READY') {
+        throw new Error(`unknown action: ${String(data.action)}`);
+      }
 
       // 라우팅 자재가 정의되지 않은 공정이면 라인 품목 하나로 입력받는다
       const materials =
@@ -773,11 +960,14 @@ function PerformanceEntryView({
       setLoadError(null);
     } catch (err) {
       console.error('공정 진행 상태를 불러오지 못했습니다.', err);
-      setLoadError(getErrorMessage(err, '공정 진행 상태를 불러오지 못했습니다.'));
+      const fallback = err instanceof Error && !axios.isAxiosError(err) && err.message.startsWith('작업지시 라인')
+        ? err.message
+        : '공정 진행 상태를 불러오지 못했습니다.';
+      setLoadError(getErrorMessage(err, fallback));
     } finally {
       setIsLoading(false);
     }
-  }, [lineId, productionLine.itemCode, productionLine.itemNm, unit]);
+  }, [workId, productionLine.itemCode, productionLine.itemNm, unit]);
 
   useEffect(() => {
     loadReady();
@@ -801,11 +991,9 @@ function PerformanceEntryView({
           <button type="button" className="workScanCancelBtn" onClick={onCancel}>
             돌아가기
           </button>
-          {lineId != null && (
-            <button type="button" className="workScanSubmitBtn" onClick={loadReady}>
-              다시 불러오기
-            </button>
-          )}
+          <button type="button" className="workScanSubmitBtn" onClick={loadReady}>
+            다시 불러오기
+          </button>
         </div>
       </div>
     );
@@ -813,11 +1001,20 @@ function PerformanceEntryView({
 
   const mode: EntryMode = ready.action === 'FINISH_READY' ? 'FINISH' : 'START';
   const outs = productionOutputs(productionLine);
+  const expected = EXPECTED_ACTION[productionLine.status];
+  const isMismatch = expected !== undefined && expected !== mode;
+
+  const title =
+    mode === 'START' ? (isPack ? '포장 투입량 입력' : '원료 투입량 입력') : isPack ? '포장 후 산출량 입력' : '생산실적 입력';
 
   return (
     <div className="woEntryView">
       {/* 라인 / 공정 정보 */}
       <div className="workOrderItemCard">
+        <div className="woEntryTitleRow">
+          <h2 className="woEntryTitle">{title}</h2>
+          {isLoading && <span className="woSpinner woSpinner--sm" aria-label="새로고침 중" />}
+        </div>
         <div className="workOrderCardHead">
           <span className="workOrderId">{productionLine.itemNm}</span>
           {productionLine.operNm && (
@@ -844,8 +1041,8 @@ function PerformanceEntryView({
         {mode === 'FINISH' && productionLine.inputQty != null && (
           <div className="woEntryInputs">
             <div className="woEntryInputsLabel">투입 내역</div>
-            <div className="woEntryInputsRow">
-              <span>{productionLine.itemNm}</span>
+            <div className="woEntryInputsRow woEntryInputsRow--strong">
+              <span>투입량</span>
               <strong>
                 {productionLine.inputQty.toLocaleString()} {unit}
               </strong>
@@ -869,22 +1066,39 @@ function PerformanceEntryView({
         )}
       </div>
 
-      {/* 입력 폼 */}
+      {/* 카드 상태와 서버 상태가 다를 때 (다른 태블릿에서 먼저 처리한 경우 등) */}
+      {isMismatch && (
+        <div className="workOrderNextStepBanner workOrderNextStepBanner--next">
+          <span>
+            {mode === 'FINISH'
+              ? '이미 시작된 공정입니다. 산출 수량을 입력해 주세요.'
+              : '아직 시작되지 않은 공정입니다. 투입 수량을 입력해 주세요.'}
+          </span>
+        </div>
+      )}
+
+      {/* 입력 폼 (action 이 바뀌면 새 폼으로 다시 그린다) */}
       <div className="woEntryFormCard">
         {mode === 'START' ? (
           <PerformanceStartForm
+            key={`START-${ready.workOrderLineId}-${ready.operCode}`}
             ready={ready}
             onCancel={onCancel}
             onDone={onDone}
             onDirtyChange={onDirtyChange}
+            onRecheck={loadReady}
           />
         ) : (
           <PerformanceFinishForm
+            key={`FINISH-${ready.workOrderLineId}-${ready.operCode}-${ready.perfId ?? ''}`}
             ready={ready}
             fallbackUnit={unit}
+            inputQty={productionLine.inputQty}
+            isPack={isPack}
             onCancel={onCancel}
             onDone={onDone}
             onDirtyChange={onDirtyChange}
+            onRecheck={loadReady}
           />
         )}
       </div>
@@ -1629,6 +1843,7 @@ export function WorkOrderListPage() {
     setProductionLines(null);
     setLinesError(null);
     setSelectedOrder(order);
+    clearLineIdCache(order.workId);
     loadLines(order.workId);
   };
 
@@ -1714,7 +1929,7 @@ export function WorkOrderListPage() {
 
   /**
    * 생산라인 현황 카드 (production-lines 기준)
-   * - 전처리 라인 → 전처리 화면, 일반 라인 → 공정 입력 화면 (workOrderLineId 필요)
+   * - 전처리 라인 → 전처리 화면, 일반 라인 → 공정 입력 화면 (라인 ID 는 입력 화면에서 찾는다)
    */
   const renderProductionLine = (pl: WorkOrderProductionLineResponse) => {
     const baseMeta = getProductionMeta(pl.status);
@@ -1768,11 +1983,7 @@ export function WorkOrderListPage() {
     }
 
     const open = isOpenStatus(pl.status);
-    const canEnter = open && (pretreat || hasLineId(pl));
-    // 입력 가능한 상태인데 라인 ID 가 아직 안 오는 경우 안내 (백엔드 연결 전)
-    if (open && !pretreat && !hasLineId(pl)) {
-      subtitle = `${subtitle} · 입력 연결 준비 중`;
-    }
+    const canEnter = open;
 
     const handleClick = () => {
       if (!canEnter) return;
@@ -1914,8 +2125,7 @@ export function WorkOrderListPage() {
 
     const lines = productionLines ?? [];
     const hasActionable = lines.some(
-      (pl) => isOpenStatus(pl.status) && (isPretreatmentLine(pl) || hasLineId(pl)),
-    );
+(pl) => isOpenStatus(pl.status));
 
     // 상태별 개수 (요약 칩)
     const statusCounts = lines.reduce<Record<string, number>>((acc, pl) => {
