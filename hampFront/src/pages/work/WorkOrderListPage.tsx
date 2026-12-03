@@ -60,6 +60,8 @@ const STATUS_LABEL: Record<string, string> = {
   PROGRESS: '진행중',
   DONE: '완료',
   DELAY: '지연',
+  /** 화면 전용: 모든 생산라인이 완료됐지만 작업지시 자체는 아직 서버에서 완료 처리 전 */
+  PRODUCED: '생산완료',
 };
 
 const ENTRY_LABEL: Record<EntryMode, string> = {
@@ -2504,8 +2506,7 @@ export function WorkOrderListPage() {
     if (!selectedOrder) return null;
 
     const lines = productionLines ?? [];
-    const hasActionable = lines.some(
-(pl) => isOpenStatus(pl.status));
+    const hasActionable = lines.some((pl) => isOpenStatus(pl.status));
 
     // 상태별 개수 (요약 칩)
     const statusCounts = lines.reduce<Record<string, number>>((acc, pl) => {
@@ -2515,13 +2516,18 @@ export function WorkOrderListPage() {
     const doneLineCount = statusCounts.DONE ?? 0;
     const totalLineCount = lines.length;
 
+    // 모든 생산라인이 끝나면 상단 뱃지를 "생산완료"로 표시
+    // (selectedOrder 는 목록 데이터라 상세에 있는 동안 갱신되지 않음 → 라인 현황 기준으로 판단)
+    const isAllLinesDone = totalLineCount > 0 && doneLineCount === totalLineCount;
+    const headerStatus = isAllLinesDone ? 'PRODUCED' : selectedOrder.status;
+
     return (
       <div className="workOrderResult">
         <div className="workOrderItemCard">
           <div className="workOrderCardHead">
             <span className="workOrderId">{selectedOrder.workId}</span>
-            <span className={`workOrderStatusChip workOrderStatusChip--${selectedOrder.status}`}>
-              {STATUS_LABEL[selectedOrder.status] ?? selectedOrder.status}
+            <span className={`workOrderStatusChip workOrderStatusChip--${headerStatus}`}>
+              {STATUS_LABEL[headerStatus] ?? headerStatus}
             </span>
           </div>
           <div className="workScanInfoGrid">
@@ -2546,6 +2552,13 @@ export function WorkOrderListPage() {
         {hasActionable && (
           <div className="workOrderNextStepBanner workOrderNextStepBanner--next">
             <span>라인을 누르면 지금 해야 할 공정의 입력 화면으로 이동합니다 (전처리는 QR 스캔, 건조는 건조 전용 화면)</span>
+          </div>
+        )}
+
+        {/* 모든 라인 완료 안내 */}
+        {isAllLinesDone && (
+          <div className="workOrderNextStepBanner woDoneBanner">
+            <span>모든 생산 라인이 완료되었습니다.</span>
           </div>
         )}
 
