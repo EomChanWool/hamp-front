@@ -1,0 +1,664 @@
+/* ══════════════════════════════════════════
+   인피 납품현황 / 납품관리 전용 (fd*)
+   - 버튼 · 배지 · 모달 껍데기 · 토글 · 입력은 App.css 공용 클래스를 그대로 쓰고,
+     여기에는 이 화면에만 있는 것(차트, 수익 KPI, 수량 셀, 모달 내부 요약)만 둔다.
+══════════════════════════════════════════ */
+.fdScope {
+  --fd-real: #257de0;
+  --fd-plan: #f47230;
+  --fd-grid: #e7e7e7;
+  --fd-axis: #c2c2c2;
+  --fd-cursor: rgba(15, 23, 42, 0.05);
+  --fd-track: #e3e6ea;
+  --fd-warn-bg: #fcf3e0;
+  --fd-warn-fg: #9a6410;
+  --fd-info-bg: #e9f0fa;
+  --fd-info-fg: #2a5da8;
+}
+
+[data-theme="dark"] .fdScope,
+.fdScope[data-theme="dark"] {
+  --fd-real: #338ced;
+  --fd-plan: #e76624;
+  --fd-grid: #303030;
+  --fd-axis: #474747;
+  --fd-cursor: rgba(255, 255, 255, 0.05);
+  --fd-track: #2e3340;
+  --fd-warn-bg: rgba(224, 160, 40, 0.14);
+  --fd-warn-fg: #e9b95b;
+  --fd-info-bg: rgba(74, 134, 217, 0.14);
+  --fd-info-fg: #7fadea;
+}
+
+/* ---------- 공통 ---------- */
+.fdStateBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.fdEmpty {
+  padding: 28px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.fdPanelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fdPanelDesc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.fdPanelDesc b {
+  color: var(--text-heading);
+}
+
+.fdPanelDesc--top {
+  display: block;
+  margin: -8px 0 0;
+}
+
+.fdLegend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.fdLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fdLegend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.fdErrorBox {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--dl-danger-soft);
+  color: var(--dl-danger);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fdCode {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.fdSub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fdStackCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.fdDash {
+  color: var(--text-muted);
+}
+
+.fdNum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══════════════════════════════════════════
+   납품현황 — 기간 바
+══════════════════════════════════════════ */
+.fdFilterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fdFilterDesc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.fdFilterDesc strong {
+  font-weight: 700;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══════════════════════════════════════════
+   KPI 카드 (수주실적 opKpi 와 같은 뼈대)
+══════════════════════════════════════════ */
+.fdKpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fdKpi {
+  --k: #3b82f6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 124px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card, #fff);
+  transition: border-color 0.2s ease;
+}
+
+.fdKpi:hover {
+  border-color: color-mix(in srgb, var(--k) 45%, var(--border));
+}
+
+.fdKpi--blue { --k: var(--fd-real); }
+.fdKpi--orange { --k: var(--fd-plan); }
+.fdKpi--green { --k: #10b981; }
+.fdKpi--amber { --k: #f59e0b; }
+
+.fdKpi__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.fdKpi__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--k) 14%, transparent);
+  color: var(--k);
+}
+
+.fdKpi__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.fdKpi__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.fdKpi__value {
+  font-family: 'montserrat', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fdKpi__value small {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.fdKpi__sub {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══════════════════════════════════════════
+   수익 구성 막대
+══════════════════════════════════════════ */
+.fdComp {
+  display: grid;
+  gap: 10px;
+}
+
+.fdCompBar {
+  display: flex;
+  gap: 2px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--fd-track);
+}
+
+.fdCompSeg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  transition: width 0.25s ease;
+}
+
+.fdCompSeg.isReal { background: var(--fd-real); }
+.fdCompSeg.isPlan { background: var(--fd-plan); }
+
+.fdCompLegend {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.fdCompLegend b {
+  margin-left: 4px;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.fdCompLegend small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdCompLegend .isRight {
+  text-align: right;
+}
+
+/* ══════════════════════════════════════════
+   차트
+══════════════════════════════════════════ */
+.fdChartGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.fdChartGrid > * {
+  min-width: 0;
+}
+
+.fdChartBox {
+  position: relative;
+  min-width: 0;
+}
+
+.fdChartBox svg text {
+  font-family: inherit;
+}
+
+.fdDataLabel {
+  fill: var(--text-heading);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdTick {
+  fill: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.fdChartNote {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.fdTooltip {
+  min-width: 170px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card, #fff);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-body);
+}
+
+.fdTooltip > b {
+  color: var(--text-heading);
+}
+
+.fdTooltip__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdTooltip__row b {
+  color: var(--text-heading);
+}
+
+.fdTooltip__row i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+/* ══════════════════════════════════════════
+   납품관리 — 표 셀
+══════════════════════════════════════════ */
+.fdQtyStack {
+  display: grid;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.fdMiniBar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--fd-track);
+}
+
+.fdMiniBar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.fdQtyLegend {
+  display: flex;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fdQtyLegend b {
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.fdQtyLegend .isLeft b {
+  color: var(--fd-warn-fg);
+}
+
+/* 수량 + 단위 (씨드 화면 sales-qty-unit 과 같은 정렬) */
+.fdQtyUnit {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.fdQtyUnit__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdQtyUnit__label {
+  width: 20px;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.fdActCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center; /* CusTable 마지막 컬럼은 가운데 정렬 */
+  gap: 4px;
+}
+
+.fdActCell .miniButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.fdBlockReason {
+  max-width: 220px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  white-space: normal;
+  color: var(--text-muted);
+}
+
+.fdProdCell {
+  display: grid;
+  gap: 2px;
+  font-size: 13.5px;
+}
+
+.fdProdCell span {
+  white-space: nowrap;
+}
+
+.fdProdCell em {
+  margin-left: 6px;
+  font-style: normal;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 강제 마감 버튼 (공용 miniButton / primaryButton 에 경고색만 덮어씀) */
+.miniButton.fdWarnMini,
+.primaryButton.fdWarnButton {
+  background: var(--fd-warn-bg);
+  border-color: transparent;
+  color: var(--fd-warn-fg);
+  font-weight: 700;
+}
+
+.miniButton.fdWarnMini:hover,
+.primaryButton.fdWarnButton:hover {
+  filter: brightness(0.97);
+}
+
+/* ══════════════════════════════════════════
+   모달 내부 (껍데기는 App.css detailModal)
+══════════════════════════════════════════ */
+.detailModalBody.fdModalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fdTitleWithBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fdSumBox {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fdSumBox > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+
+.fdSumBox small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fdSumBox b {
+  font-size: 16px;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.fdSumBox .isLeft b {
+  color: var(--fd-warn-fg);
+}
+
+.fdNote {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.fdNote--warn { background: var(--fd-warn-bg); color: var(--fd-warn-fg); }
+.fdNote--info { background: var(--fd-info-bg); color: var(--fd-info-fg); }
+
+.fdTwoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* 공용 label(grid, gap 8px, 700) 위에 크기만 맞춤 */
+.fdField {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.fdField .tableInput {
+  font-weight: 400;
+}
+
+.fdHint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.fdFieldError {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dl-danger);
+}
+
+.tableInput.fdInvalid {
+  border-color: var(--dl-danger);
+}
+
+.fdSectionLabel {
+  margin: 4px 0 -8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.fdTableWrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.fdSubTable {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+}
+
+.fdSubTable th,
+.fdSubTable td {
+  height: auto; /* Custable.css 전역 td 65px / th 46px 해제 */
+  min-width: 0;
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fdSubTable th {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.fdSubTable th:first-child { border-radius: 8px 0 0 8px; }
+.fdSubTable th:last-child { border-radius: 0 8px 8px 0; }
+
+/* 전역 td:last-child 가운데 정렬 대신 왼쪽 (숫자 칸은 .isNum 이 오른쪽) */
+.fdSubTable td:last-child,
+.fdSubTable th:last-child {
+  text-align: left;
+}
+
+.fdSubTable tbody tr:hover td {
+  background: transparent;
+}
+
+/* 숫자 칸: 위 last-child 규칙보다 뒤에 둬야 오른쪽 정렬이 이김 */
+.fdSubTable td.isNum,
+.fdSubTable th.isNum {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+
+.fdEmptyCell {
+  padding: 20px 0 !important;
+  text-align: center !important;
+  color: var(--text-muted);
+}
+
+/* ══════════════════════════════════════════
+   반응형 (공용 레이아웃 컨테이너 기준)
+══════════════════════════════════════════ */
+@container content (max-width: 1024px) {
+  .fdKpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fdChartGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container content (max-width: 640px) {
+  .fdKpis {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .fdSumBox,
+  .fdTwoCol {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fdCompSeg {
+    transition: none;
+  }
+}
