@@ -1,175 +1,511 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ColumnDef } from '@tanstack/react-table'
-import { Panel } from '@components/card/Panel'
-import { RowDetailModal } from '@/components/modal/RowDetailModal'
-import { SearchBand, type SearchField } from '@components/search/SearchBand'
-import { CusTable } from '@components/table/CusTable'
-import { CusPagination } from '@components/table/CusPagination'
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BanknotesIcon,
+  CalendarDaysIcon,
+  ClockIcon,
+  ExclamationTriangleIcon,
+} from '@heroicons/react/24/outline';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { Panel } from '@/components/card/Panel';
+import { SearchBand, type SearchField } from '@components/search/SearchBand';
+import Spinner from '@/components/common/Spinner';
+import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from '@/api/sales/BusinessPartner';
+import {
+  FiberDeliveryApi,
+  type FiberDeliveryRevenueOrder,
+  type FiberDeliveryRevenueResponse,
+} from '@/api/sales/FiberDelivery';
+import { formatMan, formatWon, STAGE_LABEL } from './fiberDeliveryShared';
+import './FiberDelivery.css';
+import '@/App.css';
 
-interface DeliveryStatusRow {
-  orderNo: string
-  client: string
-  clientManager: string
-  deliveryItem: string
-  quantity: string
-  deliveryLocation: string
-  manager: string
+const PERIOD_TABS: { months: number; label: string }[] = [
+  { months: 3, label: '최근 3개월' },
+  { months: 6, label: '최근 6개월' },
+  { months: 12, label: '최근 12개월' },
+];
+
+const AXIS_TICK = { fill: 'var(--text-muted, #64748b)', fontSize: 12 };
+
+/* ══════════════════════════════════════════
+   KPI 카드 (SeedOrderPerformancePage 의 StatCard 와 같은 뼈대)
+══════════════════════════════════════════ */
+type KpiTone = 'blue' | 'orange' | 'green' | 'amber';
+
+function KpiCard({
+  Icon,
+  tone,
+  label,
+  value,
+  unit,
+  sub,
+}: {
+  Icon: typeof BanknotesIcon;
+  tone: KpiTone;
+  label: string;
+  value: string;
+  unit: string;
+  sub: string;
+}) {
+  return (
+    <div className={`fdKpi fdKpi--${tone}`}>
+      <div className="fdKpi__top">
+        <span className="fdKpi__icon" aria-hidden>
+          <Icon />
+        </span>
+        <span className="fdKpi__label">{label}</span>
+      </div>
+      <strong className="fdKpi__value">
+        {value}
+        <small> {unit}</small>
+      </strong>
+      <span className="fdKpi__sub">{sub}</span>
+    </div>
+  );
 }
 
-const dummyDeliveryStatus: DeliveryStatusRow[] = [
-  { orderNo: 'ORD-2026001', client: '(주)거래처A', clientManager: '김영업', deliveryItem: '헴프 오일 출고분', quantity: '1000', deliveryLocation: '본사창고', manager: '박납품' },
-  { orderNo: 'ORD-2026002', client: '(주)거래처A', clientManager: '김영업', deliveryItem: '헴프 분말 출고분', quantity: '1000', deliveryLocation: '본사창고', manager: '박납품' },
-  { orderNo: 'ORD-2026003', client: '(주)거래처A', clientManager: '김영업', deliveryItem: '단백질 바 세트', quantity: '1000', deliveryLocation: '본사창고', manager: '박납품' },
-  { orderNo: 'ORD-2026004', client: '(주)거래처A', clientManager: '김영업', deliveryItem: '헴프 음료 박스', quantity: '1000', deliveryLocation: '본사창고', manager: '박납품' },
-  { orderNo: 'ORD-2026005', client: '(주)거래처A', clientManager: '김영업', deliveryItem: '씨드 그래놀라 벌크', quantity: '1000', deliveryLocation: '본사창고', manager: '박납품' },
-  { orderNo: 'ORD-2026006', client: '(주)거래처A', clientManager: '김영업', deliveryItem: '헴프 캡슐 완제품', quantity: '1000', deliveryLocation: '본사창고', manager: '박납품' },
-]
+/* ══════════════════════════════════════════
+   수익 구성 (실현 | 남은 예정 단일 누적 막대)
+══════════════════════════════════════════ */
+function CompositionBar({ data }: { data: FiberDeliveryRevenueResponse }) {
+  const real = data.realizedTotal ?? 0;
+  const plan = data.remainingTotal ?? 0;
+  const total = real + plan;
+  if (!total) return <div className="fdEmpty">집계할 수익이 없습니다.</div>;
 
-const PAGE_SIZE = 10
+  const realPct = (real / total) * 100;
+  return (
+    <div className="fdComp">
+      <div
+        className="fdCompBar"
+        role="img"
+        aria-label={`실현 ${formatWon(real)}원, 남은 예정 ${formatWon(plan)}원`}
+      >
+        {real > 0 && <span className="fdCompSeg isReal" style={{ width: `${realPct}%` }} />}
+        {plan > 0 && <span className="fdCompSeg isPlan" style={{ width: `${100 - realPct}%` }} />}
+      </div>
+      <div className="fdCompLegend">
+        <span>
+          실현 <b>{formatWon(real)}원</b>
+          <small>
+            {Math.round(realPct)}% · {data.realizedCount}건
+          </small>
+        </span>
+        <span className="isRight">
+          남은 예정 <b>{formatWon(plan)}원</b>
+          <small>
+            {100 - Math.round(realPct)}% · {data.remainingCount}건
+          </small>
+        </span>
+      </div>
+    </div>
+  );
+}
 
+/* ══════════════════════════════════════════
+   툴팁
+══════════════════════════════════════════ */
+function MonthlyTooltip({ active, payload }: any) {
+  if (!active || !payload?.length) return null;
+  const m = payload[0].payload;
+  return (
+    <div className="fdTooltip">
+      <b>{m.month.replace('-', '년 ')}월</b>
+      <div className="fdTooltip__row">
+        <span>
+          <i style={{ background: 'var(--fd-real)' }} />
+          실현 수익
+        </span>
+        <b>{formatWon(m.amount)}원</b>
+      </div>
+      <div className="fdTooltip__row">
+        <span>납품완료</span>
+        <span>
+          {m.count}건{m.forcedCount ? ` (강제 ${m.forcedCount})` : ''}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function StageTooltip({ active, payload, orders }: any) {
+  if (!active || !payload?.length) return null;
+  const st = payload[0].payload;
+  const list: FiberDeliveryRevenueOrder[] = (orders ?? []).filter(
+    (o: FiberDeliveryRevenueOrder) => o.kind === 'REMAINING' && o.stage === st.stage,
+  );
+  return (
+    <div className="fdTooltip">
+      <b>{st.label}</b>
+      <div className="fdTooltip__row">
+        <span>
+          <i style={{ background: 'var(--fd-plan)' }} />
+          예정 수익
+        </span>
+        <b>{formatWon(st.amount)}원</b>
+      </div>
+      {list.map((o) => (
+        <div key={o.orderCode} className="fdTooltip__row">
+          <span>
+            {o.orderCode} · {o.bpNm}
+          </span>
+          <span>{formatMan(o.processingFee)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PartnerTooltip({ active, payload }: any) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0].payload;
+  return (
+    <div className="fdTooltip">
+      <b>{p.bpNm}</b>
+      <div className="fdTooltip__row">
+        <span>
+          <i style={{ background: 'var(--fd-real)' }} />
+          실현
+        </span>
+        <b>{formatWon(p.realized)}원</b>
+      </div>
+      <div className="fdTooltip__row">
+        <span>
+          <i style={{ background: 'var(--fd-plan)' }} />
+          남은 예정
+        </span>
+        <b>{formatWon(p.remaining)}원</b>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════
+   페이지
+══════════════════════════════════════════ */
 export function InpiDeliveryStatusPage() {
-  const [filteredDeliveryStatus, setFilteredDeliveryStatus] = useState<DeliveryStatusRow[]>(dummyDeliveryStatus)
-  const [modalDelivery, setModalDelivery] = useState<DeliveryStatusRow | null>(null)
-  const [page, setPage] = useState(0)
+  const [months, setMonths] = useState(6);
+  const [bpCode, setBpCode] = useState('');
+  const [bpOptions, setBpOptions] = useState<BusinessPartnerOptionResponse[]>([]);
+  const [data, setData] = useState<FiberDeliveryRevenueResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isError, setIsError] = useState(false);
+  const bpRef = useRef<HTMLSelectElement>(null);
 
-  const orderNoRef = useRef<HTMLInputElement>(null)
-  const clientRef = useRef<HTMLInputElement>(null)
-  const clientManagerRef = useRef<HTMLInputElement>(null)
-  const deliveryItemRef = useRef<HTMLInputElement>(null)
-  const quantityRef = useRef<HTMLInputElement>(null)
-  const deliveryLocationRef = useRef<HTMLInputElement>(null)
-  const managerRef = useRef<HTMLInputElement>(null)
-
-  const searchFields: SearchField[] = [
-    { type: 'input', label: '수주번호', ref: orderNoRef, name: "equipmentName" },
-    { type: 'input', label: '거래처', ref: clientRef, name: "equipmentName" },
-    { type: 'input', label: '거래처담당자', ref: clientManagerRef, name: "equipmentName" },
-    { type: 'input', label: '납품품목', ref: deliveryItemRef, name: "equipmentName" },
-    { type: 'input', label: '납품량', ref: quantityRef, name: "equipmentName" },
-    { type: 'input', label: '납품장소', ref: deliveryLocationRef, name: "equipmentName" },
-    { type: 'input', label: '담당자', ref: managerRef, name: "equipmentName" },
-  ]
-
-  const handleSearch = () => {
-    const orderNo = orderNoRef.current?.value.trim() ?? ''
-    const client = clientRef.current?.value.trim() ?? ''
-    const clientManager = clientManagerRef.current?.value.trim() ?? ''
-    const deliveryItem = deliveryItemRef.current?.value.trim() ?? ''
-    const quantity = quantityRef.current?.value.trim() ?? ''
-    const deliveryLocation = deliveryLocationRef.current?.value.trim() ?? ''
-    const manager = managerRef.current?.value.trim() ?? ''
-
-    // 현재는 더미납품현황에 필터로 걸러내고 있는데 추후에 api 연동할 것
-    setFilteredDeliveryStatus(
-      dummyDeliveryStatus.filter(
-        (delivery) =>
-          (!orderNo || delivery.orderNo.includes(orderNo)) &&
-          (!client || delivery.client.includes(client)) &&
-          (!clientManager || delivery.clientManager.includes(clientManager)) &&
-          (!deliveryItem || delivery.deliveryItem.includes(deliveryItem)) &&
-          (!quantity || delivery.quantity.includes(quantity)) &&
-          (!deliveryLocation || delivery.deliveryLocation.includes(deliveryLocation)) &&
-          (!manager || delivery.manager.includes(manager)),
-      ),
-    )
-  }
-
-  const handleReset = () => {
-    ;[orderNoRef, clientRef, clientManagerRef, deliveryItemRef, quantityRef, deliveryLocationRef, managerRef].forEach((ref) => {
-      if (ref.current) ref.current.value = ''
-    })
-    setFilteredDeliveryStatus(dummyDeliveryStatus)
-  }
-
-  const handleDelete = (delivery: DeliveryStatusRow) => {
-    if (window.confirm(`${delivery.orderNo} 납품을 삭제할까요?`)) {
-      setFilteredDeliveryStatus((prev) => prev.filter((d) => d !== delivery))
-      window.alert('mock data에서만 삭제되었습니다.')
-    }
-  }
-
-  const handleSave = (updated: Record<string, string>) => {
-    setFilteredDeliveryStatus((prev) => prev.map((d) => (d === modalDelivery ? ({ ...d, ...updated } as DeliveryStatusRow) : d)))
-    setModalDelivery(null)
-    window.alert('화면 상태에만 저장되었습니다.')
-  }
-
-  // 검색 결과가 바뀌면 페이지를 처음으로 되돌리기
+  // 거래처 옵션
   useEffect(() => {
-    setPage(0)
-  }, [filteredDeliveryStatus])
+    BusinessPartnerApi.getOptions(BP_DIVISION.FIBER)
+      .then((res) => setBpOptions(res.data ?? []))
+      .catch((error) => console.error('거래처 옵션 조회 실패:', error));
+  }, []);
 
-  const totalPages = Math.max(1, Math.ceil(filteredDeliveryStatus.length / PAGE_SIZE))
-  const pagedDeliveryStatus = filteredDeliveryStatus.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
+  // 수익 집계 - 호출 1번으로 화면 전체를 그림
+  useEffect(() => {
+    let cancelled = false;
+    const fetchRevenue = async () => {
+      setIsLoading(true);
+      setIsError(false);
+      try {
+        const res = await FiberDeliveryApi.getRevenue({ months, bpCode: bpCode || undefined });
+        if (!cancelled && res?.data) setData(res.data);
+      } catch (error) {
+        if (!cancelled) {
+          console.error('납품현황 수익 집계 조회 실패:', error);
+          setIsError(true);
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+    fetchRevenue();
+    return () => {
+      cancelled = true;
+    };
+  }, [months, bpCode]);
 
-  const columns: ColumnDef<DeliveryStatusRow>[] = useMemo(
+  // 거래처 필터: SearchBand 공용 셀렉트 (고르면 바로 반영, 조회 버튼도 동작)
+  const searchFields: SearchField[] = useMemo(
     () => [
-      { accessorKey: 'orderNo', header: '수주번호' },
-      { accessorKey: 'client', header: '거래처' },
-      { accessorKey: 'clientManager', header: '거래처담당자' },
-      { accessorKey: 'deliveryItem', header: '납품품목' },
-      { accessorKey: 'quantity', header: '납품량' },
-      { accessorKey: 'deliveryLocation', header: '납품장소' },
-      { accessorKey: 'manager', header: '담당자' },
       {
-        id: 'actions',
-        header: '관리',
-        meta: { width: '150px' },
-        cell: ({ row }) => (
-          <div className="rowActions">
-            <button
-              type="button"
-              className="miniButton"
-              onClick={(e) => {
-                e.stopPropagation()
-                setModalDelivery(row.original)
-              }}
-            >
-              상세
-            </button>
-            <button
-              type="button"
-              className="miniButton danger"
-              onClick={(e) => {
-                e.stopPropagation()
-                handleDelete(row.original)
-              }}
-            >
-              삭제
-            </button>
-          </div>
-        ),
+        type: 'select',
+        label: '거래처',
+        ref: bpRef,
+        name: 'bpCode',
+        value: bpCode,
+        options: [
+          { label: '전체', value: '' },
+          ...bpOptions.map((opt) => ({ label: `${opt.bpNm} (${opt.bpCode})`, value: opt.bpCode })),
+        ],
+        onChange: (v: string) => setBpCode(v),
       },
     ],
-    [],
-  )
+    [bpOptions, bpCode],
+  );
 
-  const detailFields = [
-    { label: '수주번호', key: 'orderNo' },
-    { label: '거래처', key: 'client' },
-    { label: '거래처담당자', key: 'clientManager' },
-    { label: '납품품목', key: 'deliveryItem' },
-    { label: '납품량', key: 'quantity' },
-    { label: '납품장소', key: 'deliveryLocation' },
-    { label: '담당자', key: 'manager' },
-  ]
+  // 차트 데이터
+  const monthlyData = useMemo(
+    () => (data?.monthly ?? []).map((m) => ({ ...m, label: `${Number(m.month.slice(5))}월` })),
+    [data],
+  );
+  const peakIndex = useMemo(
+    () => monthlyData.reduce((bi, m, i, a) => (m.amount > a[bi].amount ? i : bi), 0),
+    [monthlyData],
+  );
+  const stageData = useMemo(
+    () => (data?.remainingByStage ?? []).map((s) => ({ ...s, label: STAGE_LABEL[s.stage] ?? s.stage })),
+    [data],
+  );
+  const partnerData = useMemo(
+    () => (data?.byPartner ?? []).map((p) => ({ ...p, total: (p.realized ?? 0) + (p.remaining ?? 0) })),
+    [data],
+  );
+
+  const thisMonthNum = data?.to ? Number(data.to.slice(5, 7)) : new Date().getMonth() + 1;
+
+  // 최초 로딩 / 에러
+  if (!data) {
+    return (
+      <section className="screenStack fdScope">
+        <div className="fdStateBox">
+          {isError ? '납품현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' : <Spinner />}
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
+    <section className={`screenStack fdScope${isLoading ? ' screenStack--loading' : ''}`}>
+      <SearchBand
+        fields={searchFields}
+        onSearch={() => setBpCode(bpRef.current?.value ?? '')}
+        onReset={() => setBpCode('')}
+      />
 
-      <Panel title="납품현황 목록" action="등록" onAction={() => window.alert('등록 기능은 API 연동 후 사용 가능합니다.')}>
-        <CusTable data={pagedDeliveryStatus} columns={columns} onRowClick={setModalDelivery} />
-        <CusPagination page={page} totalPages={totalPages} totalCount={filteredDeliveryStatus.length} onPageChange={setPage} />
+      <Panel title="납품현황">
+        <div className="fdFilterBar">
+          <div className="toggleGroup" role="tablist" aria-label="실현 수익 기간 선택">
+            {PERIOD_TABS.map((tab) => (
+              <button
+                key={tab.months}
+                type="button"
+                role="tab"
+                aria-selected={months === tab.months}
+                className={`toggleButton${months === tab.months ? ' isActive' : ''}`}
+                onClick={() => setMonths(tab.months)}
+                disabled={isLoading}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <p className="fdFilterDesc">
+            <strong>
+              {data.from} ~ {data.to}
+            </strong>{' '}
+            납품분 실현 · 수주 약정 가공비 기준
+          </p>
+        </div>
+        {isError && <div className="fdErrorBox">최신 데이터를 불러오지 못해 이전 결과를 보여주고 있습니다.</div>}
       </Panel>
 
-      <RowDetailModal
-        isOpen={modalDelivery !== null}
-        onClose={() => setModalDelivery(null)}
-        onSave={handleSave}
-        fields={detailFields}
-        data={(modalDelivery ?? {}) as unknown as Record<string, string>}
-      />
+      <div className="fdKpis" role="group" aria-label="납품 수익 요약">
+        <KpiCard
+          Icon={BanknotesIcon}
+          tone="blue"
+          label={`실현 수익 · 최근 ${months}개월`}
+          value={formatWon(data.realizedTotal)}
+          unit="원"
+          sub={`납품완료 ${data.realizedCount}건 (강제 마감 ${data.forcedCount}건 포함)`}
+        />
+        <KpiCard
+          Icon={ClockIcon}
+          tone="orange"
+          label="남은 예정 수익"
+          value={formatWon(data.remainingTotal)}
+          unit="원"
+          sub={`진행 중 수주 ${data.remainingCount}건 · 기간과 무관`}
+        />
+        <KpiCard
+          Icon={CalendarDaysIcon}
+          tone="green"
+          label={`이번 달 실현 (${thisMonthNum}월)`}
+          value={formatWon(data.thisMonthRealized)}
+          unit="원"
+          sub={`${data.thisMonthCount}건 납품완료`}
+        />
+        <KpiCard
+          Icon={ExclamationTriangleIcon}
+          tone="amber"
+          label="이번 달 납기 도래"
+          value={formatWon(data.dueThisMonthTotal)}
+          unit="원"
+          sub={`${thisMonthNum}월 말까지 납기인 미납품 ${data.dueThisMonthCount}건 (지난 납기 포함)`}
+        />
+      </div>
+
+      <Panel title="수익 구성">
+        <div className="fdPanelHead">
+          <span className="fdPanelDesc">실현은 최근 {months}개월 납품분, 남은 예정은 지금 열린 수주 전체</span>
+          <div className="fdLegend" aria-hidden>
+            <span><i style={{ background: 'var(--fd-real)' }} />실현 수익</span>
+            <span><i style={{ background: 'var(--fd-plan)' }} />남은 예정 수익</span>
+          </div>
+        </div>
+        <CompositionBar data={data} />
+      </Panel>
+
+      <div className="fdChartGrid">
+        <Panel title="월별 실현 수익">
+          <span className="fdPanelDesc fdPanelDesc--top">납품완료일 기준 · 막대에 마우스를 올리면 건수가 나옵니다</span>
+          <div className="fdChartBox">
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={monthlyData} margin={{ top: 24, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--fd-grid)" />
+                <XAxis
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={{ stroke: 'var(--fd-axis)' }}
+                  tick={AXIS_TICK}
+                />
+                <YAxis
+                  width={56}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={AXIS_TICK}
+                  tickFormatter={(v: number) => formatMan(v)}
+                />
+                <Tooltip cursor={{ fill: 'var(--fd-cursor)' }} content={<MonthlyTooltip />} />
+                <Bar dataKey="amount" fill="var(--fd-real)" radius={[4, 4, 0, 0]} maxBarSize={44}>
+                  <LabelList
+                    dataKey="amount"
+                    content={(props: any) => {
+                      const { x, y, width, value, index } = props;
+                      const show =
+                        (index === monthlyData.length - 1 || index === peakIndex) && value > 0;
+                      if (!show) return null;
+                      return (
+                        <text
+                          x={Number(x) + Number(width) / 2}
+                          y={Number(y) - 7}
+                          textAnchor="middle"
+                          className="fdDataLabel"
+                        >
+                          {formatMan(value)}
+                        </text>
+                      );
+                    }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+
+        <Panel title="남은 예정 수익">
+          <span className="fdPanelDesc fdPanelDesc--top">진행 단계별 · 막대에 마우스를 올리면 그 단계의 수주가 나옵니다</span>
+          <div className="fdChartBox">
+            <ResponsiveContainer width="100%" height={stageData.length * 46 + 12}>
+              <BarChart data={stageData} layout="vertical" margin={{ top: 4, right: 100, left: 0, bottom: 4 }}>
+                <XAxis type="number" hide domain={[0, (max: number) => Math.max(max, 1)]} />
+                <YAxis
+                  type="category"
+                  dataKey="label"
+                  width={72}
+                  tickLine={false}
+                  axisLine={{ stroke: 'var(--fd-axis)' }}
+                  tick={{ ...AXIS_TICK, fill: 'var(--text-body, #1e293b)', fontSize: 13 }}
+                />
+                <Tooltip
+                  cursor={{ fill: 'var(--fd-cursor)' }}
+                  content={(props: any) => <StageTooltip {...props} orders={data.orders} />}
+                />
+                <Bar dataKey="amount" fill="var(--fd-plan)" radius={[0, 4, 4, 0]} barSize={20}>
+                  <LabelList
+                    content={(props: any) => {
+                      const { x, y, width, height, index } = props;
+                      const st = stageData[index];
+                      if (!st) return null;
+                      return (
+                        <text
+                          x={Number(x) + Number(width) + 8}
+                          y={Number(y) + Number(height) / 2 + 4}
+                          className="fdDataLabel"
+                        >
+                          {formatMan(st.amount)} · {st.count}건
+                        </text>
+                      );
+                    }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="fdChartNote">
+            작업지시 상태로 나눕니다 · 납품 대기 = 작업 완료(출고·납품 남음), 생산 중 = 작업 중, 접수 = 작업 시작 전(입고 대기 포함)
+          </p>
+        </Panel>
+      </div>
+
+      <Panel title="거래처별 수익">
+        <div className="fdPanelHead">
+          <span className="fdPanelDesc">실현 + 남은 예정 · 합계 큰 순</span>
+          <div className="fdLegend" aria-hidden>
+            <span><i style={{ background: 'var(--fd-real)' }} />실현 수익</span>
+            <span><i style={{ background: 'var(--fd-plan)' }} />남은 예정 수익</span>
+          </div>
+        </div>
+        {partnerData.length === 0 ? (
+          <div className="fdEmpty">조건에 맞는 수주가 없습니다.</div>
+        ) : (
+          <div className="fdChartBox">
+            <ResponsiveContainer width="100%" height={partnerData.length * 44 + 12}>
+              <BarChart data={partnerData} layout="vertical" margin={{ top: 4, right: 240, left: 0, bottom: 4 }}>
+                <XAxis type="number" hide domain={[0, (max: number) => Math.max(max, 1)]} />
+                <YAxis
+                  type="category"
+                  dataKey="bpNm"
+                  width={120}
+                  tickLine={false}
+                  axisLine={{ stroke: 'var(--fd-axis)' }}
+                  tick={{ ...AXIS_TICK, fill: 'var(--text-body, #1e293b)', fontSize: 13 }}
+                />
+                <Tooltip cursor={{ fill: 'var(--fd-cursor)' }} content={<PartnerTooltip />} />
+                <Bar dataKey="realized" stackId="bp" fill="var(--fd-real)" barSize={20} />
+                <Bar dataKey="remaining" stackId="bp" fill="var(--fd-plan)" radius={[0, 4, 4, 0]} barSize={20}>
+                  <LabelList
+                    content={(props: any) => {
+                      const { x, y, width, height, index } = props;
+                      const p = partnerData[index];
+                      if (!p) return null;
+                      return (
+                        <text
+                          x={Number(x) + Number(width) + 8}
+                          y={Number(y) + Number(height) / 2 + 4}
+                          className="fdDataLabel"
+                        >
+                          {formatMan(p.total)}
+                          <tspan className="fdTick" dx={6}>
+                            실현 {formatMan(p.realized)} · 예정 {formatMan(p.remaining)}
+                          </tspan>
+                        </text>
+                      );
+                    }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </Panel>
     </section>
-  )
+  );
 }
