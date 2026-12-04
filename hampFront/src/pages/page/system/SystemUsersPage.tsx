@@ -232,6 +232,16 @@ export function SystemUsersPage() {
     );
   };
 
+  // 등록 페이지 이동 (현재 검색조건 유지)
+  const handleRegister = () => {
+    const queryString = searchParams.toString();
+    navigate(
+      `/system/users/create${
+        queryString ? `?${queryString}` : ""
+      }`
+    );
+  };
+
   // 테이블 컬럼
   const columns: ColumnDef<UserResponse>[] =
     useMemo(
@@ -299,23 +309,16 @@ export function SystemUsersPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand
-        fields={searchFields}
-        onSearch={handleSearch}
-        onReset={handleReset}
-      />
-
       <Panel
         title="사용자관리 목록"
-        action="등록"
-        onAction={() => {
-          const queryString = searchParams.toString();
-          navigate(
-            `/system/users/create${
-              queryString ? `?${queryString}` : ""
-            }`
-          );
-        }}
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={handleRegister}
+          />
+        }
       >
         <div className="relative min-h-[300px]">
           {isLoading ? (

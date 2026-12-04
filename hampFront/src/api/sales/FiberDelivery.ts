@@ -15,9 +15,16 @@ export type FiberDeliveryType = 'NORMAL' | 'FORCED';
  * 섬유 납품 상태
  * - UNCONFIRMED : 미확인 (등록 직후)
  * - CONFIRMED   : 완료 (확인 처리, 수주 완료)
- * - REJECTED    : 반려
+ * - REJECTED    : 반려 (미확인 건만, 사유 필수)
+ * - CANCELLED   : 취소 (미확인/반려 건만, 사유 선택) — 이후 아무 처리도 불가
+ *
+ * 상태 이동
+ * - 미확인 → 확인(완료) / 반려 / 취소
+ * - 반려   → 다시 확인(완료) / 취소
+ * - 완료   → 확인 취소(미확인, 수주도 진행으로)
+ * - 취소   → 끝 (수주는 미등록 수주 목록으로 돌아가고, 다시 등록하면 새 납품코드)
  */
-export type FiberDeliveryStatus = 'UNCONFIRMED' | 'CONFIRMED' | 'REJECTED';
+export type FiberDeliveryStatus = 'UNCONFIRMED' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED';
 
 /**
  * 남은 예정 수익 단계
@@ -72,6 +79,15 @@ export interface FiberDeliveryRejectRequest {
     rejectReason: string;
 }
 
+/**
+ * 섬유 납품 취소 요청
+ * - 미확인/반려 건만 취소 가능, 사유는 선택
+ */
+export interface FiberDeliveryCancelRequest {
+    /** 취소 사유 (선택, 최대 255자) */
+    cancelReason?: string | null;
+}
+
 
 // ── 납품 응답 타입 ────────────────────────────────────────────────────────────
 
@@ -87,7 +103,7 @@ export interface FiberDeliveryProductResponse {
     qty: number;
 }
 
-/** 섬유 납품 응답 (목록 아이템 / 등록 / 수정 / 확인 / 확인 취소 / 반려) */
+/** 섬유 납품 응답 (목록 아이템 / 등록 / 수정 / 확인 / 확인 취소 / 반려 / 취소) */
 export interface FiberDeliveryResponse {
     /** 납품코드 */
     deliCode: string;
@@ -101,7 +117,7 @@ export interface FiberDeliveryResponse {
     bpManagerNm: string | null;
     /** 등록 방식 (NORMAL: 전량 출고, FORCED: 미출고분 남기고 강제 마감) */
     deliveryType: FiberDeliveryType | string;
-    /** 상태 (UNCONFIRMED: 미확인, CONFIRMED: 완료, REJECTED: 반려) */
+    /** 상태 (UNCONFIRMED: 미확인, CONFIRMED: 완료, REJECTED: 반려, CANCELLED: 취소) */
     status: FiberDeliveryStatus | string;
     /** 납품일 */
     deliveryDate: string;
@@ -131,6 +147,14 @@ export interface FiberDeliveryResponse {
     rejectedByNm: string | null;
     /** 반려 일시 */
     rejectedAt: string | null;
+    /** 취소 사유 */
+    cancelReason: string | null;
+    /** 취소자 ID */
+    cancelledBy: string | null;
+    /** 취소자명 */
+    cancelledByNm: string | null;
+    /** 취소 일시 */
+    cancelledAt: string | null;
     /** 비고 */
     note: string | null;
     /** 납품품목 (제품별 출고 중량) */
@@ -318,7 +342,7 @@ export interface FiberDeliveryListParams {
     bpCode?: string;
     /** 등록 방식 (NORMAL/FORCED) */
     deliveryType?: FiberDeliveryType | string;
-    /** 상태 (UNCONFIRMED/CONFIRMED/REJECTED) */
+    /** 상태 (UNCONFIRMED/CONFIRMED/REJECTED/CANCELLED, 생략하면 취소 건 포함 전체) */
     status?: FiberDeliveryStatus | string;
     /** 납품일 시작 (yyyy-MM-dd) */
     deliveryDateFrom?: string;
@@ -347,7 +371,7 @@ export interface FiberDeliveryRevenueParams {
 
 // ── API 최종 응답 타입 ────────────────────────────────────────────────────────
 
-/** 섬유 납품 등록/수정/확인/확인 취소/반려 API 최종 응답 타입 */
+/** 섬유 납품 등록/수정/확인/확인 취소/반려/취소 API 최종 응답 타입 */
 export type ApiResponseFiberDeliveryResponse = ApiResponse<FiberDeliveryResponse>;
 
 /** 섬유 납품 상세 조회 API 최종 응답 타입 */
@@ -369,7 +393,7 @@ export type ApiResponseFiberDeliveryRevenueResponse = ApiResponse<FiberDeliveryR
 // ── 섬유 납품 관리 API 함수 ───────────────────────────────────────────────────
 
 export const FiberDeliveryApi = {
-    /** 섬유 납품 목록 조회 (deliveryType: NORMAL/FORCED, status: UNCONFIRMED/CONFIRMED/REJECTED) */
+    /** 섬유 납품 목록 조회 (deliveryType: NORMAL/FORCED, status: UNCONFIRMED/CONFIRMED/REJECTED/CANCELLED) */
     getList: async (params?: FiberDeliveryListParams): Promise<ApiResponsePageFiberDeliveryResponse> => {
         const res = await apiClient.get('/fiber-deliveries', { params });
         return res.data;
@@ -404,9 +428,16 @@ export const FiberDeliveryApi = {
         return res.data;
     },
 
-    /** 섬유 납품 삭제 (미확인/반려 건만 가능) */
-    cancel: async (deliCode: string): Promise<ApiResponse<string>> => {
-        const res = await apiClient.delete(`/fiber-deliveries/${deliCode}`);
+    /**
+     * 섬유 납품 취소 (미확인/반려 건만, 사유 선택)
+     * - 기존 DELETE 를 대체 — 취소된 건은 이후 아무 처리도 불가
+     * - 수주는 미등록 수주 목록으로 돌아가고, 다시 등록하면 새 납품코드 생성
+     */
+    cancel: async (
+        deliCode: string,
+        data: FiberDeliveryCancelRequest = {},
+    ): Promise<ApiResponseFiberDeliveryResponse> => {
+        const res = await apiClient.post(`/fiber-deliveries/${deliCode}/cancel`, data);
         return res.data;
     },
 
