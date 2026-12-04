@@ -32,6 +32,17 @@ export const formatDateTime = (s?: string | null) => {
 /** ISO 일시 → yyyy-MM-dd (로컬) */
 export const formatDate = (s?: string | null) => (s ? formatDateTime(s).slice(0, 10) : '-');
 
+/** ISO 일시 → MM-dd HH:mm (로컬, 표 셀용 짧은 형태) */
+export const formatShortDateTime = (s?: string | null) => (s ? formatDateTime(s).slice(5) : '-');
+
+/** 납기까지 남은 일수 → 표시 문구 */
+export const formatDaysToDue = (d?: number | null) => {
+    if (d === null || d === undefined) return '납기 없음';
+    if (d < 0) return `${-d}일 지남`;
+    if (d === 0) return '오늘 납기';
+    return `D-${d}`;
+};
+
 /** axios 에러에서 서버 메시지 추출 */
 export const getErrorMessage = (error: unknown, fallback: string) => {
     const msg = (error as any)?.response?.data?.message;
@@ -41,8 +52,19 @@ export const getErrorMessage = (error: unknown, fallback: string) => {
 // ── 코드 라벨 ─────────────────────────────────────────────────────────────────
 
 export const DELIVERY_TYPE_LABEL: Record<string, [string, StatusTone]> = {
-    NORMAL: ['전량 출고', 'good'],
+    NORMAL: ['전량 출고', 'muted'],
     FORCED: ['강제 마감', 'warn'],
+};
+
+/**
+ * 납품 상태
+ * - 'danger' 톤이 StatusTone 에 없으면 Badge 쪽에 추가하거나 다른 톤으로 바꿔 주세요.
+ */
+export const DELIVERY_STATUS_LABEL: Record<string, [string, StatusTone]> = {
+    UNCONFIRMED: ['미확인', 'info'],
+    CONFIRMED: ['완료', 'good'],
+    REJECTED: ['반려', 'danger' as StatusTone],
+    CANCELLED: ['취소', 'muted'],
 };
 
 export const WORK_STATUS_LABEL: Record<string, [string, StatusTone]> = {
@@ -70,12 +92,14 @@ export function CodeBadge({ map, code }: { map: Record<string, [string, StatusTo
  * 납품 화면 전용 모달 — 공용 detailModal 클래스(RowDetailModal 과 같은 모양)를 그대로 씀
  * - 본문이 표/폼이라 RowDetailModal(필드 목록 전용) 대신 껍데기만 재사용
  * - body 로 포털하고, 포털로 빠지며 끊긴 [data-theme] 을 래퍼에 다시 붙임
+ * - 위에 다른 모달이 겹쳐 열려 있으면 isBusy 로 막아 Esc 가 아래 모달까지 닫지 않게 함
  */
 export function FdModal({
     title,
     subtitle,
     onClose,
     isBusy = false,
+    size,
     children,
     footer,
 }: {
@@ -83,6 +107,8 @@ export function FdModal({
     subtitle?: ReactNode;
     onClose: () => void;
     isBusy?: boolean;
+    /** narrow: 확인 다이얼로그용 좁은 폭 */
+    size?: 'narrow';
     children: ReactNode;
     footer?: ReactNode;
 }) {
@@ -105,7 +131,7 @@ export function FdModal({
     return createPortal(
         <div className="fdScope" data-theme={theme}>
             <div className="modalOverlay" onClick={handleClose} />
-            <div className="detailModal" role="dialog" aria-modal="true">
+            <div className={`detailModal${size === 'narrow' ? ' fdModal--narrow' : ''}`} role="dialog" aria-modal="true">
                 <div className="detailModalHeader">
                     <div>
                         <h3>{title}</h3>
@@ -120,5 +146,62 @@ export function FdModal({
             </div>
         </div>,
         document.body,
+    );
+}
+
+/**
+ * 확인용 다이얼로그 (확인 / 확인 취소)
+ * - onOk 가 성공하면 부모가 닫음(언마운트), 실패하면 서버 메시지를 보여주고 그대로 둠
+ */
+export function FdConfirmDialog({
+    title,
+    description,
+    okLabel,
+    okClassName = 'primaryButton',
+    onOk,
+    onClose,
+}: {
+    title: ReactNode;
+    description: ReactNode;
+    okLabel: string;
+    okClassName?: string;
+    onOk: () => Promise<void>;
+    onClose: () => void;
+}) {
+    const [isBusy, setIsBusy] = useState(false);
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+    const handleOk = async () => {
+        setIsBusy(true);
+        setErrorMsg(null);
+        try {
+            await onOk();
+        } catch (error) {
+            console.error(`${okLabel} 실패:`, error);
+            setErrorMsg(getErrorMessage(error, `${okLabel}에 실패했습니다.`));
+            setIsBusy(false);
+        }
+    };
+
+    return (
+        <FdModal
+            title={title}
+            onClose={onClose}
+            isBusy={isBusy}
+            size="narrow"
+            footer={
+                <div className="detailModalFooterRight">
+                    <button type="button" className="ghostButton" onClick={onClose} disabled={isBusy}>
+                        닫기
+                    </button>
+                    <button type="button" className={okClassName} onClick={handleOk} disabled={isBusy} autoFocus>
+                        {isBusy ? '처리 중…' : okLabel}
+                    </button>
+                </div>
+            }
+        >
+            <p className="fdDialogDesc">{description}</p>
+            {errorMsg && <div className="fdErrorBox">{errorMsg}</div>}
+        </FdModal>
     );
 }

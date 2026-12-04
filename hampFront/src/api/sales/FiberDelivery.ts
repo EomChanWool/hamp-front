@@ -12,6 +12,14 @@ import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
 export type FiberDeliveryType = 'NORMAL' | 'FORCED';
 
 /**
+ * 섬유 납품 상태
+ * - UNCONFIRMED : 미확인 (등록 직후)
+ * - CONFIRMED   : 완료 (확인 처리, 수주 완료)
+ * - REJECTED    : 반려
+ */
+export type FiberDeliveryStatus = 'UNCONFIRMED' | 'CONFIRMED' | 'REJECTED';
+
+/**
  * 남은 예정 수익 단계
  * - PENDING_DELIVERY : 납품 대기
  * - PRODUCING        : 생산중
@@ -19,18 +27,12 @@ export type FiberDeliveryType = 'NORMAL' | 'FORCED';
  */
 export type FiberDeliveryRevenueStage = 'PENDING_DELIVERY' | 'PRODUCING' | 'RECEIVED';
 
-/**
- * 수익 집계 수주 구분
- * - REALIZED  : 실현
- * - REMAINING : 남은 예정
- */
-export type FiberDeliveryRevenueKind = 'REALIZED' | 'REMAINING';
-
 
 // ── 납품 요청 타입 ────────────────────────────────────────────────────────────
 
 /**
- * 섬유 납품완료 처리 요청
+ * 섬유 납품 등록 요청
+ * - 미확인(UNCONFIRMED) 상태로 등록됨
  * - 미출고 포장이 남아 있으면 강제 마감(FORCED)되며 forceReason 필수
  */
 export interface FiberDeliveryCompleteRequest {
@@ -46,7 +48,10 @@ export interface FiberDeliveryCompleteRequest {
     note?: string | null;
 }
 
-/** 섬유 납품 수정 요청 (납품일/장소/사유/비고) */
+/**
+ * 섬유 납품 수정 요청 (납품일/장소/사유/비고)
+ * - 완료(CONFIRMED) 건은 수정 불가
+ */
 export interface FiberDeliveryUpdateRequest {
     /** 납품일 (yyyy-MM-dd) */
     deliveryDate?: string | null;
@@ -56,6 +61,15 @@ export interface FiberDeliveryUpdateRequest {
     forceReason?: string | null;
     /** 비고 (최대 255자) */
     note?: string | null;
+}
+
+/**
+ * 섬유 납품 반려 요청
+ * - 미확인(UNCONFIRMED) 건만 반려 가능
+ */
+export interface FiberDeliveryRejectRequest {
+    /** 반려 사유 (필수, 최대 255자) */
+    rejectReason: string;
 }
 
 
@@ -73,7 +87,7 @@ export interface FiberDeliveryProductResponse {
     qty: number;
 }
 
-/** 섬유 납품 응답 (목록 아이템 / 등록 / 수정) */
+/** 섬유 납품 응답 (목록 아이템 / 등록 / 수정 / 확인 / 확인 취소 / 반려) */
 export interface FiberDeliveryResponse {
     /** 납품코드 */
     deliCode: string;
@@ -87,6 +101,8 @@ export interface FiberDeliveryResponse {
     bpManagerNm: string | null;
     /** 등록 방식 (NORMAL: 전량 출고, FORCED: 미출고분 남기고 강제 마감) */
     deliveryType: FiberDeliveryType | string;
+    /** 상태 (UNCONFIRMED: 미확인, CONFIRMED: 완료, REJECTED: 반려) */
+    status: FiberDeliveryStatus | string;
     /** 납품일 */
     deliveryDate: string;
     /** 납품장소 */
@@ -97,10 +113,24 @@ export interface FiberDeliveryResponse {
     unshippedQty: number;
     /** 강제 마감 사유 */
     forceReason: string | null;
-    /** 납품완료 처리자 ID */
-    completedBy: string;
-    /** 납품완료 처리자명 */
-    completedByNm: string;
+    /** 등록자 ID (자동 등록은 마지막 출고 확인자) */
+    registeredBy: string;
+    /** 등록자명 */
+    registeredByNm: string;
+    /** 확인자 ID (완료 건) */
+    confirmedBy: string | null;
+    /** 확인자명 */
+    confirmedByNm: string | null;
+    /** 확인 일시 */
+    confirmedAt: string | null;
+    /** 반려 사유 (마지막 반려, 다시 확인해도 남음) */
+    rejectReason: string | null;
+    /** 반려자 ID */
+    rejectedBy: string | null;
+    /** 반려자명 */
+    rejectedByNm: string | null;
+    /** 반려 일시 */
+    rejectedAt: string | null;
     /** 비고 */
     note: string | null;
     /** 납품품목 (제품별 출고 중량) */
@@ -165,7 +195,7 @@ export interface FiberDeliveryPendingResponse {
     lastShipDest: string | null;
     /** 마지막 출고일시 */
     lastShippedAt: string | null;
-    /** 납품완료 처리 가능 여부 */
+    /** 납품 등록 가능 여부 (등록하면 미확인) */
     completable: boolean;
     /** 처리하면 강제 마감(FORCED)이 되는지 - 미출고 포장이 남아 있으면 true, 사유 필수 */
     forced: boolean;
@@ -176,16 +206,24 @@ export interface FiberDeliveryPendingResponse {
 
 // ── 수익 집계 응답 타입 ───────────────────────────────────────────────────────
 
-/** 월별 실현 수익 */
+/** 월별 수주/완료 집계 (수주월 기준) */
 export interface FiberDeliveryRevenueMonthly {
-    /** 월 (yyyy-MM) */
+    /** 수주월 (yyyy-MM) */
     month: string;
-    /** 실현 수익(원) */
-    amount: number;
-    /** 납품완료 건수 */
-    count: number;
-    /** 그중 강제 마감 건수 */
+    /** 수주 금액(원, 취소 제외) */
+    orderedAmount: number;
+    /** 수주 수 (취소 제외) */
+    orderedCount: number;
+    /** 그중 완료 금액(원) */
+    completedAmount: number;
+    /** 그중 완료 수 */
+    completedCount: number;
+    /** 그중 강제 마감 수 */
     forcedCount: number;
+    /** 취소 수 */
+    cancelledCount: number;
+    /** 완료율(%), 수주 금액이 0이면 null */
+    completionRate: number | null;
 }
 
 /** 남은 예정 수익 단계별 */
@@ -198,19 +236,19 @@ export interface FiberDeliveryRevenueStageSummary {
     count: number;
 }
 
-/** 거래처별 실현/남은 예정 수익 */
+/** 거래처별 진행 중/납기 지난 수주 수 */
 export interface FiberDeliveryRevenuePartner {
     /** 거래처 코드 */
     bpCode: string;
     /** 거래처명 */
     bpNm: string;
-    /** 실현 수익(원) */
-    realized: number;
-    /** 남은 예정 수익(원) */
-    remaining: number;
+    /** 진행 중 수주 수 */
+    openCount: number;
+    /** 그중 납기 지난 수 */
+    overdueCount: number;
 }
 
-/** 수주별 수익 목록 아이템 */
+/** 수주별 목록 아이템 */
 export interface FiberDeliveryRevenueOrder {
     /** 섬유 수주번호 */
     orderCode: string;
@@ -218,20 +256,16 @@ export interface FiberDeliveryRevenueOrder {
     bpCode: string;
     /** 거래처명 */
     bpNm: string;
-    /** 약정 가공비(원, 없으면 0) */
-    processingFee: number;
-    /** 구분 (REALIZED: 실현, REMAINING: 남은 예정) */
-    kind: FiberDeliveryRevenueKind | string;
-    /** 남은 예정 건의 단계 (실현 건은 null) */
-    stage: FiberDeliveryRevenueStage | string | null;
-    /** 납품코드 (실현 건) */
-    deliCode: string | null;
-    /** 납품 등록 방식 (NORMAL/FORCED, 실현 건) */
-    deliveryType: FiberDeliveryType | string | null;
-    /** 납품일 (실현 건) */
-    deliveryDate: string | null;
+    /** 수주일 */
+    orderDate: string;
     /** 납기 */
     dueDate: string | null;
+    /** 단계 */
+    stage: FiberDeliveryRevenueStage | string;
+    /** 납기 구분 */
+    due: string;
+    /** 납기까지 남은 일수 (지났으면 음수, 납기 없으면 null) */
+    daysToDue: number | null;
 }
 
 /** 섬유 납품현황 수익 집계 응답 */
@@ -262,7 +296,7 @@ export interface FiberDeliveryRevenueResponse {
     monthly: FiberDeliveryRevenueMonthly[];
     /** 남은 예정 수익 단계별 (PENDING_DELIVERY, PRODUCING, RECEIVED 순서 고정) */
     remainingByStage: FiberDeliveryRevenueStageSummary[];
-    /** 거래처별 실현/남은 예정 (합계 큰 순) */
+    /** 거래처별 진행 중/납기 지난 수주 (합계 큰 순) */
     byPartner: FiberDeliveryRevenuePartner[];
     /** 수주별 목록 - 남은 예정(납기 순) 다음 실현(납품일 최근 순) */
     orders: FiberDeliveryRevenueOrder[];
@@ -284,6 +318,8 @@ export interface FiberDeliveryListParams {
     bpCode?: string;
     /** 등록 방식 (NORMAL/FORCED) */
     deliveryType?: FiberDeliveryType | string;
+    /** 상태 (UNCONFIRMED/CONFIRMED/REJECTED) */
+    status?: FiberDeliveryStatus | string;
     /** 납품일 시작 (yyyy-MM-dd) */
     deliveryDateFrom?: string;
     /** 납품일 종료 (yyyy-MM-dd) */
@@ -311,7 +347,7 @@ export interface FiberDeliveryRevenueParams {
 
 // ── API 최종 응답 타입 ────────────────────────────────────────────────────────
 
-/** 섬유 납품 등록/수정 API 최종 응답 타입 */
+/** 섬유 납품 등록/수정/확인/확인 취소/반려 API 최종 응답 타입 */
 export type ApiResponseFiberDeliveryResponse = ApiResponse<FiberDeliveryResponse>;
 
 /** 섬유 납품 상세 조회 API 최종 응답 타입 */
@@ -333,7 +369,7 @@ export type ApiResponseFiberDeliveryRevenueResponse = ApiResponse<FiberDeliveryR
 // ── 섬유 납품 관리 API 함수 ───────────────────────────────────────────────────
 
 export const FiberDeliveryApi = {
-    /** 섬유 납품 목록 조회 (deliveryType: NORMAL/FORCED) */
+    /** 섬유 납품 목록 조회 (deliveryType: NORMAL/FORCED, status: UNCONFIRMED/CONFIRMED/REJECTED) */
     getList: async (params?: FiberDeliveryListParams): Promise<ApiResponsePageFiberDeliveryResponse> => {
         const res = await apiClient.get('/fiber-deliveries', { params });
         return res.data;
@@ -346,7 +382,7 @@ export const FiberDeliveryApi = {
     },
 
     /**
-     * 섬유 납품완료 처리
+     * 섬유 납품 등록 (미확인으로 등록)
      * - 미출고분이 있으면 강제 마감(FORCED)되며 forceReason 필수
      * - deliveryDate / deliveryPlace 생략 시 마지막 출고일 / 마지막 출고지시서 인도 장소 사용
      */
@@ -357,6 +393,7 @@ export const FiberDeliveryApi = {
 
     /**
      * 섬유 납품 수정 (납품일/장소/사유/비고)
+     * - 완료(CONFIRMED) 건은 수정 불가
      * - forceReason 은 FORCED 건만 반영되며 비울 수 없음
      */
     update: async (
@@ -367,9 +404,30 @@ export const FiberDeliveryApi = {
         return res.data;
     },
 
-    /** 섬유 납품 취소 */
+    /** 섬유 납품 삭제 (미확인/반려 건만 가능) */
     cancel: async (deliCode: string): Promise<ApiResponse<string>> => {
         const res = await apiClient.delete(`/fiber-deliveries/${deliCode}`);
+        return res.data;
+    },
+
+    /** 섬유 납품 확인 (완료 처리, 수주 완료) */
+    confirm: async (deliCode: string): Promise<ApiResponseFiberDeliveryResponse> => {
+        const res = await apiClient.post(`/fiber-deliveries/${deliCode}/confirm`);
+        return res.data;
+    },
+
+    /** 섬유 납품 확인 취소 (완료 건을 미확인으로) */
+    unconfirm: async (deliCode: string): Promise<ApiResponseFiberDeliveryResponse> => {
+        const res = await apiClient.post(`/fiber-deliveries/${deliCode}/unconfirm`);
+        return res.data;
+    },
+
+    /** 섬유 납품 반려 (미확인 건만, 사유 필수) */
+    reject: async (
+        deliCode: string,
+        data: FiberDeliveryRejectRequest,
+    ): Promise<ApiResponseFiberDeliveryResponse> => {
+        const res = await apiClient.post(`/fiber-deliveries/${deliCode}/reject`, data);
         return res.data;
     },
 
