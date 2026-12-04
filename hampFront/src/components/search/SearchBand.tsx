@@ -1,6 +1,15 @@
-import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { AdjustmentsHorizontalIcon, MagnifyingGlassIcon } from "@heroicons/react/20/solid";
-import { ArrowPathIcon, CheckIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
+import { ArrowPathIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "@heroicons/react/16/solid";
 import "./SearchBand.css";
 
 /* =========================================================
@@ -62,6 +71,10 @@ type Props = {
   onSearch: () => void;
   onReset?: () => void;
   initialExpanded?: boolean;
+  onRegister?: () => void;
+  registerLabel?: string;
+  // 서치밴드 오른쪽 끝에 놓이는 페이지 단위 액션 (예: 등록 버튼)
+  actions?: ReactNode;
 };
 
 type SearchSelectProps = {
@@ -347,11 +360,22 @@ const getFieldValues = (field: SearchField): (string | undefined)[] => {
    SearchBand 본체
    ========================================================= */
 
-export function SearchBand({ fields, onSearch, onReset, initialExpanded = false }: Props) {
+export function SearchBand({
+  fields,
+  onSearch,
+  onReset,
+  initialExpanded = false,
+  onRegister,
+  registerLabel = "등록",
+  actions,
+}: Props) {
   const panelId = useId();
   const [resetKey, setResetKey] = useState(0);
   const keywordRef = useRef<HTMLInputElement>(null); // 통합 모드의 검색어 input
   const scopeRef = useRef<HTMLSelectElement>(null); // 통합 모드의 검색 조건 select
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null); // 툴바 + 패널 래퍼
+  const panelRef = useRef<HTMLDivElement>(null); // 필터 패널
 
   // effect 안에서 항상 최신 fields를 참조하기 위한 ref (stale closure 방지)
   const fieldsRef = useRef(fields);
@@ -361,7 +385,7 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
 
   const scopeFields = getScopeFields(fields); // 모든 input → 통합 검색
   const topSelects = getTopSelects(fields); // input이 없을 때 상단 행에 올라가는 select
-  const unified = scopeFields.length > 1; // input 2개 이상 → 통합 검색(검색 조건 select는 필터 패널 맨 앞)
+  const unified = scopeFields.length > 1; // input 2개 이상 → 통합 검색(검색 조건 select는 검색 input 왼쪽)
   const single = scopeFields.length === 1 ? scopeFields[0] : null; // input 1개 → 단일 검색어
   // 상단 키워드 행 표시 여부 (input 또는 상단 select가 있을 때)
   const hasKeywordRow = scopeFields.length > 0 || topSelects.length > 0;
@@ -370,8 +394,9 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
   const panelFields = fields.filter((field) => field.type === "select" && !topSelects.includes(field));
   // 날짜(기간 / 단일 날짜)도 필터 패널에 둔다.
   const dateFields = fields.filter((field) => field.type === "date" || field.type === "single-date");
-  // 통합 검색의 "검색 조건" select도 필터 패널에 들어가므로 패널이 필요하다.
-  const hasFilters = unified || panelFields.length + dateFields.length > 0;
+  // 필터 패널은 카테고리 select / 날짜가 있을 때만 필요하다.
+  // (통합 검색의 "검색 조건" select는 툴바에 있으므로 패널과 무관)
+  const hasFilters = panelFields.length + dateFields.length > 0;
 
   // 상단 행에 올릴 게 전혀 없고 패널 필드만 있는 경우 → 패널을 항상 펼침
   const filterOnly = !hasKeywordRow && hasFilters;
@@ -459,9 +484,6 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
       if (keywordRef.current) {
         keywordRef.current.value = currentScopeFields[scopeIndex]?.value ?? "";
       }
-
-      // 첫 번째가 아닌 조건이 선택된 상태면, 접힌 패널 속에 조건이 숨지 않도록 펼친다.
-      if (scopeIndex > 0) setExpanded(true);
     }
 
     // 3) SearchSelect(커스텀 select)가 native select 값을 다시 읽어 표시 라벨을 갱신하도록 신호
@@ -533,6 +555,47 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
       handleSearch();
     }
   };
+
+  // 필터 버튼: 열릴 때 패널로 포커스를 옮겨 바로 Enter/Esc를 쓸 수 있게 한다
+  const handleFilterToggle = () => {
+    const next = !expanded;
+    setExpanded(next);
+    if (next) requestAnimationFrame(() => panelRef.current?.focus());
+  };
+
+  // 단축키: 패널이 열려 있는 동안 Esc → 닫기, Enter → 조회
+  // 포커스가 패널 밖(필터 버튼, 빈 영역)에 있어도 동작하도록 document에서 받는다.
+  const handleSearchRef = useRef(handleSearch);
+  handleSearchRef.current = handleSearch;
+
+  useEffect(() => {
+    if (!isExpanded) return;
+
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented) return; // select 목록 닫기, 검색 input Enter는 각자 처리됨
+
+      const target = e.target as HTMLElement | null;
+      const onBody = target === document.body;
+      const inside = !!target && !!wrapRef.current?.contains(target);
+      if (!inside && !onBody) return; // 모달 등 다른 영역의 키 입력은 건드리지 않는다
+
+      if (e.key === "Escape" && !filterOnly) {
+        setExpanded(false);
+        filterButtonRef.current?.focus();
+        return;
+      }
+
+      if (e.key === "Enter") {
+        if (target?.closest("button, a, textarea")) return; // 버튼류는 기본 동작 유지
+        if (onBody && filterOnly) return; // 항상 열려 있는 패널은 body Enter로 조회하지 않음
+        e.preventDefault();
+        handleSearchRef.current();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isExpanded, filterOnly]);
 
   // 날짜 빠른 선택 (오늘 / 1주 / 1개월 ...)
   const applyQuickRange = (field: SearchDateField, key: QuickRangeKey) => {
@@ -645,11 +708,12 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
       {/* filterOnly에서는 항상 펼쳐져 있으므로 필터 버튼을 숨긴다 */}
       {hasFilters && !filterOnly && (
         <button
+          ref={filterButtonRef}
           type="button"
           className="filterButton"
           aria-expanded={expanded}
           aria-controls={panelId}
-          onClick={() => setExpanded((prev) => !prev)}
+          onClick={handleFilterToggle}
         >
           <AdjustmentsHorizontalIcon />
           <span>필터</span>
@@ -666,74 +730,120 @@ export function SearchBand({ fields, onSearch, onReset, initialExpanded = false 
 
   return (
     <section className="searchBand">
-      {hasKeywordRow && (
-        <div className={["searchKeywordRow", topSelects.length > 0 ? "selectsOnly" : ""].filter(Boolean).join(" ")}>
-          {/* input 없이 select만 있는 경우: 라벨이 보이는 일반 필드 */}
-          {topSelects.map((field, index) => renderField(field, index, "topSelectField"))}
-
-          {/* 돋보기 */}
-          {scopeFields.length > 0 && <MagnifyingGlassIcon className="searchLeadIcon" aria-hidden="true" />}
-
-          {/* 통합 검색어 input: 단일 모드면 해당 필드의 ref를 그대로 사용 */}
-          {scopeFields.length > 0 && (
-            <label className="searchField keywordField">
-              <p>{single ? single.label : "검색어"}</p>
-              <input
-                ref={single ? single.ref : keywordRef}
-                type="text"
-                defaultValue=""
-                name={single?.name}
-                placeholder={single ? (single.placeholder ?? `${single.label} 입력`) : "검색어 입력"}
-                onKeyDown={handleInputKeyDown}
+      <div className="searchToolbarWrap" ref={wrapRef}>
+        {hasKeywordRow && (
+          <div className={["searchKeywordRow", topSelects.length > 0 ? "selectsOnly" : ""].filter(Boolean).join(" ")}>
+            {/* 통합 검색: 검색어를 어느 항목에 적용할지 고르는 카테고리 */}
+            {unified && (
+              <SearchSelect
+                className="scopeField"
+                label="검색 조건"
+                selectRef={scopeRef}
+                options={scopeOptions}
+                resetKey={resetKey}
               />
-            </label>
-          )}
+            )}
 
-          {/* 통합 모드: 실제 값을 담는 hidden input (조회 시 선택된 조건에만 값이 들어감) */}
-          {unified &&
-            scopeFields.map((field, index) => (
-              <input
-                key={`${field.name}-${index}`}
-                ref={field.ref}
-                type="text"
-                name={field.name}
-                defaultValue=""
-                hidden
-              />
-            ))}
+            {/* input 없이 select만 있는 경우: 라벨이 보이는 일반 필드 */}
+            {topSelects.map((field, index) => renderField(field, index, "topSelectField"))}
 
-          {/* 필터 버튼 / 조회 */}
-          {renderActions()}
-        </div>
-      )}
+            {/* 돋보기 */}
+            {scopeFields.length > 0 && <MagnifyingGlassIcon className="searchLeadIcon" aria-hidden="true" />}
 
-      {/* 필터 패널 ([검색 조건] / 카테고리 select / 날짜): 필터 버튼으로 펼침 */}
-      {hasFilters && (
-        <div
-          id={panelId}
-          className={["searchFilterPanel", filterOnly ? "filterOnly" : ""].filter(Boolean).join(" ")}
-          hidden={!isExpanded}
-        >
-          {/* 통합 검색의 검색 조건: 패널 맨 앞, 다른 셀렉트와 같은 스타일 */}
-          {unified && (
-            <SearchSelect label="검색 조건" selectRef={scopeRef} options={scopeOptions} resetKey={resetKey} />
-          )}
+            {/* 통합 검색어 input: 단일 모드면 해당 필드의 ref를 그대로 사용 */}
+            {scopeFields.length > 0 && (
+              <label className="searchField keywordField">
+                <p>{single ? single.label : "검색어"}</p>
+                <input
+                  ref={single ? single.ref : keywordRef}
+                  type="text"
+                  defaultValue=""
+                  name={single?.name}
+                  placeholder={single ? (single.placeholder ?? `${single.label} 입력`) : "검색어 입력"}
+                  onKeyDown={handleInputKeyDown}
+                />
+              </label>
+            )}
 
-          {panelFields.map((field, index) => renderField(field, index))}
+            {/* 통합 모드: 실제 값을 담는 hidden input (조회 시 선택된 조건에만 값이 들어감) */}
+            {unified &&
+              scopeFields.map((field, index) => (
+                <input
+                  key={`${field.name}-${index}`}
+                  ref={field.ref}
+                  type="text"
+                  name={field.name}
+                  defaultValue=""
+                  hidden
+                />
+              ))}
 
-          {dateFields.length > 0 && (
-            <div className="searchDateGroup">{dateFields.map((field, index) => renderField(field, index))}</div>
-          )}
+            {/* 필터 버튼 / 조회 */}
+            {renderActions()}
+          </div>
+        )}
 
-          {/* filterOnly: 키워드 행이 없으므로 버튼을 패널 끝에 배치 / 그 외: 초기화만 패널 끝에 */}
-          {filterOnly
-            ? renderActions()
-            : onReset && (
-                <button type="button" className="textButton resetButton panelReset" onClick={handleReset}>
-                  <ArrowPathIcon />
-                  <span>초기화</span>
-                </button>
+        {/* 필터 패널 (카테고리 select / 날짜): 필터 버튼으로 펼침 */}
+        {hasFilters && (
+          <div
+            ref={panelRef}
+            id={panelId}
+            className={["searchFilterPanel", filterOnly ? "filterOnly" : ""].filter(Boolean).join(" ")}
+            role="group"
+            aria-label="상세 검색 조건"
+            tabIndex={-1}
+            hidden={!isExpanded}
+          >
+            {panelFields.length > 0 && (
+              <div className="filterSection">
+                <h3 className="filterSectionTitle">상세 조건</h3>
+                <div className="filterSectionBody">{panelFields.map((field, index) => renderField(field, index))}</div>
+              </div>
+            )}
+
+            {dateFields.length > 0 && (
+              <div className="filterSection">
+                <h3 className="filterSectionTitle">기간</h3>
+                <div className="filterSectionBody">{dateFields.map((field, index) => renderField(field, index))}</div>
+              </div>
+            )}
+
+            <div className="filterFooter">
+              {filterOnly ? (
+                renderActions()
+              ) : (
+                <>
+                  {onReset && (
+                    <button type="button" className="textButton resetButton" onClick={handleReset}>
+                      <ArrowPathIcon />
+                      <span>초기화</span>
+                    </button>
+                  )}
+                  <div className="filterHints" aria-hidden="true">
+                    <span>
+                      <kbd>Enter</kbd>조회
+                    </span>
+                    <span>
+                      <kbd>Esc</kbd>닫기
+                    </span>
+                  </div>
+                </>
               )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 페이지 단위 액션 (등록 등): 서치밴드 오른쪽 끝 */}
+      {(onRegister || actions) && (
+        <div className="searchBandActions">
+          {actions}
+          {onRegister && (
+            <button type="button" className="registerButton" onClick={onRegister}>
+              <PlusIcon aria-hidden="true" />
+              <span>{registerLabel}</span>
+            </button>
+          )}
         </div>
       )}
     </section>

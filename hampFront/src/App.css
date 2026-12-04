@@ -647,7 +647,7 @@ textarea.tableInput {
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: 2px 18px 18px 18px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -682,7 +682,7 @@ textarea.tableInput {
 ================================ */
 
 .metricCard,
-.panel,
+.panelInner,
 .fieldBoard,
 .equipmentCard {
   background: var(--bg-card);
@@ -814,13 +814,18 @@ textarea.tableInput {
 
 .panel {
   min-width: 0;
-  padding: 22px;
   display: grid;
   gap: 18px;
 }
 
 .panel > * {
   min-width: 0;
+}
+
+.panelInner {
+  display: grid;
+  gap: 18px;
+  padding: 22px;
 }
 
 .panelHeader {

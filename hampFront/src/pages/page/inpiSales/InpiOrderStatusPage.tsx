@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
     CalendarDaysIcon,
+    CheckCircleIcon,
     ClipboardDocumentListIcon,
     ExclamationTriangleIcon,
     InboxArrowDownIcon,
@@ -11,11 +11,7 @@ import { Panel } from "@components/card/Panel";
 import { SearchBand, type SearchField } from "@components/search/SearchBand";
 import Spinner from "@/components/common/Spinner";
 import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sales/BusinessPartner";
-import {
-    FiberSalesOrderApi,
-    type FiberSalesOrderOverviewOrder,
-    type FiberSalesOrderOverviewResponse,
-} from "@/api/sales/FiberSalesOrder";
+import { FiberSalesOrderApi, type FiberSalesOrderOverviewResponse } from "@/api/sales/FiberSalesOrder";
 import "./InpiSales.css";
 import "./InpiOrderStatus.css";
 import "@/App.css";
@@ -24,7 +20,7 @@ import "@/App.css";
    상수 / 라벨
 ══════════════════════════════════════════ */
 
-/** 수주 상태 (전체 기간) - 누적 막대 순서 = 서버 byStatus 순서 */
+/** 수주 상태 (전체 기간) - 순서 = 서버 byStatus 순서 */
 const STATUS_META = [
     { key: "RECEIVED", label: "접수", color: "var(--fos-s1)" },
     { key: "IN_PROGRESS", label: "진행중", color: "var(--fos-s2)" },
@@ -34,31 +30,33 @@ const STATUS_META = [
 
 /** 진행 중 수주 단계 (작업지시 상태 기준) */
 const STAGE_META = [
-    { key: "RECEIVED", label: "접수" },
-    { key: "WORK_WAITING", label: "작업 대기" },
-    { key: "PRODUCING", label: "생산 중" },
-    { key: "PENDING_DELIVERY", label: "납품 대기" },
+    { key: "RECEIVED", label: "접수", desc: "작업지시 없음" },
+    { key: "WORK_WAITING", label: "작업 대기", desc: "작업지시만 걸림" },
+    { key: "PRODUCING", label: "생산 중", desc: "작업 진행 중" },
+    { key: "PENDING_DELIVERY", label: "납품 대기", desc: "작업 완료 · 출고/납품 남음" },
 ] as const;
 
 /** 납기 구분 */
 const DUE_META = [
-    { key: "OVERDUE", label: "⚠ 납기 지남" },
+    { key: "OVERDUE", label: "납기 지남" },
     { key: "THIS_WEEK", label: "이번 주" },
     { key: "LATER", label: "그 뒤" },
     { key: "NO_DUE", label: "납기 없음" },
 ] as const;
 
+type DueKey = (typeof DUE_META)[number]["key"];
+type DueFilter = DueKey | "ALL";
+
 const STAGE_LABEL: Record<string, string> = Object.fromEntries(STAGE_META.map((m) => [m.key, m.label]));
-const DUE_LABEL: Record<string, string> = Object.fromEntries(DUE_META.map((m) => [m.key, m.label]));
 
 /* ══════════════════════════════════════════
    유틸
 ══════════════════════════════════════════ */
 
 /** 납기까지 남은 일수 → 표시 문자열 */
-function formatDaysToDue(days: number | null | undefined, warn = false): string {
+function formatDaysToDue(days: number | null | undefined): string {
     if (days === null || days === undefined) return "납기 없음";
-    if (days < 0) return `${warn ? "⚠ " : ""}${-days}일 지남`;
+    if (days < 0) return `${-days}일 지남`;
     if (days === 0) return "오늘";
     return `D-${days}`;
 }
@@ -79,333 +77,234 @@ function monthOf(ymd: string | undefined): number | null {
     return Number.isFinite(m) && m > 0 ? m : null;
 }
 
-/** 가로 막대 path (roundEnd 이면 오른쪽 끝만 둥글게) */
-function barPath(x: number, y: number, w: number, h: number, roundEnd: boolean, radius = 4): string {
-    if (w <= 0) return "";
-    if (!roundEnd) return `M${x},${y}H${x + w}V${y + h}H${x}Z`;
-    const r = Math.min(radius, w, h / 2);
-    return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
-}
+/* ══════════════════════════════════════════
+   KPI 카드
+══════════════════════════════════════════ */
 
-/** 긴 라벨 자르기 (SVG 축 라벨용) */
-function truncate(text: string, max: number): string {
-    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+type KpiTone = "default" | "alert" | "done";
+type KpiIcon = typeof ClipboardDocumentListIcon;
+
+function StatCard({
+    Icon,
+    tone = "default",
+    label,
+    value,
+    unit,
+    sub,
+}: {
+    Icon: KpiIcon;
+    tone?: KpiTone;
+    label: string;
+    value: string;
+    unit: string;
+    sub: string;
+}) {
+    return (
+        <div className={`fosKpi fosKpi--${tone}`}>
+            <div className="fosKpi__top">
+                <span className="fosKpi__icon" aria-hidden>
+                    <Icon />
+                </span>
+                <span className="fosKpi__label">{label}</span>
+            </div>
+            <div className="fosKpi__value">
+                {value}
+                <small>{unit}</small>
+            </div>
+            <div className="fosKpi__sub">{sub}</div>
+        </div>
+    );
 }
 
 /* ══════════════════════════════════════════
-   툴팁 프레임
+   진행 단계 (4칸 세그먼트)
 ══════════════════════════════════════════ */
 
-type ShowTip = (e: ReactMouseEvent<SVGElement>, content: ReactNode) => void;
-type TipState = { x: number; y: number; content: ReactNode } | null;
-
-function ChartFrame({ children }: { children: (show: ShowTip, hide: () => void) => ReactNode }) {
-    const boxRef = useRef<HTMLDivElement>(null);
-    const tipRef = useRef<HTMLDivElement>(null);
-    const [tip, setTip] = useState<TipState>(null);
-
-    const show = useCallback<ShowTip>((e, content) => {
-        const box = boxRef.current;
-        if (!box) return;
-        const rect = box.getBoundingClientRect();
-        const tipWidth = tipRef.current?.offsetWidth ?? 200;
-        let x = e.clientX - rect.left + 14;
-        if (x + tipWidth > rect.width) x = e.clientX - rect.left - tipWidth - 14;
-        setTip({ x: Math.max(0, x), y: e.clientY - rect.top + 14, content });
-    }, []);
-
-    const hide = useCallback(() => setTip(null), []);
-
+function StageStepper({ data }: { data: FiberSalesOrderOverviewResponse }) {
     return (
-        <div ref={boxRef} className="fosChartBox" onMouseLeave={hide}>
-            {children(show, hide)}
-            {tip && (
-                <div ref={tipRef} className="fosTip" role="status" style={{ left: tip.x, top: tip.y }}>
-                    {tip.content}
-                </div>
-            )}
-        </div>
+        <ol className="fosSteps" aria-label="진행 단계별 수주 건수">
+            {STAGE_META.map((m) => {
+                const count = data.byStage.find((s) => s.stage === m.key)?.count ?? 0;
+                return (
+                    <li key={m.key} className={`fosStep${count > 0 ? " is-active" : ""}`} title={m.desc}>
+                        <span className="fosStep__label">{m.label}</span>
+                        <span className="fosStep__count">
+                            {count}
+                            <small>건</small>
+                        </span>
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 
-function TipRow({ left, right, color, strong }: { left: ReactNode; right: ReactNode; color?: string; strong?: boolean }) {
-    return (
-        <div className="fosTipRow">
-            <span>
-                {color && <i style={{ background: color }} />}
-                {left}
-            </span>
-            {strong ? <b>{right}</b> : <span>{right}</span>}
-        </div>
-    );
-}
+/* ══════════════════════════════════════════
+   납기 필터 + 수주 목록
+══════════════════════════════════════════ */
 
-function OrderTipList({ orders, showStage }: { orders: FiberSalesOrderOverviewOrder[]; showStage?: boolean }) {
-    if (orders.length === 0) return <div>없음</div>;
+function OrderBoard({ data }: { data: FiberSalesOrderOverviewResponse }) {
+    const [filter, setFilter] = useState<DueFilter>("ALL");
+
+    // 납기 임박 순 (납기 없음은 맨 뒤)
+    const sorted = useMemo(() => {
+        const key = (v: number | null | undefined) => v ?? Number.MAX_SAFE_INTEGER;
+        return [...data.orders].sort((a, b) => key(a.daysToDue) - key(b.daysToDue));
+    }, [data.orders]);
+
+    const visible = filter === "ALL" ? sorted : sorted.filter((o) => o.due === filter);
+
+    const chips: { key: DueFilter; label: string; count: number }[] = [
+        { key: "ALL", label: "전체", count: data.orders.length },
+        ...DUE_META.map((m) => ({
+            key: m.key as DueFilter,
+            label: m.label,
+            count: data.byDue.find((d) => d.due === m.key)?.count ?? 0,
+        })),
+    ];
+
     return (
         <>
-            {orders.map((o) => (
-                <TipRow
-                    key={o.orderCode}
-                    left={showStage ? `${o.orderCode} · ${STAGE_LABEL[o.stage] ?? o.stage}` : `${o.orderCode} · ${o.bpNm}`}
-                    right={formatDaysToDue(o.daysToDue, showStage)}
-                />
-            ))}
+            <div className="fosFilter">
+                <div className="toggleGroup toggleGroup--sm" role="group" aria-label="납기 구간">
+                    {chips.map((c) => (
+                        <button
+                            key={c.key}
+                            type="button"
+                            className={`toggleButton${filter === c.key ? " isActive" : ""}${
+                                c.key === "OVERDUE" && c.count > 0 ? " is-crit" : ""
+                            }`}
+                            aria-pressed={filter === c.key}
+                            onClick={() => setFilter(c.key)}
+                        >
+                            {c.label}
+                            <span className="toggleCount">{c.count}</span>
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {visible.length === 0 ? (
+                <p className="fosEmpty">해당하는 수주가 없습니다</p>
+            ) : (
+                <div className="fosOrders" role="table" aria-label="진행 중 수주 목록">
+                    <div className="fosOrders__row fosOrders__row--head" role="row">
+                        <span role="columnheader">수주번호</span>
+                        <span role="columnheader">거래처</span>
+                        <span role="columnheader">단계</span>
+                        <span role="columnheader" className="num">
+                            납기
+                        </span>
+                    </div>
+                    {visible.map((o) => (
+                        <div key={o.orderCode} className="fosOrders__row" role="row">
+                            <span className="fosOrders__code" role="cell">
+                                {o.orderCode}
+                            </span>
+                            <span className="fosOrders__name" role="cell" title={o.bpNm}>
+                                {o.bpNm}
+                            </span>
+                            <span className="fosOrders__stage" role="cell">
+                                {STAGE_LABEL[o.stage] ?? o.stage}
+                            </span>
+                            <span className="num" role="cell">
+                                <span
+                                    className={`fosBadge ${
+                                        o.due === "OVERDUE"
+                                            ? "fosBadge--crit"
+                                            : o.due === "THIS_WEEK"
+                                              ? "fosBadge--warn"
+                                              : "fosBadge--muted"
+                                    }`}
+                                >
+                                    {formatDaysToDue(o.daysToDue)}
+                                </span>
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            )}
         </>
     );
 }
 
 /* ══════════════════════════════════════════
-   KPI 카드
+   수주 상태 (얇은 누적 막대 + 리스트)
 ══════════════════════════════════════════ */
 
-type KpiTone = "blue" | "amber" | "green";
-type KpiIcon = typeof ClipboardDocumentListIcon;
-
-function StatCard({
-    Icon,
-    tone,
-    label,
-    value,
-    unit,
-    sub,
-    alert = false,
-}: {
-    Icon: KpiIcon;
-    tone: KpiTone;
-    label: string;
-    value: string;
-    unit: string;
-    sub: string;
-    alert?: boolean;
-}) {
-    return (
-        <div className={`opKpi opKpi--${tone}${alert ? " fosKpiAlert" : ""}`}>
-            <div className="opKpi__main">
-                <div className="opKpi__top">
-                    <span className="opKpi__icon" aria-hidden>
-                        <Icon />
-                    </span>
-                    <span className="opKpi__label">{label}</span>
-                </div>
-                <strong className="opKpi__value">
-                    {value}
-                    <small> {unit}</small>
-                </strong>
-                <span className="opKpi__sub">{sub}</span>
-            </div>
-        </div>
-    );
-}
-
-/* ══════════════════════════════════════════
-   차트 1 - 수주 상태 (단일 누적 막대)
-══════════════════════════════════════════ */
-
-function StatusStackChart({ data }: { data: FiberSalesOrderOverviewResponse }) {
-    const W = 1290, T = 6, BH = 30, GAP = 2, H = T + BH + 40;
-
+function StatusSummary({ data }: { data: FiberSalesOrderOverviewResponse }) {
     const counts = STATUS_META.map((m) => ({
         ...m,
         count: data.byStatus.find((s) => s.status === m.key)?.count ?? 0,
     }));
     const total = counts.reduce((sum, c) => sum + c.count, 0);
 
-    let x0 = 0;
-    const segs = counts
-        .filter((c) => c.count > 0)
-        .map((c) => {
-            const w = (c.count / total) * W;
-            const seg = { ...c, x: x0, w };
-            x0 += w;
-            return seg;
-        });
+    if (total === 0) return <p className="fosEmpty">조건에 맞는 수주가 없습니다</p>;
 
-    const ariaLabel = `수주 상태별 건수 - ${counts.map((c) => `${c.label} ${c.count}건`).join(", ")}`;
-
-    const tipFor = (key: string) => (
+    return (
         <>
-            <b>수주 상태</b>
-            {counts.map((c) => (
-                <TipRow key={c.key} left={c.label} right={`${c.count}건`} color={c.color} strong={c.key === key} />
-            ))}
+            <div
+                className="fosStatus__bar"
+                role="img"
+                aria-label={`수주 상태별 건수 - ${counts.map((c) => `${c.label} ${c.count}건`).join(", ")}`}
+            >
+                {counts
+                    .filter((c) => c.count > 0)
+                    .map((c) => (
+                        <div key={c.key} className="fosStatus__seg" style={{ flexGrow: c.count, background: c.color }} />
+                    ))}
+            </div>
+
+            <ul className="fosStatus__list">
+                {counts.map((c) => (
+                    <li key={c.key}>
+                        <span className="fosStatus__name">
+                            <i style={{ background: c.color }} />
+                            {c.label}
+                        </span>
+                        <span className="fosStatus__num">
+                            <b>{c.count}</b>건<em>{Math.round((c.count / total) * 100)}%</em>
+                        </span>
+                    </li>
+                ))}
+            </ul>
         </>
     );
-
-    return (
-        <ChartFrame>
-            {(show, hide) => (
-                <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
-                    {total === 0 ? (
-                        <text className="fosTick" x={W / 2} y={T + BH / 2 + 4} textAnchor="middle">
-                            조건에 맞는 수주가 없습니다
-                        </text>
-                    ) : (
-                        <>
-                            {segs.map((sg, i) => {
-                                const last = i === segs.length - 1;
-                                const g = last ? 0 : GAP;
-                                return (
-                                    <g key={sg.key} className="fosMarkGroup">
-                                        <path className="fosMark" d={barPath(sg.x, T, Math.max(0, sg.w - g), BH, last)} fill={sg.color} />
-                                        <rect
-                                            className="fosHit"
-                                            x={sg.x}
-                                            y={0}
-                                            width={sg.w}
-                                            height={H}
-                                            onMouseMove={(e) => show(e, tipFor(sg.key))}
-                                            onMouseLeave={hide}
-                                        />
-                                    </g>
-                                );
-                            })}
-                            {segs.map((sg) => {
-                                if (!(sg.w > 70 || segs.length === 1)) return null;
-                                const anchorEnd = sg.x + sg.w > W - 60;
-                                return (
-                                    <text
-                                        key={`lbl-${sg.key}`}
-                                        className="fosDLabel"
-                                        x={anchorEnd ? sg.x + sg.w : sg.x}
-                                        y={T + BH + 24}
-                                        textAnchor={anchorEnd ? "end" : "start"}
-                                    >
-                                        {sg.label} {sg.count}건{" "}
-                                        <tspan className="fosTick">{Math.round((sg.count / total) * 100)}%</tspan>
-                                    </text>
-                                );
-                            })}
-                        </>
-                    )}
-                </svg>
-            )}
-        </ChartFrame>
-    );
 }
 
 /* ══════════════════════════════════════════
-   차트 2·3 - 가로 막대 (단계별 / 납기별 공용)
+   거래처별 진행 중 수주
 ══════════════════════════════════════════ */
 
-type HBarRow = { key: string; label: string; count: number; color: string; tip: ReactNode };
-
-function HBarChart({ rows, ariaLabel }: { rows: HBarRow[]; ariaLabel: string }) {
-    const W = 560, ROW_H = 44, L = 96, R = 56, T = 4, BH = 20;
-    const H = T + ROW_H * rows.length + 4;
-    const max = Math.max(...rows.map((r) => r.count), 1);
-    const pw = W - L - R;
-
-    return (
-        <ChartFrame>
-            {(show, hide) => (
-                <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
-                    <line className="fosBaseline" x1={L} x2={L} y1={T} y2={H - 4} />
-                    {rows.map((r, i) => {
-                        const y = T + ROW_H * i + (ROW_H - BH) / 2;
-                        const w = (r.count / max) * pw;
-                        return (
-                            <g key={r.key} className="fosMarkGroup">
-                                <text className="fosCLabel" x={L - 10} y={y + BH / 2 + 4} textAnchor="end">
-                                    {r.label}
-                                </text>
-                                <path className="fosMark" d={barPath(L, y, w, BH, true)} fill={r.color} />
-                                <text className="fosDLabel" x={L + w + 8} y={y + BH / 2 + 4}>
-                                    {r.count}건
-                                </text>
-                                <rect
-                                    className="fosHit"
-                                    x={0}
-                                    y={T + ROW_H * i}
-                                    width={W}
-                                    height={ROW_H}
-                                    onMouseMove={(e) => show(e, r.tip)}
-                                    onMouseLeave={hide}
-                                />
-                            </g>
-                        );
-                    })}
-                </svg>
-            )}
-        </ChartFrame>
-    );
-}
-
-/* ══════════════════════════════════════════
-   차트 4 - 거래처별 진행 중 수주 (정상 | 납기 지남 누적)
-══════════════════════════════════════════ */
-
-function PartnerChart({ data }: { data: FiberSalesOrderOverviewResponse }) {
-    const W = 1290, ROW_H = 44, L = 120, R = 240, T = 4, BH = 20, GAP = 2;
+function PartnerList({ data }: { data: FiberSalesOrderOverviewResponse }) {
     const partners = data.byPartner;
-    const H = T + ROW_H * Math.max(1, partners.length) + 4;
     const max = Math.max(...partners.map((p) => p.openCount), 1);
-    const pw = W - L - R;
+
+    if (partners.length === 0) return <p className="fosEmpty">진행 중 수주가 없습니다</p>;
 
     return (
-        <ChartFrame>
-            {(show, hide) => (
-                <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="거래처별 진행 중 수주 건수">
-                    <line className="fosBaseline" x1={L} x2={L} y1={T} y2={H - 4} />
-                    {partners.length === 0 && (
-                        <text className="fosTick" x={W / 2} y={H / 2 + 4} textAnchor="middle">
-                            진행 중 수주가 없습니다
-                        </text>
-                    )}
-                    {partners.map((p, i) => {
-                        const y = T + ROW_H * i + (ROW_H - BH) / 2;
-                        const ok = Math.max(p.openCount - p.overdueCount, 0);
-                        const w1 = (ok / max) * pw;
-                        const w2 = (p.overdueCount / max) * pw;
-                        const g = w1 > 0 && w2 > 0 ? GAP : 0;
-                        const os = data.orders.filter((o) => o.bpCode === p.bpCode);
-                        const tip = (
-                            <>
-                                <b>
-                                    {p.bpNm} {p.openCount}건
-                                </b>
-                                <OrderTipList orders={os} showStage />
-                            </>
-                        );
-                        return (
-                            <g key={p.bpCode} className="fosMarkGroup">
-                                <text className="fosCLabel" x={L - 10} y={y + BH / 2 + 4} textAnchor="end">
-                                    <title>{p.bpNm}</title>
-                                    {truncate(p.bpNm, 9)}
-                                </text>
-                                {w1 > 0 && (
-                                    <path className="fosMark" d={barPath(L, y, Math.max(0, w1 - g / 2), BH, w2 <= 0)} fill="var(--fos-s1)" />
-                                )}
-                                {w2 > 0 && (
-                                    <path
-                                        className="fosMark"
-                                        d={barPath(L + w1 + g / 2, y, Math.max(0, w2 - g / 2), BH, true)}
-                                        fill="var(--fos-crit)"
-                                    />
-                                )}
-                                <text className="fosDLabel" x={L + w1 + w2 + 8} y={y + BH / 2 + 4}>
-                                    {p.openCount}건
-                                    {p.overdueCount > 0 && (
-                                        <tspan className="fosTick" dx={6}>
-                                            ⚠ 납기 지남 {p.overdueCount}건
-                                        </tspan>
-                                    )}
-                                </text>
-                                <rect
-                                    className="fosHit"
-                                    x={0}
-                                    y={T + ROW_H * i}
-                                    width={W}
-                                    height={ROW_H}
-                                    onMouseMove={(e) => show(e, tip)}
-                                    onMouseLeave={hide}
-                                />
-                            </g>
-                        );
-                    })}
-                </svg>
-            )}
-        </ChartFrame>
+        <ul className="fosPartners">
+            {partners.map((p) => {
+                const ok = Math.max(p.openCount - p.overdueCount, 0);
+                return (
+                    <li key={p.bpCode}>
+                        <div className="fosPartners__top">
+                            <span className="fosPartners__name" title={p.bpNm}>
+                                {p.bpNm}
+                            </span>
+                            <span className="fosPartners__num">
+                                {p.overdueCount > 0 && <span className="fosBadge fosBadge--crit">납기 지남 {p.overdueCount}</span>}
+                                <b>{p.openCount}</b>건
+                            </span>
+                        </div>
+                        <div className="fosBar" aria-hidden>
+                            <i style={{ width: `${(ok / max) * 100}%` }} />
+                            <i className="is-crit" style={{ width: `${(p.overdueCount / max) * 100}%` }} />
+                        </div>
+                    </li>
+                );
+            })}
+        </ul>
     );
 }
 
@@ -518,51 +417,6 @@ export function InpiOrderStatusPage() {
         setSearchParams({}, { replace: true });
     };
 
-    // 단계별 / 납기별 막대 데이터
-    const stageRows: HBarRow[] = useMemo(() => {
-        if (!overview) return [];
-        return STAGE_META.map((m) => {
-            const count = overview.byStage.find((s) => s.stage === m.key)?.count ?? 0;
-            const os = overview.orders.filter((o) => o.stage === m.key);
-            return {
-                key: m.key,
-                label: m.label,
-                count,
-                color: "var(--fos-s1)",
-                tip: (
-                    <>
-                        <b>
-                            {m.label} {count}건
-                        </b>
-                        <OrderTipList orders={os} />
-                    </>
-                ),
-            };
-        });
-    }, [overview]);
-
-    const dueRows: HBarRow[] = useMemo(() => {
-        if (!overview) return [];
-        return DUE_META.map((m) => {
-            const count = overview.byDue.find((d) => d.due === m.key)?.count ?? 0;
-            const os = overview.orders.filter((o) => o.due === m.key);
-            return {
-                key: m.key,
-                label: m.label,
-                count,
-                color: m.key === "OVERDUE" ? "var(--fos-crit)" : "var(--fos-s1)",
-                tip: (
-                    <>
-                        <b>
-                            {DUE_LABEL[m.key]} {count}건
-                        </b>
-                        <OrderTipList orders={os} />
-                    </>
-                ),
-            };
-        });
-    }, [overview]);
-
     const asOf = overview?.asOf;
     const month = monthOf(asOf);
     const overdue = overview?.overdueCount ?? 0;
@@ -571,7 +425,14 @@ export function InpiOrderStatusPage() {
         <section className={`screenStack fosPage${isLoading && overview ? " screenStack--loading" : ""}`}>
             <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
 
-            {asOf && <p className="fosAsOf">기준: {asOf} 현재 · 금액은 수주실적현황에서 확인</p>}
+            {asOf && (
+                <p className="fosAsOf">
+                    <span className="fosAsOf__dot" aria-hidden />
+                    기준 {asOf} 현재
+                    <span className="fosAsOf__sep" aria-hidden />
+                    금액은 수주실적현황에서 확인
+                </p>
+            )}
 
             {!overview ? (
                 <Panel title="수주현황">
@@ -587,10 +448,9 @@ export function InpiOrderStatusPage() {
                 </Panel>
             ) : (
                 <>
-                    <div className="opKpis" role="group" aria-label="수주현황 요약">
+                    <div className="fosKpis" role="group" aria-label="수주현황 요약">
                         <StatCard
                             Icon={ClipboardDocumentListIcon}
-                            tone="blue"
                             label="진행 중 수주"
                             value={overview.openCount.toLocaleString()}
                             unit="건"
@@ -598,16 +458,14 @@ export function InpiOrderStatusPage() {
                         />
                         <StatCard
                             Icon={ExclamationTriangleIcon}
-                            tone="amber"
-                            alert={overdue > 0}
-                            label={overdue > 0 ? "⚠ 납기 지남" : "납기 지남"}
+                            tone={overdue > 0 ? "alert" : "default"}
+                            label="납기 지남"
                             value={overdue.toLocaleString()}
                             unit="건"
                             sub={overdue > 0 ? "납기가 지났는데 납품 전인 수주" : "납기 지난 수주 없음"}
                         />
                         <StatCard
                             Icon={CalendarDaysIcon}
-                            tone="amber"
                             label="7일 안에 납기"
                             value={overview.dueThisWeekCount.toLocaleString()}
                             unit="건"
@@ -615,60 +473,49 @@ export function InpiOrderStatusPage() {
                         />
                         <StatCard
                             Icon={InboxArrowDownIcon}
-                            tone="green"
-                            label={month ? `이번 달 (${month}월)` : "이번 달"}
+                            label={month ? `${month}월 접수` : "이번 달 접수"}
                             value={overview.receivedThisMonthCount.toLocaleString()}
-                            unit="건 접수"
-                            sub={`납품완료 ${overview.deliveredThisMonthCount.toLocaleString()}건`}
+                            unit="건"
+                            sub="이번 달 신규 수주"
+                        />
+                        <StatCard
+                            Icon={CheckCircleIcon}
+                            tone="done"
+                            label={month ? `${month}월 납품완료` : "이번 달 납품완료"}
+                            value={overview.deliveredThisMonthCount.toLocaleString()}
+                            unit="건"
+                            sub="납품까지 끝난 수주"
                         />
                     </div>
 
-                    <Panel title="수주 상태">
-                        <div className="fosPanelHead">
-                            <span className="fosPanelDesc">수주관리 상태 기준 · 전체 기간</span>
-                            <div className="fosLegend" aria-hidden>
-                                {STATUS_META.map((m) => (
-                                    <span key={m.key}>
-                                        <i style={{ background: m.color }} />
-                                        {m.label}
-                                    </span>
-                                ))}
-                            </div>
-                        </div>
-                        <StatusStackChart data={overview} />
-                    </Panel>
+                    <div className="fosMain">
+                        <Panel
+                            title={
+                                <div className="fosTitleRow">
+                                    <span>진행 중 수주</span>
+                                    <span className="fosTitleNote">납기 임박 순</span>
+                                </div>
+                            }
+                        >
+                            <OrderBoard data={overview} />
+                        </Panel>
 
-                    <div className="fosChartGrid">
-                        <Panel title="진행 중 수주 · 단계별">
-                            <HBarChart rows={stageRows} ariaLabel="진행 단계별 수주 건수" />
-                            <p className="fosChartNote">
-                                접수 = 작업지시 없음, 작업 대기 = 작업지시만 걸림, 생산 중 = 작업 중, 납품 대기 = 작업 완료(출고·납품 남음).
-                                막대에 마우스를 올리면 그 단계의 수주가 나옵니다.
-                            </p>
-                        </Panel>
-                        <Panel title="진행 중 수주 · 납기별">
-                            <HBarChart rows={dueRows} ariaLabel="납기별 진행 중 수주 건수" />
-                            <p className="fosChartNote">
-                                이번 주 = 오늘부터 6일 뒤까지. 막대에 마우스를 올리면 수주와 남은 일수가 나옵니다.
-                            </p>
-                        </Panel>
+                        <div className="fosSide">
+                            <Panel
+                                title={
+                                    <div className="fosTitleRow">
+                                        <span>수주 상태</span>
+                                        <span className="fosTitleNote">전체 기간</span>
+                                    </div>
+                                }
+                            >
+                                <StatusSummary data={overview} />
+                            </Panel>
+                            <Panel title="거래처별 진행 중 수주">
+                                <PartnerList data={overview} />
+                            </Panel>
+                        </div>
                     </div>
-
-                    <Panel title="거래처별 진행 중 수주">
-                        <div className="fosPanelHead">
-                            <span className="fosPanelDesc">진행 중 수주가 많은 순</span>
-                            <div className="fosLegend" aria-hidden>
-                                <span>
-                                    <i style={{ background: "var(--fos-s1)" }} />
-                                    진행 중
-                                </span>
-                                <span>
-                                    <i style={{ background: "var(--fos-crit)" }} />⚠ 납기 지남
-                                </span>
-                            </div>
-                        </div>
-                        <PartnerChart data={overview} />
-                    </Panel>
                 </>
             )}
         </section>
