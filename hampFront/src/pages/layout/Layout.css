@@ -46,7 +46,7 @@
   height: 36px;
   display: grid;
   place-items: center;
-  background: var(--primary);
+  background: #57d3a1;
   color: #fff;
   border-radius: 10px;
   font-weight: 800;
@@ -893,7 +893,7 @@
   border-radius: 6px;
   background: var(--dl-bg);
   color: var(--dl-ink-soft);
-  font-family: 'montserrat', sans-serif;
+  font-family: "montserrat", sans-serif;
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
@@ -964,10 +964,7 @@
 /* ---------- 필드 그리드 (최대 4열, 220px 미만이면 자동 줄바꿈) ---------- */
 .detailCard .detailGrid {
   display: grid;
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(max(220px, calc((100% - 96px) / 4)), 1fr)
-  );
+  grid-template-columns: repeat(auto-fill, minmax(max(220px, calc((100% - 96px) / 4)), 1fr));
   gap: 22px;
 }
 
@@ -1092,15 +1089,29 @@
 }
 
 .detailCard .detailBadge.success,
-.detailCard .detailBadge.good { --bd-fg: #17875f; }
-.detailCard .detailBadge.danger { --bd-fg: #c0293d; }
-.detailCard .detailBadge.warn { --bd-fg: #b45309; }
+.detailCard .detailBadge.good {
+  --bd-fg: #17875f;
+}
+.detailCard .detailBadge.danger {
+  --bd-fg: #c0293d;
+}
+.detailCard .detailBadge.warn {
+  --bd-fg: #b45309;
+}
 
-[data-theme="dark"] .detailCard .detailBadge { --bd-fg: #94a3b8; }
+[data-theme="dark"] .detailCard .detailBadge {
+  --bd-fg: #94a3b8;
+}
 [data-theme="dark"] .detailCard .detailBadge.success,
-[data-theme="dark"] .detailCard .detailBadge.good { --bd-fg: #57d3a1; }
-[data-theme="dark"] .detailCard .detailBadge.danger { --bd-fg: #f87171; }
-[data-theme="dark"] .detailCard .detailBadge.warn { --bd-fg: #fbbf24; }
+[data-theme="dark"] .detailCard .detailBadge.good {
+  --bd-fg: #57d3a1;
+}
+[data-theme="dark"] .detailCard .detailBadge.danger {
+  --bd-fg: #f87171;
+}
+[data-theme="dark"] .detailCard .detailBadge.warn {
+  --bd-fg: #fbbf24;
+}
 
 .detailCard .detailBadge:not(.muted)::before {
   content: "";
@@ -1195,11 +1206,15 @@
 
 /* ---------- 반응형 ---------- */
 @container content (max-width: 1024px) {
-  .detailCard { --dl-pad-x: 24px; }
+  .detailCard {
+    --dl-pad-x: 24px;
+  }
 }
 
 @container content (max-width: 640px) {
-  .detailCard { --dl-pad-x: 20px; }
+  .detailCard {
+    --dl-pad-x: 20px;
+  }
 
   .detailCard .detailHeader {
     flex-direction: column;
@@ -1207,9 +1222,13 @@
     gap: 8px;
   }
 
-  .detailCard .detailTitle { font-size: 18px; }
+  .detailCard .detailTitle {
+    font-size: 18px;
+  }
 
-  .detailCard .detailFooter { flex-wrap: wrap; }
+  .detailCard .detailFooter {
+    flex-wrap: wrap;
+  }
 }
 
 /* ==========================================
@@ -1954,10 +1973,18 @@
   align-items: start;
 }
 
-.formGrid > .col2 { grid-column: span 2; }
-.formGrid > .col3 { grid-column: span 3; }
-.formGrid > .col4 { grid-column: span 4; }
-.formGrid > .col6 { grid-column: 1 / -1; }
+.formGrid > .col2 {
+  grid-column: span 2;
+}
+.formGrid > .col3 {
+  grid-column: span 3;
+}
+.formGrid > .col4 {
+  grid-column: span 4;
+}
+.formGrid > .col6 {
+  grid-column: 1 / -1;
+}
 
 .formField {
   display: flex;
