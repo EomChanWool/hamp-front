@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { ColumnDef, SortingState } from '@tanstack/react-table';
 import axios from 'axios';
-import { XMarkIcon, ArrowRightIcon } from '@heroicons/react/24/solid';
+import { XMarkIcon, ArrowRightIcon, PlusIcon, MinusIcon } from '@heroicons/react/24/solid';
 import { Panel } from '@components/card/Panel';
 import { SearchBand, type SearchField } from '@components/search/SearchBand';
 import { CusTable } from '@components/table/CusTable';
@@ -57,6 +57,11 @@ interface AdjustForm {
 }
 
 const EMPTY_FORM: AdjustForm = { itemCode: '', direction: 'INCREASE', qtyText: '', note: '' };
+
+const DIRECTION_META = {
+    INCREASE: { label: '증가', desc: '재고를 늘립니다', tone: 'in', Icon: PlusIcon },
+    DECREASE: { label: '감소', desc: '재고를 줄입니다', tone: 'out', Icon: MinusIcon },
+} as const;
 
 function validateAdjust(form: AdjustForm, stock?: FiberStockResponse): string | null {
     if (!form.itemCode) return '품목을 선택해 주세요.';
@@ -196,18 +201,28 @@ function AdjustModal({ open, stocks, onClose, onSaved }: AdjustModalProps) {
                             증감구분 <span className="fstk-required">*</span>
                         </legend>
                         <div className="fstk-seg">
-                            {(['INCREASE', 'DECREASE'] as const).map((dir) => (
-                                <label key={dir} className={form.direction === dir ? 'is-checked' : ''}>
-                                    <input
-                                        type="radio"
-                                        name="fstkDirection"
-                                        value={dir}
-                                        checked={form.direction === dir}
-                                        onChange={() => update({ direction: dir })}
-                                    />
-                                    {dir === 'INCREASE' ? '증가' : '감소'}
-                                </label>
-                            ))}
+                            {(['INCREASE', 'DECREASE'] as const).map((dir) => {
+                                const { label, desc, tone, Icon } = DIRECTION_META[dir];
+                                const checked = form.direction === dir;
+                                return (
+                                    <label key={dir} className={`fstk-seg__item is-${tone}${checked ? ' is-checked' : ''}`}>
+                                        <input
+                                            type="radio"
+                                            name="fstkDirection"
+                                            value={dir}
+                                            checked={checked}
+                                            onChange={() => update({ direction: dir })}
+                                        />
+                                        <span className="fstk-seg__icon" aria-hidden="true">
+                                            <Icon />
+                                        </span>
+                                        <span className="fstk-seg__text">
+                                            <b>{label}</b>
+                                            <small>{desc}</small>
+                                        </span>
+                                    </label>
+                                );
+                            })}
                         </div>
                     </fieldset>
 
