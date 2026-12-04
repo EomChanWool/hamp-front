@@ -19,6 +19,7 @@ import {
   type SoleProductionYn,
 } from "@/api/master/Item";
 import Spinner from "@/components/common/Spinner";
+import { STANDARD_ERROR, parseStandard } from "./itemSpec";
 
 export function MasterItemsPage() {
   const navigate = useNavigate();
@@ -145,7 +146,9 @@ export function MasterItemsPage() {
       if (queryCategory) params.category = Number(queryCategory) as ItemCategory;
       if (queryItemNm) params.itemNm = queryItemNm;
       if (queryUnit) params.unit = queryUnit;
-      if (queryStandard) params.standard = queryStandard;
+      // 규격은 정수 조건 (정수가 아닌 값은 조건에서 제외)
+      const standardParam = parseStandard(queryStandard);
+      if (standardParam != null) params.standard = standardParam;
       if (queryUseYn) params.useYn = queryUseYn;
 
       // 정렬 파라미터 반영
@@ -192,6 +195,11 @@ export function MasterItemsPage() {
     const itemNm = itemNmRef.current?.value.trim() || "";
     const unit = unitRef.current?.value.trim() || "";
     const standard = standardRef.current?.value.trim() || "";
+
+    if (parseStandard(standard) === undefined) {
+      window.alert(STANDARD_ERROR);
+      return;
+    }
     const useYn = useYnRef.current?.value.trim() || "";
 
     if (itemCode) nextParams.set("itemCode", itemCode);
@@ -281,10 +289,12 @@ export function MasterItemsPage() {
       {
         accessorKey: "standard",
         header: "규격",
-        cell: ({ getValue }) => {
-          const val = getValue<string>();
-          return val ? val : "-";
-        },
+        cell: ({ getValue }) => getValue<number | null>() ?? "-",
+      },
+      {
+        accessorKey: "packageUnitQty",
+        header: "포장단위수량",
+        cell: ({ getValue }) => getValue<number | null>() ?? "-",
       },
       {
         accessorKey: "soleProductionYn",

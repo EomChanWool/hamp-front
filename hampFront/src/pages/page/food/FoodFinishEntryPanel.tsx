@@ -8,6 +8,7 @@ import {
   type FinishReadyLineResponse,
   type WorkOrderPerformanceDefectRequest,
   type WorkOrderPerformanceMaterialQtyRequest,
+  type WorkOrderRequiredMaterialResponse,
 } from '@/api/WorkPerformance'
 import './FoodProductionResults.css'
 
@@ -361,11 +362,26 @@ function parseBoxQty(value: string): number | null {
   return n >= 1 ? n : null
 }
 
+/**
+ * 산출 수량으로 박스 수 기본값 계산: 올림(산출 수량 ÷ (규격 × 포장단위수량))
+ * - 포장단위수량이나 규격이 없으면(0 포함) 낱개 수를 알 수 없어 계산하지 않고 1 (작업자가 직접 입력)
+ * - 산출 수량이 없거나 0이면 1
+ */
+function calcDefaultBoxQty(qty: number | null, material?: WorkOrderRequiredMaterialResponse): number {
+  const packageUnitQty = material?.packageUnitQty
+  const standard = material?.standard
+  if (!packageUnitQty || packageUnitQty < 1 || !standard || standard < 1 || qty == null || qty <= 0) return 1
+  // 소수 나눗셈 오차(예: 2.0000000004)로 박스가 하나 더 잡히지 않도록 자리수를 정리한 뒤 올림
+  const boxes = Math.ceil(Number((qty / (standard * packageUnitQty)).toFixed(6)))
+  return Math.max(1, boxes)
+}
+
 function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered }: FormProps) {
   const materials = useMemo(() => line.requiredMaterials ?? [], [line.requiredMaterials])
   const [qtyByItem, setQtyByItem] = useState<Record<string, string>>({})
   // 최종공정 산출이라 LOT 발급 시 이 수만큼 박스(라벨)가 생긴다
-  const [boxQtyInput, setBoxQtyInput] = useState('1')
+  // null 이면 작업자가 아직 손대지 않은 상태 → 산출 수량으로 자동 계산한 값을 쓴다
+  const [manualBoxQtyInput, setManualBoxQtyInput] = useState<string | null>(null)
   const [defects, setDefects] = useState<DefectRow[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -426,6 +442,10 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
     [materials, qtyByItem],
   )
   const hasPositive = enteredMaterials.some((m) => m.qty > 0)
+  // LOT을 발급받는 산출 예정 품목 기준으로 박스 수 기본값 계산
+  const productMaterial = materials.find((m) => m.itemCode === line.itemCode)
+  const defaultBoxQty = calcDefaultBoxQty(parseQty(qtyByItem[line.itemCode] ?? ''), productMaterial)
+  const boxQtyInput = manualBoxQtyInput ?? String(defaultBoxQty)
   const boxQty = parseBoxQty(boxQtyInput)
   const boxQtyError = boxQty == null ? '1 이상의 정수를 입력하세요.' : undefined
   const lotIssueText = boxQty == null ? 'LOT 발급' : `LOT 발급(${boxQty}박스)`
@@ -568,7 +588,7 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
               step="1"
               min="1"
               value={boxQtyInput}
-              onChange={(e) => setBoxQtyInput(e.target.value)}
+              onChange={(e) => setManualBoxQtyInput(e.target.value)}
               aria-label="포장 박스 수"
               aria-invalid={touched && boxQtyError ? true : undefined}
               disabled={submitting}

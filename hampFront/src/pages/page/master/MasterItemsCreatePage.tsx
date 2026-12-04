@@ -21,6 +21,7 @@ import { Badge } from "@/components/common/Badge";
 import { RoutingMaterialSection, toMaterialRequests } from "@/components/common/RoutingMatarialSection";
 import "@/pages/layout/Layout.css";
 import "./MasterItem.css";
+import { PACKAGE_UNIT_QTY_ERROR, STANDARD_ERROR, parsePackageUnitQty, parseStandard } from "./itemSpec";
 
 interface OperationOption {
   operCode: string;
@@ -73,6 +74,7 @@ export function MasterItemsCreatePage() {
     itemNm: string;
     unit: string;
     standard: string;
+    packageUnitQty: string;
     soleProductionYn: string;
   }>({
     itemCode: "",
@@ -81,6 +83,7 @@ export function MasterItemsCreatePage() {
     itemNm: "",
     unit: "",
     standard: "",
+    packageUnitQty: "",
     soleProductionYn: "0",
   });
 
@@ -251,6 +254,16 @@ export function MasterItemsCreatePage() {
       return false;
     }
 
+    if (parseStandard(form.standard) === undefined) {
+      alert(STANDARD_ERROR);
+      return false;
+    }
+
+    if (parsePackageUnitQty(form.packageUnitQty) === undefined) {
+      alert(PACKAGE_UNIT_QTY_ERROR);
+      return false;
+    }
+
     // 완제품(2)만 공정 라우팅 필수 / 반제품(1)은 선택 / 원료(0)는 사용 불가
     //   ※ 공정별 자재 IN/OUT 최소 건수 및 "라우팅 전체 투입자재 1건 이상" 검증은 백엔드에서 처리
     if (form.category === "2" && routings.length === 0) {
@@ -280,7 +293,8 @@ export function MasterItemsCreatePage() {
       category: selectedCategory,
       itemNm: form.itemNm.trim() || null,
       unit: form.unit.trim() || null,
-      standard: form.standard.trim() || null,
+      standard: parseStandard(form.standard) ?? null,
+      packageUnitQty: parsePackageUnitQty(form.packageUnitQty) ?? null,
       // 단독생산 전용 여부 (0/1)
       soleProductionYn: (Number(form.soleProductionYn) === 1 ? 1 : 0) as SoleProductionYn,
       // 완제품만 → 반제품·완제품. 반제품은 공정을 안 넣으면 빈 배열 전송
@@ -325,6 +339,7 @@ export function MasterItemsCreatePage() {
     { label: "품목구분", value: labelOf(CATEGORY_LABEL, form.category) },
     { label: "단위", value: form.unit.trim() },
     { label: "규격", value: form.standard.trim() },
+    { label: "포장단위수량", value: form.packageUnitQty.trim() },
     { label: "단독생산", value: labelOf(SOLE_PRODUCTION_LABEL, form.soleProductionYn) },
     { label: "공정", value: routingSummary },
   ];
@@ -420,8 +435,25 @@ export function MasterItemsCreatePage() {
                     value={form.standard}
                     disabled={isSubmitting}
                     autoComplete="off"
+                    inputMode="numeric"
                     onChange={(e) => handleChange("standard", e.target.value)}
-                    placeholder="예: 500g"
+                    placeholder="예: 500 (단위 기준 수량)"
+                  />
+                </div>
+
+                <div className="formField col3">
+                  <label className="formLabel" htmlFor="item-package-unit-qty">
+                    포장단위수량
+                  </label>
+                  <input
+                    id="item-package-unit-qty"
+                    className="formInput"
+                    value={form.packageUnitQty}
+                    disabled={isSubmitting}
+                    autoComplete="off"
+                    inputMode="numeric"
+                    onChange={(e) => handleChange("packageUnitQty", e.target.value)}
+                    placeholder="예: 20 (박스 1개당 수량)"
                   />
                 </div>
               </div>

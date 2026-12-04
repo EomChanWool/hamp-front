@@ -22,6 +22,7 @@ import { useItemRoutings, type RoutingStep } from "@/hooks/useItemRoutings";
 import { DetailLayout, type DetailSection } from "@/pages/layout/DetailLayout";
 import { RoutingMaterialSection, toMaterialRequests } from "@/components/common/RoutingMatarialSection";
 import "./MasterItem.css";
+import { PACKAGE_UNIT_QTY_ERROR, STANDARD_ERROR, parsePackageUnitQty, parseStandard, toIntFieldText } from "./itemSpec";
 import { SelectBox, type SelectBoxOption } from "@components/common/SelectBox";
 
 interface OperationOption {
@@ -180,6 +181,7 @@ export function MasterItemsDetailPage() {
         { label: "품목명", key: "itemNm", editable: true },
         { label: "단위", key: "unit", editable: true },
         { label: "규격", key: "standard", editable: true },
+        { label: "포장단위수량", key: "packageUnitQty", editable: true },
       ],
     },
     {
@@ -280,7 +282,8 @@ export function MasterItemsDetailPage() {
             category: itemData.category?.toString() ?? "",
             itemNm: itemData.itemNm || "",
             unit: itemData.unit || "",
-            standard: itemData.standard || "",
+            standard: toIntFieldText(itemData.standard),
+            packageUnitQty: toIntFieldText(itemData.packageUnitQty),
             // 단독생산 전용 여부 (값이 없으면 0)
             soleProductionYn: itemData.soleProductionYn?.toString() ?? "0",
             useYn: itemData.useYn || "",
@@ -318,7 +321,8 @@ export function MasterItemsDetailPage() {
         category: item.category?.toString() ?? "",
         itemNm: item.itemNm || "",
         unit: item.unit || "",
-        standard: item.standard || "",
+        standard: toIntFieldText(item.standard),
+        packageUnitQty: toIntFieldText(item.packageUnitQty),
         // 단독생산 전용 여부 복원
         soleProductionYn: item.soleProductionYn?.toString() ?? "0",
         useYn: item.useYn || "",
@@ -377,6 +381,16 @@ export function MasterItemsDetailPage() {
   const validateForm = (): boolean => {
     const selectedCategory = form.category !== "" ? (Number(form.category) as ItemCategory) : null;
 
+    if (parseStandard(form.standard ?? "") === undefined) {
+      alert(STANDARD_ERROR);
+      return false;
+    }
+
+    if (parsePackageUnitQty(form.packageUnitQty ?? "") === undefined) {
+      alert(PACKAGE_UNIT_QTY_ERROR);
+      return false;
+    }
+
     // 완제품(2)만 공정 라우팅 필수 / 반제품(1)은 선택 / 원료(0)는 사용 불가
     //    ※ 공정별 자재 IN/OUT 최소 건수 및 "라우팅 전체 투입자재 1건 이상" 검증은 백엔드에서 처리
     if (selectedCategory === 2 && routings.length === 0) {
@@ -404,7 +418,8 @@ export function MasterItemsDetailPage() {
         category: selectedCategory,
         itemNm: form.itemNm?.trim() ? form.itemNm.trim() : null,
         unit: form.unit?.trim() ? form.unit.trim() : null,
-        standard: form.standard?.trim() ? form.standard.trim() : null,
+        standard: parseStandard(form.standard ?? "") ?? null,
+        packageUnitQty: parsePackageUnitQty(form.packageUnitQty ?? "") ?? null,
         // 단독생산 전용 여부 (0/1)
         soleProductionYn: (Number(form.soleProductionYn) === 1 ? 1 : 0) as SoleProductionYn,
         // 완제품만 → 반제품·완제품. 반제품은 공정이 0건이면 빈 배열 전송
@@ -432,7 +447,11 @@ export function MasterItemsDetailPage() {
               category: updated?.category ?? updatePayload.category ?? prev.category,
               itemNm: updated && "itemNm" in updated ? (updated.itemNm ?? "") : (updatePayload.itemNm ?? ""),
               unit: updated && "unit" in updated ? (updated.unit ?? "") : (updatePayload.unit ?? ""),
-              standard: updated && "standard" in updated ? (updated.standard ?? "") : (updatePayload.standard ?? ""),
+              standard: updated && "standard" in updated ? (updated.standard ?? null) : (updatePayload.standard ?? null),
+              packageUnitQty:
+                updated && "packageUnitQty" in updated
+                  ? (updated.packageUnitQty ?? null)
+                  : (updatePayload.packageUnitQty ?? null),
               // 단독생산 전용 여부 반영
               soleProductionYn: updated?.soleProductionYn ?? updatePayload.soleProductionYn ?? prev.soleProductionYn,
               routings: updatePayload.routings

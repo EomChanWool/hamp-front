@@ -44,6 +44,14 @@ export interface WorkOrderPerformanceFinishRequest {
     boxQty?: number;
 }
 
+/** 공정 진행에 필요한 자재 (투입/산출 입력폼용) */
+export interface WorkOrderRequiredMaterialResponse extends ItemOptionResponse {
+    /** 낱개 규격(수량, 단위는 unit 기준) */
+    standard?: number | null;
+    /** 박스(포장) 1개당 수량 - 산출 수량으로 박스 수 기본값을 계산하는 데 사용 */
+    packageUnitQty?: number | null;
+}
+
 /**
  * 작업지시 라인의 공정 진행 상태 (공정 시작/종료 입력 준비 정보)
  * GET /work-performances/lines/{workOrderLineId}/performance-status
@@ -61,7 +69,7 @@ export interface WorkOrderPerformanceStatusResponse {
     operNm: string;
     operSeq: number;
     perfId: number | null;
-    requiredMaterials?: ItemOptionResponse[];
+    requiredMaterials?: WorkOrderRequiredMaterialResponse[];
 }
 
 /** @deprecated 설비 스캔 방식 제거 - WorkOrderPerformanceStatusResponse 를 사용 */
@@ -134,7 +142,7 @@ export interface FinishReadyLineResponse {
     /** 최종공정명 */
     operNm: string;
     /** 이 공정에 정의된 산출(OUT) 자재 목록 - 입력 화면이 그대로 입력폼으로 씀 */
-    requiredMaterials: ItemOptionResponse[];
+    requiredMaterials: WorkOrderRequiredMaterialResponse[];
     /** 대기 시작 시각 (직전 자재공정이 끝난 시각, 자재공정이 이 하나뿐이면 null) */
     waitingSince: string | null;
     /** 작업지시 담당자 ID */
