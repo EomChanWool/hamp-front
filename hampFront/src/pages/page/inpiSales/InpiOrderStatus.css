@@ -1,0 +1,163 @@
+/* ══════════════════════════════════════════
+   인피 수주현황 (도표) - fos* 접두어로 이 페이지에만 적용
+══════════════════════════════════════════ */
+
+.fosPage {
+    --fos-s1: #257de0;
+    --fos-s2: #f47230;
+    --fos-s3: #00b894;
+    --fos-s-off: #c2c2c2;
+    --fos-crit: #dc3c3d;
+    --fos-axis: #c2c2c2;
+}
+
+[data-theme="dark"] .fosPage,
+.fosPage[data-theme="dark"] {
+    --fos-s1: #338ced;
+    --fos-s2: #e76624;
+    --fos-s3: #00a888;
+    --fos-s-off: #5a5a5a;
+    --fos-crit: #dc3c3d;
+    --fos-axis: #474747;
+}
+
+/* 기준일 */
+.fosAsOf {
+    margin: -6px 0 0;
+    font-size: 13px;
+    color: var(--text-muted, #64748b);
+}
+
+/* 패널 상단 설명 + 범례 */
+.fosPanelHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.fosPanelDesc {
+    font-size: 13px;
+    color: var(--text-muted, #64748b);
+}
+.fosLegend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--text-muted, #64748b);
+}
+.fosLegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.fosLegend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+/* 2열 그리드 (단계별 / 납기별) */
+.fosChartGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+}
+.fosChartGrid > * {
+    min-width: 0;
+}
+
+/* 차트 */
+.fosChartBox {
+    position: relative;
+}
+.fosChartBox svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+.fosChartBox text {
+    font-family: inherit;
+}
+.fosTick {
+    fill: var(--text-muted, #64748b);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.fosDLabel {
+    fill: var(--text-heading, #0f172a);
+    font-size: 12.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.fosCLabel {
+    fill: var(--text-body, #1e293b);
+    font-size: 13px;
+}
+.fosBaseline {
+    stroke: var(--fos-axis);
+    stroke-width: 1;
+}
+.fosHit {
+    fill: transparent;
+}
+.fosMarkGroup:hover .fosMark {
+    filter: brightness(1.08);
+}
+.fosChartNote {
+    margin: 12px 0 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text-muted, #64748b);
+}
+
+/* 툴팁 */
+.fosTip {
+    position: absolute;
+    z-index: 5;
+    min-width: 170px;
+    padding: 10px 12px;
+    pointer-events: none;
+    background: var(--bg-card, #fff);
+    border: 1px solid var(--border, #ebecee);
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--text-body, #1e293b);
+}
+.fosTip b {
+    color: var(--text-heading, #0f172a);
+}
+.fosTipRow {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    font-variant-numeric: tabular-nums;
+}
+.fosTipRow i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 2px;
+}
+
+/* 납기 지남 KPI 강조 (opKpi 위에 덮어쓰기) */
+.opKpi.fosKpiAlert .opKpi__label {
+    color: var(--fos-crit);
+    font-weight: 600;
+}
+.opKpi.fosKpiAlert .opKpi__icon {
+    color: var(--fos-crit);
+}
+
+@media (max-width: 1000px) {
+    .fosChartGrid {
+        grid-template-columns: 1fr;
+    }
+}
