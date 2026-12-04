@@ -14,6 +14,12 @@
   --fd-warn-fg: #9a6410;
   --fd-info-bg: #e9f0fa;
   --fd-info-fg: #2a5da8;
+  --fd-ordered: #a9c9f2;
+  --fd-over: #d9475a;
+  --fd-good-bg: #e8f6ef;
+  --fd-good-fg: #1b7a52;
+  --fd-danger-bg: var(--dl-danger-soft, #fbe9eb);
+  --fd-danger-fg: var(--dl-danger, #c0293d);
 }
 
 [data-theme="dark"] .fdScope,
@@ -28,6 +34,10 @@
   --fd-warn-fg: #e9b95b;
   --fd-info-bg: rgba(74, 134, 217, 0.14);
   --fd-info-fg: #7fadea;
+  --fd-ordered: #2c4a73;
+  --fd-over: #f06a7a;
+  --fd-good-bg: rgba(52, 199, 135, 0.15);
+  --fd-good-fg: #6ee7b7;
 }
 
 /* ---------- 공통 ---------- */
@@ -534,6 +544,96 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 납품 목록 — 상태 필터 / 행 처리 버튼 / 반려 사유 */
+.fdPanelHead--top {
+  margin: -8px 0 0;
+}
+
+.fdStatusTabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fdStatusTab {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card, #fff);
+  color: var(--text-body);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fdStatusTab b {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdStatusTab:hover {
+  background: var(--bg-subtle);
+}
+
+.fdStatusTab[aria-pressed='true'] {
+  border-color: var(--text-heading);
+  background: var(--text-heading);
+  color: var(--bg-card, #fff);
+}
+
+.fdRowActs {
+  display: inline-flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.miniButton.fdRejectMini {
+  background: transparent;
+  border-color: var(--fd-danger-bg);
+  color: var(--fd-danger-fg);
+  font-weight: 700;
+}
+
+.miniButton.fdRejectMini:hover {
+  background: var(--fd-danger-bg);
+}
+
+.fdCancelLine {
+  display: block;
+  max-width: 200px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  color: var(--text-muted);
+}
+
+.fdRejectLine {
+  display: block;
+  max-width: 200px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  color: var(--fd-danger-fg);
+}
+
+.fdQtyCell {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.fdWarnText {
+  color: var(--fd-warn-fg);
+  font-weight: 600;
+}
+
+.fdOverText {
+  color: var(--fd-over);
+  font-weight: 600;
+}
+
 /* 강제 마감 버튼 (공용 miniButton / primaryButton 에 경고색만 덮어씀) */
 .miniButton.fdWarnMini,
 .primaryButton.fdWarnButton {
@@ -602,6 +702,48 @@
 
 .fdNote--warn { background: var(--fd-warn-bg); color: var(--fd-warn-fg); }
 .fdNote--info { background: var(--fd-info-bg); color: var(--fd-info-fg); }
+.fdNote--good { background: var(--fd-good-bg); color: var(--fd-good-fg); }
+.fdNote--danger { background: var(--fd-danger-bg); color: var(--fd-danger-fg); }
+.fdNote--muted { background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border); }
+
+.fdNote b {
+  color: inherit;
+}
+
+/* 확인 다이얼로그 (확인 / 확인 취소 / 삭제) — 공용 detailModal 폭만 좁힘 */
+.detailModal.fdModal--narrow {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.fdDialogDesc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-body);
+}
+
+/* 상세 모달 수정 영역 */
+fieldset.fdEditBox {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.fdEditBox:disabled {
+  opacity: 0.55;
+}
+
+.fdSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 
 .fdTwoCol {
   display: grid;

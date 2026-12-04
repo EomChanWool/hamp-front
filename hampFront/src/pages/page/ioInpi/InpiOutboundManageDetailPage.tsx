@@ -515,7 +515,6 @@ export function InpiOutboundManageDetailPage() {
               <div className="formCardHead">
                 <div>
                   <h2 className="formCardTitle">수주</h2>
-                  <p className="formCardDesc">수주는 바꿀 수 없습니다. 다른 수주면 지시서를 새로 등록합니다.</p>
                 </div>
               </div>
 
@@ -695,10 +694,6 @@ export function InpiOutboundManageDetailPage() {
               <div className="formCardHead">
                 <div>
                   <h2 className="formCardTitle">출고 정보</h2>
-                  <p className="formCardDesc">
-                    담당자는 지시서에 인쇄되는 사람입니다(선택). 실제 출고자는 PC에서 출고 확인을 누른 사람으로
-                    기록됩니다. 출고 예정일을 바꿔도 지시서 번호는 처음 예정일 그대로입니다.
-                  </p>
                 </div>
               </div>
               <div className="formGrid">
