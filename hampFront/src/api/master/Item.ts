@@ -137,7 +137,10 @@ export interface ItemCreateRequest {
   category?: ItemCategory | null;   // 품목 구분 (0: 원료, 1: 반제품, 2: 완제품)
   itemNm?: string | null;
   unit?: string | null;
-  standard?: string | null;
+  /** 규격(수량, 0 이상 정수 - 단위는 unit 기준) */
+  standard?: number | null;
+  /** 박스(포장) 1개당 수량 (1 이상 정수) - 포장구역 산출 입력 시 박스 수 기본값 계산에 사용 */
+  packageUnitQty?: number | null;
   /** 단독생산 전용 여부 (미입력 시 서버에서 0 처리) */
   soleProductionYn?: SoleProductionYn | null;
   routings?: ItemRoutingRequest[] | null;
@@ -149,7 +152,10 @@ export interface ItemUpdateRequest {
   category?: ItemCategory | null;   // 품목 구분 (0: 원료, 1: 반제품, 2: 완제품)
   itemNm?: string | null;
   unit?: string | null;
-  standard?: string | null;
+  /** 규격(수량, 0 이상 정수 - 단위는 unit 기준) */
+  standard?: number | null;
+  /** 박스(포장) 1개당 수량 (1 이상 정수) - 포장구역 산출 입력 시 박스 수 기본값 계산에 사용 */
+  packageUnitQty?: number | null;
   /** 단독생산 전용 여부 (미입력 시 서버에서 0 처리) */
   soleProductionYn?: SoleProductionYn | null;
   routings?: ItemRoutingRequest[] | null;
@@ -166,7 +172,10 @@ export interface ItemResponse {
   category: ItemCategory;
   itemNm: string;
   unit: string;
-  standard: string;
+  /** 규격(수량, 단위는 unit 기준) */
+  standard: number | null;
+  /** 박스(포장) 1개당 수량 */
+  packageUnitQty: number | null;
   useYn: string;
   /** 단독생산 전용 여부 (0: 아니오, 1: 예) */
   soleProductionYn: SoleProductionYn;
@@ -181,7 +190,10 @@ export interface ItemDetailResponse {
   category: ItemCategory;
   itemNm: string;
   unit: string;
-  standard: string;
+  /** 규격(수량, 단위는 unit 기준) */
+  standard: number | null;
+  /** 박스(포장) 1개당 수량 */
+  packageUnitQty: number | null;
   useYn: string;
   /** 단독생산 전용 여부 (0: 아니오, 1: 예) */
   soleProductionYn: SoleProductionYn;
@@ -231,7 +243,7 @@ export const ItemApi = {
     category?: ItemCategory;
     itemNm?: string;
     unit?: string;
-    standard?: string;
+    standard?: number;
     useYn?: string;
     [key: string]: any; // page, size, sort 등 pageable 파라미터
   }): Promise<ApiResponsePageItemResponse> => {
