@@ -1,5 +1,6 @@
 import { apiClient } from '@/api/apiClient';
 import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
+import type { FiberDeliveryType } from '@/api/sales/FiberDelivery';
 
 
 // ── 섬유 임가공 수주 상태 ─────────────────────────────────────────────────────
@@ -517,28 +518,28 @@ export interface FiberSalesOrderPerformanceMonthly {
     completionRate: number | null;
 }
 
-/**
- * 거래처별 실적 (performance)
- * ⚠️ Swagger 상 필드가 overview 의 Partner 와 동일하게 나옴 (설명은 "수주 금액 큰 순").
- *    springdoc 이 같은 이름의 내부 클래스(Partner)를 하나로 합쳐 보여주는 경우가 있어,
- *    실제 응답 필드는 백엔드에 확인 필요. 확인 전까지 Swagger 기준으로 정의.
- */
+/** 섬유 수주실적 수주 결과 구분 */
+export type FiberSalesOrderPerformanceResult = 'COMPLETED' | 'IN_PROGRESS' | 'CANCELLED';
+
+/** 거래처별 실적 (performance, 수주 금액 큰 순) */
 export interface FiberSalesOrderPerformancePartner {
     /** 거래처 코드 */
     bpCode: string;
     /** 거래처명 */
     bpNm: string;
-    /** 진행 중 수주 수 */
-    openCount: number;
-    /** 그중 납기 지난 수 */
-    overdueCount: number;
-    [key: string]: any;
+    /** 수주 금액(원, 취소 제외) */
+    orderedAmount: number;
+    /** 수주 수 (취소 제외) */
+    orderedCount: number;
+    /** 완료 금액(원) */
+    completedAmount: number;
+    /** 완료 수 */
+    completedCount: number;
+    /** 완료율(%), 수주 금액이 0이면 null */
+    completionRate: number | null;
 }
 
-/**
- * 수주별 목록 아이템 (performance, 수주일 순, 취소 포함)
- * ⚠️ Swagger 상 overview 의 Order 와 동일하게 나옴 - 실제 응답 필드 백엔드 확인 필요.
- */
+/** 수주별 목록 아이템 (performance, 수주일 순, 도표 툴팁용, 취소 포함) */
 export interface FiberSalesOrderPerformanceOrder {
     /** 섬유 수주번호 */
     orderCode: string;
@@ -550,13 +551,14 @@ export interface FiberSalesOrderPerformanceOrder {
     orderDate: string;
     /** 납기 */
     dueDate: string | null;
-    /** 단계 */
-    stage: string;
-    /** 납기 구분 */
-    due: FiberSalesOrderDueBucket | string;
-    /** 납기까지 남은 일수 (지났으면 음수, 납기 없으면 null) */
-    daysToDue: number | null;
-    [key: string]: any;
+    /** 약정 가공비(원) */
+    processingFee: number;
+    /** 수주 결과 (COMPLETED / IN_PROGRESS / CANCELLED) */
+    result: FiberSalesOrderPerformanceResult | string;
+    /** 납품 구분 (NORMAL / FORCED, 미완료/취소는 null) */
+    deliveryType: FiberDeliveryType | string | null;
+    /** 납품완료일 (미완료/취소는 null) */
+    deliveryDate: string | null;
 }
 
 /** 섬유 수주실적 집계 응답 */
