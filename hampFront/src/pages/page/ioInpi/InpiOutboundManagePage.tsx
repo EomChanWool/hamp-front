@@ -576,20 +576,11 @@ export function InpiOutboundManagePage() {
               </div>
             )
           })}
-          <p className="fwo-hint" style={{ margin: '8px 0 0' }}>
-            현장에서 지시서 바코드를 찍고 포대 라벨을 하나씩 찍는 중입니다. 다 찍고 지시서를 다시 찍으면 아래 출고 확인
-            대기로 내려갑니다. ({LIVE_POLL_MS / 1000}초마다 새로 읽습니다)
-          </p>
         </section>
       )}
 
       {/* 출고 확인 대기 */}
       <Panel title={`출고 확인 대기 (${scanned.length}건)`}>
-        <p className="fwo-hint">
-          현장 검수를 마친 건입니다(포대를 모두 찍고 지시서를 다시 찍음). 아직 재고는 그대로입니다. 실제로 나간 건을
-          체크하고 <b>출고 확인</b>을 누르면 그때 제품 재고가 빠지고 출고 완료가 됩니다. 출고일시는 검수 마감 시각으로,
-          출고자는 확인을 누른 사람으로 남습니다.
-        </p>
         <div className="fwo-tableWrap">
           <table className="fwo-table fsh-scanTable">
             <thead>
