@@ -1,49 +1,155 @@
 /* =========================================================================
    인피 재고현황 / 재고관리 전용 (fstk- 접두사)
-   - 카드 · 드롭다운 · 차트는 Seed.css 클래스를 그대로 재사용
+   - 리스트 · 차트는 Seed.css 클래스를 그대로 재사용
    ========================================================================= */
 
-/* ── 재고현황: 전체 재고 KPI ── */
-.inventorySummaryCard__badgeIcon.total {
+/* =========================================================================
+   재고현황: 요약 카드 (정보 표시 전용)
+   ========================================================================= */
+.inpiKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.inpiKpiCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px 24px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--bg-card, #ffffff);
+}
+
+.inpiKpiCard__icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+
+.inpiKpiCard__icon.total {
   background: #e0e7ff;
   color: #4338ca;
 }
 
-[data-theme="dark"] .inventorySummaryCard__badgeIcon.total {
+.inpiKpiCard__icon.raw {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.inpiKpiCard__icon.finished {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+[data-theme="dark"] .inpiKpiCard__icon.total {
   background: rgba(99, 102, 241, 0.18);
   color: #a5b4fc;
 }
 
-.inventorySummaryCard .inventorySummaryCard__meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  padding-left: 24px;
-  border-left: 1px solid var(--border, #e2e8f0);
+[data-theme="dark"] .inpiKpiCard__icon.raw {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
 }
 
-.inventorySummaryCard .inventorySummaryCard__meta > span {
-  display: block;
-  margin: 0;
+[data-theme="dark"] .inpiKpiCard__icon.finished {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+}
+
+.inpiKpiCard__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inpiKpiCard__label {
   font-size: 13px;
+  font-weight: 500;
+  color: var(--text-body, #475569);
+}
+
+.inpiKpiCard__value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #0f172a);
   white-space: nowrap;
+}
+
+.inpiKpiCard__value small {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted, #64748b);
+}
+
+.inpiKpiCard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted, #64748b);
 }
 
-.inventorySummaryCard .inventorySummaryCard__meta > span:first-child {
-  font-size: 15px;
+.inpiKpiCard__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.inpiKpiCard__delta b {
   font-weight: 700;
-  color: var(--text-heading, #0f172a);
+}
+
+.inpiKpiCard__delta.in {
+  color: #1b7a52;
+}
+
+.inpiKpiCard__delta.out {
+  color: #c0293d;
+}
+
+[data-theme="dark"] .inpiKpiCard__delta.in {
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .inpiKpiCard__delta.out {
+  color: #f87171;
 }
 
 @container content (max-width: 1100px) {
-  .inventorySummaryCard .inventorySummaryCard__meta {
-    align-items: flex-start;
-    padding: 16px 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--border, #e2e8f0);
+  .inpiKpiCard {
+    gap: 12px;
+    padding: 16px 18px;
+  }
+
+  .inpiKpiCard__icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .inpiKpiCard__value {
+    font-size: 24px;
+  }
+}
+
+@container content (max-width: 720px) {
+  .inpiKpiGrid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -56,6 +162,267 @@
 .fstk-chart--loading {
   opacity: 0.55;
   transition: opacity 0.15s ease;
+}
+
+/* =========================================================================
+   재고현황: 좌우 분할 (품목 리스트 + 구분 탭 | 선택 품목 추이)
+   - 두 패널 본문 높이를 --inpi-pane-h 하나로 맞춤
+   - Seed.css 클래스는 .inpiSplit 안에서만 덮어씀
+   ========================================================================= */
+.inpiSplit {
+  /* --inpi-pane-h: 560px; */
+  display: grid;
+  grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.inpiSplit__pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inpiSplit__pane > .panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.inpiSplit__pane > .panel > :last-child {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 두 패널의 제목줄 높이를 맞춤 (좌측은 탭이 들어 있음) */
+.inpiTitleRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inpiTitleRow::before {
+  content: "";
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--primary);
+  margin-top: 2px;
+}
+
+/* ── 좌측: 품목 리스트 ── */
+.inpiSplit .inpiList {
+  height: var(--inpi-pane-h);
+  gap: 12px;
+}
+
+.inpiSplit .inpiList .seedCaption {
+  flex: none;
+}
+
+.inpiSplit .inpiList .seedItemGroups {
+  flex: 1;
+  min-height: 0;
+  gap: 20px;
+  scrollbar-gutter: stable;
+}
+
+/* 스크롤해도 구분 헤더가 상단에 붙어 있게 */
+.inpiSplit .inpiList .seedItemGroup__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 8px;
+  padding: 4px 0;
+  background: var(--bg-card, #ffffff);
+}
+
+[data-theme="dark"] .inpiSplit .inpiList .seedItemGroup__head {
+  background: var(--bg-card, #1e293b);
+}
+
+.inpiSplit .inpiList .seedItemList {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+/* 카드 → 한 줄 행: [아이콘 이름/코드 ✓] ........ [재고/시간] */
+.inpiSplit .inpiList .seedItemRow {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+
+.inpiSplit .inpiList .seedItemRow__top {
+  flex: 1;
+  min-width: 0;
+}
+
+.inpiSplit .inpiList .seedItemRow__bottom {
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.inpiSplit .inpiList .seedItemRow__stockValue {
+  font-size: 18px;
+}
+
+/* ── 우측: 선택 품목 상세 + 차트 ── */
+.inpiDetail {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.inpiDetail__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.inpiDetail__summary {
+  min-width: 0;
+}
+
+.inpiDetail__name {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: var(--text-heading, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inpiDetail__code {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.inpiDetail__stock {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.inpiDetail__stockValue {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #0f172a);
+}
+
+.inpiDetail__stockUnit {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+.inpiDetail__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* 차트: 남는 높이를 전부 채움 (Seed.css 의 220px 고정 해제) */
+.inpiDetail .seedChartWrapper {
+  flex: 1 1 0;
+  min-height: 240px;
+}
+
+.inpiDetail .seedChartArea {
+  height: auto;
+  min-height: 0;
+}
+
+/* 막대 색은 선택한 품목의 구분 색을 따라감 */
+.inpiDetail.raw .seedChartBar,
+.inpiDetail.raw .seedChartTooltip__colorBox {
+  background: #2563eb;
+}
+
+.inpiDetail.finished .seedChartBar,
+.inpiDetail.finished .seedChartTooltip__colorBox {
+  background: #16a34a;
+}
+
+[data-theme="dark"] .inpiDetail.raw .seedChartBar,
+[data-theme="dark"] .inpiDetail.raw .seedChartTooltip__colorBox {
+  background: #60a5fa;
+}
+
+[data-theme="dark"] .inpiDetail.finished .seedChartBar,
+[data-theme="dark"] .inpiDetail.finished .seedChartTooltip__colorBox {
+  background: #4ade80;
+}
+
+[data-theme="dark"] .inpiDetail__head {
+  border-bottom-color: #3a3e49;
+}
+
+/* ── 반응형 ── */
+@container content (max-width: 1100px) {
+  .inpiSplit {
+    grid-template-columns: 1fr;
+  }
+
+  /* 상하 배치: 추이를 위로, 리스트는 내부 스크롤 */
+  .inpiSplit__pane--detail {
+    order: -1;
+  }
+
+  .inpiSplit .inpiList {
+    height: 360px;
+  }
+
+  .inpiDetail {
+    height: auto;
+  }
+
+  .inpiDetail .seedChartWrapper {
+    flex: none;
+    height: 280px;
+  }
+}
+
+@container content (max-width: 720px) {
+  .inpiDetail__head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .inpiDetail__stockValue {
+    font-size: 26px;
+  }
+
+  .inpiDetail .seedChartWrapper {
+    height: 240px;
+  }
 }
 
 /* ── 재고관리: 목록 ── */
@@ -250,7 +617,9 @@ legend.fstk-label {
   background: var(--bg-subtle, #f3f4f5);
   border: 1px solid var(--border, #e2e8f0);
   border-radius: 10px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .fstk-input:focus {
@@ -296,31 +665,125 @@ legend.fstk-label {
 .fstk-seg {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
-.fstk-seg label {
+.fstk-seg__item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 14px;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: var(--bg-subtle, #f3f4f5);
-  font-weight: 600;
-  color: var(--text-body, #1e293b);
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--bg-card, #ffffff);
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.fstk-seg label.is-checked {
-  border-color: var(--primary, #57d3a1);
-  background: color-mix(in srgb, var(--primary, #57d3a1) 14%, transparent);
+.fstk-seg__item:hover {
+  border-color: var(--text-muted, #94a3b8);
+}
+
+.fstk-seg__item input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fstk-seg__item:has(input:focus-visible) {
+  outline: 2px solid var(--primary, #57d3a1);
+  outline-offset: 2px;
+}
+
+.fstk-seg__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-muted, #64748b);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.fstk-seg__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fstk-seg__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fstk-seg__text b {
+  font-size: 14px;
+  font-weight: 700;
   color: var(--text-heading, #0f172a);
 }
 
-.fstk-seg input {
-  accent-color: var(--primary, #57d3a1);
+.fstk-seg__text small {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+/* 라디오 표시 점 */
+.fstk-seg__dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  border: 2px solid var(--border, #cbd5e1);
+  border-radius: 50%;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+/* 선택: 증가(초록) */
+.fstk-seg__item.is-in.is-checked {
+  border-color: #1b7a52;
+  background: color-mix(in srgb, #1b7a52 8%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, #1b7a52 14%, transparent);
+}
+
+.fstk-seg__item.is-in.is-checked .fstk-seg__icon {
+  background: #1b7a52;
+  color: #ffffff;
+}
+
+.fstk-seg__item.is-in.is-checked .fstk-seg__dot {
+  border-color: #1b7a52;
+  background: #1b7a52;
+  box-shadow: inset 0 0 0 3px var(--bg-card, #ffffff);
+}
+
+/* 선택: 감소(빨강) */
+.fstk-seg__item.is-out.is-checked {
+  border-color: #c0293d;
+  background: color-mix(in srgb, #c0293d 7%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, #c0293d 14%, transparent);
+}
+
+.fstk-seg__item.is-out.is-checked .fstk-seg__icon {
+  background: #c0293d;
+  color: #ffffff;
+}
+
+.fstk-seg__item.is-out.is-checked .fstk-seg__dot {
+  border-color: #c0293d;
+  background: #c0293d;
+  box-shadow: inset 0 0 0 3px var(--bg-card, #ffffff);
 }
 
 /* 현재 → 조정 후 미리보기 */

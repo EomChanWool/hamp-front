@@ -1,14 +1,12 @@
-import { useState, useEffect, useMemo, useRef, useId, type KeyboardEvent } from "react";
+import { useState, useEffect, useMemo, type ReactNode } from "react";
 import {
   CubeIcon,
   ArchiveBoxIcon,
   Squares2X2Icon,
   ArrowUpIcon,
   ArrowDownIcon,
-  ChevronDownIcon,
   CheckIcon,
 } from "@heroicons/react/24/solid";
-import { KpiGrid, type KpiItem } from "@components/kpi/KpiGrid";
 import { Panel } from "@components/card/Panel";
 import { formatDateTime } from "@/utils/common";
 import {
@@ -18,7 +16,7 @@ import {
   type FiberStockSummaryResponse,
   type FiberStockTrendPeriod,
 } from "@/api/inpi/FiberStock";
-// 카드/드롭다운/차트 스타일은 씨드 재고현황과 같은 클래스를 재사용
+// 리스트/차트 스타일은 씨드 재고현황과 같은 클래스를 재사용
 import "@pages/page/seed/Seed.css";
 import "@pages/page/inpi/InpiStock.css";
 import "@/App.css";
@@ -26,6 +24,7 @@ import "@/App.css";
 type FiberCategory = "원물" | "생산품";
 type CategoryTab = "전체" | FiberCategory;
 type TrendTab = "월별" | "분기별" | "연도별";
+type KpiTone = "total" | "raw" | "finished";
 
 interface FiberStockRow {
   itemCode: string;
@@ -36,6 +35,11 @@ interface FiberStockRow {
   updateTime: string;
 }
 
+interface ItemGroup {
+  label: FiberCategory;
+  items: FiberStockRow[];
+}
+
 // 백엔드 category 코드 → 화면 구분 (인피는 0: 원물, 2: 생산품만 내려옴)
 const CATEGORY_CODE_MAP: Record<number, FiberCategory | undefined> = {
   0: "원물",
@@ -43,6 +47,8 @@ const CATEGORY_CODE_MAP: Record<number, FiberCategory | undefined> = {
 };
 
 const CATEGORY_ORDER: FiberCategory[] = ["원물", "생산품"];
+const CATEGORY_TABS: CategoryTab[] = ["전체", "원물", "생산품"];
+const TREND_TABS: TrendTab[] = ["월별", "분기별", "연도별"];
 
 // 구분 → CSS modifier 클래스 (Seed.css 의 raw / finished 색 재사용)
 const CATEGORY_CLASS_MAP: Record<FiberCategory, "raw" | "finished"> = {
@@ -60,8 +66,6 @@ const TREND_PERIOD_MAP: Record<TrendTab, FiberStockTrendPeriod> = {
   분기별: "quarter",
   연도별: "year",
 };
-
-const TOTAL_KPI_LABEL = "전체 재고";
 
 // 인피 수량은 소수 둘째 자리까지 사용
 const formatQty = (n: number | null | undefined) =>
@@ -113,179 +117,31 @@ function formatPeriodLabel(periodStart: string, period: FiberStockTrendPeriod) {
 }
 
 /* =========================================================================
-   품목 선택 드롭다운 (씨드 재고현황과 동일한 동작)
-   - 키보드: ↑ ↓ Home End Enter Space Esc Tab
+   요약 카드 (클릭 기능 없음)
    ========================================================================= */
-interface ItemSelectGroup {
-  label: FiberCategory;
-  items: FiberStockRow[];
-}
-
-interface ItemSelectProps {
-  groups: ItemSelectGroup[];
+interface StockKpiCardProps {
+  tone: KpiTone;
+  icon: typeof CubeIcon;
+  label: string;
   value: string;
-  onChange: (itemCode: string) => void;
-  disabled?: boolean;
+  meta: ReactNode;
 }
 
-function ItemSelect({ groups, value, onChange, disabled = false }: ItemSelectProps) {
-  const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const listId = useId();
-
-  const flatItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
-  const selected = flatItems.find((item) => item.itemCode === value);
-
-  const groupOffsets = useMemo(() => {
-    let offset = 0;
-    return groups.map((g) => {
-      const start = offset;
-      offset += g.items.length;
-      return start;
-    });
-  }, [groups]);
-
-  const optionId = (index: number) => `${listId}-option-${index}`;
-
-  const openList = () => {
-    if (disabled || flatItems.length === 0) return;
-    setActiveIndex(Math.max(flatItems.findIndex((item) => item.itemCode === value), 0));
-    setOpen(true);
-  };
-
-  const selectIndex = (index: number) => {
-    const item = flatItems[index];
-    if (item) onChange(item.itemCode);
-    setOpen(false);
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const handleMouseDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handleMouseDown);
-    return () => document.removeEventListener("mousedown", handleMouseDown);
-  }, [open]);
-
-  useEffect(() => {
-    if (disabled) setOpen(false);
-  }, [disabled]);
-
-  useEffect(() => {
-    if (!open) return;
-    listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [open, activeIndex]);
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const lastIndex = flatItems.length - 1;
-
-    switch (e.key) {
-      case "ArrowDown":
-        e.preventDefault();
-        if (!open) openList();
-        else setActiveIndex((prev) => Math.min(prev + 1, lastIndex));
-        break;
-      case "ArrowUp":
-        e.preventDefault();
-        if (!open) openList();
-        else setActiveIndex((prev) => Math.max(prev - 1, 0));
-        break;
-      case "Home":
-        if (open) {
-          e.preventDefault();
-          setActiveIndex(0);
-        }
-        break;
-      case "End":
-        if (open) {
-          e.preventDefault();
-          setActiveIndex(lastIndex);
-        }
-        break;
-      case "Enter":
-      case " ":
-        e.preventDefault();
-        if (open) selectIndex(activeIndex);
-        else openList();
-        break;
-      case "Escape":
-        if (open) {
-          e.preventDefault();
-          setOpen(false);
-        }
-        break;
-      case "Tab":
-        setOpen(false);
-        break;
-      default:
-        break;
-    }
-  };
-
+function StockKpiCard({ tone, icon: Icon, label, value, meta }: StockKpiCardProps) {
   return (
-    <div className={`seedDropdown${open ? " is-open" : ""}`} ref={rootRef}>
-      <button
-        type="button"
-        role="combobox"
-        className="seedDropdown__trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-activedescendant={open ? optionId(activeIndex) : undefined}
-        aria-label="재고 추이를 조회할 품목 선택"
-        disabled={disabled}
-        onClick={() => (open ? setOpen(false) : openList())}
-        onKeyDown={handleKeyDown}
-      >
-        <span className="seedDropdown__value">
-          {selected ? `${selected.itemName} (${selected.itemCode})` : "품목 없음"}
-        </span>
-        <ChevronDownIcon className="seedDropdown__chevron" width={16} height={16} aria-hidden />
-      </button>
-
-      {open && (
-        <div
-          id={listId}
-          ref={listRef}
-          role="listbox"
-          className="seedDropdown__menu"
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {groups.map((group, groupIndex) => (
-            <div key={group.label} role="group" aria-label={group.label} className="seedDropdown__group">
-              <div className="seedDropdown__groupLabel" aria-hidden>
-                {group.label}
-              </div>
-              {group.items.map((item, itemIndex) => {
-                const flatIndex = groupOffsets[groupIndex] + itemIndex;
-                const isSelected = item.itemCode === value;
-                const isActive = flatIndex === activeIndex;
-
-                return (
-                  <div
-                    key={item.itemCode}
-                    id={optionId(flatIndex)}
-                    role="option"
-                    aria-selected={isSelected}
-                    data-active={isActive}
-                    className={`seedDropdown__option${isSelected ? " selected" : ""}${isActive ? " active" : ""}`}
-                    onMouseEnter={() => setActiveIndex(flatIndex)}
-                    onClick={() => selectIndex(flatIndex)}
-                  >
-                    <span className="seedDropdown__optionName">{item.itemName}</span>
-                    <span className="seedDropdown__optionCode">{item.itemCode}</span>
-                    {isSelected && <CheckIcon className="seedDropdown__check" width={14} height={14} aria-hidden />}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+    <article className="inpiKpiCard">
+      <div className={`inpiKpiCard__icon ${tone}`} aria-hidden="true">
+        <Icon width={22} height={22} />
+      </div>
+      <div className="inpiKpiCard__body">
+        <div className="inpiKpiCard__label">{label}</div>
+        <div className="inpiKpiCard__value">
+          <span>{value}</span>
+          <small>kg</small>
         </div>
-      )}
-    </div>
+        <div className="inpiKpiCard__meta">{meta}</div>
+      </div>
+    </article>
   );
 }
 
@@ -363,7 +219,7 @@ export function InpiInventoryStatusPage() {
     [displayedItems, selectedCode],
   );
 
-  const itemSelectGroups = useMemo<ItemSelectGroup[]>(
+  const itemGroups = useMemo<ItemGroup[]>(
     () =>
       CATEGORY_ORDER.map((label) => ({
         label,
@@ -427,7 +283,7 @@ export function InpiInventoryStatusPage() {
     return Array.from({ length: tickCount }, (_, i) => cleanFloat(step * (i + 1)));
   }, [yAxisScale]);
 
-  // ── KPI ────────────────────────────────────────────────────────────────
+  // ── 요약 카드 ──────────────────────────────────────────────────────────
   const categoryCount = (category: FiberCategory) => items.filter((item) => item.category === category).length;
 
   const getCategorySummary = (catCode: number) => {
@@ -439,288 +295,260 @@ export function InpiInventoryStatusPage() {
     };
   };
 
-  const renderTotalCard = () => (
-    <div className="inventorySummaryCard">
-      <div>
-        <div className="inventorySummaryCard__badge">
-          <div className="inventorySummaryCard__badgeIcon total">
-            <Squares2X2Icon width={14} height={14} />
-          </div>
-          <span className="inventorySummaryCard__header">{TOTAL_KPI_LABEL} (원물 + 생산품)</span>
-        </div>
-        <div className="inventorySummaryCard__valueArea">
-          <span>{formatQty(summaryData?.grandTotalQty)}</span>
-          <span className="inventorySummaryCard__unit">kg</span>
-        </div>
-      </div>
-      <div className="inventorySummaryCard__meta">
-        <span>품목 {items.length}개</span>
-        <span>
-          원물 {categoryCount("원물")} · 생산품 {categoryCount("생산품")}
-        </span>
-      </div>
-    </div>
-  );
-
   const renderCategoryCard = (category: FiberCategory, catCode: number) => {
     const summary = getCategorySummary(catCode);
-    const cls = CATEGORY_CLASS_MAP[category];
-    const Icon = CATEGORY_ICON_MAP[category];
 
     return (
-      <div className="inventorySummaryCard">
-        <div>
-          <div className="inventorySummaryCard__badge">
-            <div className={`inventorySummaryCard__badgeIcon ${cls}`}>
-              <Icon width={14} height={14} />
-            </div>
-            <span className="inventorySummaryCard__header">{category} 재고</span>
-          </div>
-          <div className="inventorySummaryCard__valueArea">
-            <span>{summary.currentQty}</span>
-            <span className="inventorySummaryCard__unit">kg</span>
-          </div>
-        </div>
-        <div className="inventorySummaryCard__stats">
-          <div className="inventorySummaryCard__statChip in">
-            <div className="inventorySummaryCard__statIcon in">
-              <ArrowUpIcon width={12} height={12} />
-            </div>
-            <div className="inventorySummaryCard__statText">
-              <span className="inventorySummaryCard__statLabel">금일 증가</span>
-              <span className="inventorySummaryCard__statValue in">{summary.todayIncrease}</span>
-            </div>
-          </div>
-          <div className="inventorySummaryCard__statChip out">
-            <div className="inventorySummaryCard__statIcon out">
-              <ArrowDownIcon width={12} height={12} />
-            </div>
-            <div className="inventorySummaryCard__statText">
-              <span className="inventorySummaryCard__statLabel">금일 감소</span>
-              <span className="inventorySummaryCard__statValue out">{summary.todayDecrease}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <StockKpiCard
+        tone={CATEGORY_CLASS_MAP[category]}
+        icon={CATEGORY_ICON_MAP[category]}
+        label={`${category} 재고`}
+        value={summary.currentQty}
+        meta={
+          <>
+            <span className="inpiKpiCard__delta in">
+              <ArrowUpIcon width={12} height={12} aria-hidden="true" />
+              금일 증가 <b>{summary.todayIncrease}</b>
+            </span>
+            <span className="inpiKpiCard__delta out">
+              <ArrowDownIcon width={12} height={12} aria-hidden="true" />
+              금일 감소 <b>{summary.todayDecrease}</b>
+            </span>
+          </>
+        }
+      />
     );
   };
 
-  const inpiInventoryKpis: KpiItem[] = [
-    { label: TOTAL_KPI_LABEL, value: "", tone: "muted", render: renderTotalCard },
-    { label: "원물 재고", value: "", tone: "muted", render: () => renderCategoryCard("원물", 0) },
-    { label: "생산품 재고", value: "", tone: "muted", render: () => renderCategoryCard("생산품", 2) },
-  ];
-
-  const currentSelectedLabel = activeTab === "전체" ? TOTAL_KPI_LABEL : `${activeTab} 재고`;
-
   const unitLabel = selectedItem?.unit || "kg";
+  const selectedClass = selectedItem ? CATEGORY_CLASS_MAP[selectedItem.category] : "";
 
   return (
     <section className={`screenStack${loading ? " screenStack--loading" : ""}`}>
-      {/* 전체 / 원물 / 생산품 KPI — 카드를 누르면 아래 목록 구분이 바뀜 */}
-      <KpiGrid
-        kpis={inpiInventoryKpis}
-        selectedLabel={currentSelectedLabel}
-        onCardClick={(kpi) => {
-          if (loading) return;
-          if (kpi.label === TOTAL_KPI_LABEL) setActiveTab("전체");
-          else if (kpi.label.startsWith("원물")) setActiveTab("원물");
-          else if (kpi.label.startsWith("생산품")) setActiveTab("생산품");
-        }}
-      />
+      {/* 요약 카드 — 정보 표시 전용 */}
+      <section className="inpiKpiGrid" aria-label="재고 요약">
+        <StockKpiCard
+          tone="total"
+          icon={Squares2X2Icon}
+          label="전체 재고 (원물 + 생산품)"
+          value={formatQty(summaryData?.grandTotalQty)}
+          meta={
+            <>
+              <span>품목 {items.length}개</span>
+              <span>
+                원물 {categoryCount("원물")} · 생산품 {categoryCount("생산품")}
+              </span>
+            </>
+          }
+        />
+        {renderCategoryCard("원물", 0)}
+        {renderCategoryCard("생산품", 2)}
+      </section>
 
-      {/* 품목별 현재 재고 */}
-      <Panel
-        title={
-          <div className="seedStatusPanel__titleRow">
-            <span>품목별 현재 재고</span>
-            <div className="toggleGroup">
-              {(["전체", "원물", "생산품"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  className={`toggleButton${activeTab === tab ? " isActive" : ""}`}
-                  aria-pressed={activeTab === tab}
-                  onClick={() => setActiveTab(tab)}
-                  disabled={loading}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-          </div>
-        }
-      >
-        <div className="seedStatusPanel">
-          <div className="seedCaption">
-            구분별 재고 많은 순 · 총 {displayedItems.length}개 품목 · 품목을 누르면 아래 추이가 그 품목으로 바뀝니다
-          </div>
-
-          {displayedItems.length > 0 ? (
-            <div className="seedItemGroups">
-              {itemSelectGroups.map((group) => {
-                const cls = CATEGORY_CLASS_MAP[group.label];
-                const Icon = CATEGORY_ICON_MAP[group.label];
-
-                return (
-                  <section key={group.label} className="seedItemGroup" aria-label={`${group.label} 품목`}>
-                    <header className="seedItemGroup__head">
-                      <span className={`seedItemGroup__dot ${cls}`} aria-hidden="true" />
-                      <h3 className="seedItemGroup__title">{group.label}</h3>
-                      <span className="seedItemGroup__count">{group.items.length}</span>
-                    </header>
-
-                    <div className="seedItemList">
-                      {group.items.map((item) => {
-                        const isSelected = selectedItem?.itemCode === item.itemCode;
-                        const isEmpty = item.currentStock === 0;
-
-                        return (
-                          <div
-                            key={item.itemCode}
-                            role="button"
-                            tabIndex={0}
-                            aria-pressed={isSelected}
-                            className={`seedItemRow${isSelected ? " selected" : ""}${isEmpty ? " is-empty" : ""}`}
-                            onClick={() => setSelectedCode(item.itemCode)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                setSelectedCode(item.itemCode);
-                              }
-                            }}
-                          >
-                            <div className="seedItemRow__top">
-                              <div className="seedItemRow__identity">
-                                <div className={`seedItemRow__avatar ${cls}`}>
-                                  <Icon width={14} height={14} />
-                                </div>
-                                <div className="seedItemRow__text">
-                                  <div className="seedItemRow__name">{item.itemName}</div>
-                                  <div className="seedItemRow__code">{item.itemCode}</div>
-                                </div>
-                              </div>
-                              {isSelected && (
-                                <span className="seedItemRow__check" aria-hidden="true">
-                                  <CheckIcon width={12} height={12} />
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="seedItemRow__bottom">
-                              <span className="seedItemRow__stock">
-                                <span className="seedItemRow__stockValue">{formatQty(item.currentStock)}</span>
-                                {item.unit && <span className="seedItemRow__stockUnit">{item.unit}</span>}
-                              </span>
-                              <span className="seedItemRow__time">{item.updateTime}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="fstk-emptyBox">{loading ? "불러오는 중입니다." : "해당 구분에 등록된 품목이 없습니다."}</div>
-          )}
-        </div>
-      </Panel>
-
-      {/* 품목별 재고 추이 */}
-      <Panel title="품목별 재고 추이">
-        <div className="seedTrendPanel">
-          <div className="seedTrendPanel__header">
-            <div className="seedCaption">
-              각 구간 마지막 시점의 재고량 ({unitLabel}
-              {selectedItem ? ` · 현재 ${formatQty(selectedItem.currentStock)} ${unitLabel}` : ""})
-            </div>
-            <div className="seedTrendControls">
-              <ItemSelect
-                groups={itemSelectGroups}
-                value={selectedItem?.itemCode ?? ""}
-                onChange={setSelectedCode}
-                disabled={loading}
-              />
-
-              <div className="toggleGroup">
-                {(["월별", "분기별", "연도별"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    className={`toggleButton${trendTab === tab ? " isActive" : ""}`}
-                    aria-pressed={trendTab === tab}
-                    onClick={() => setTrendTab(tab)}
-                    disabled={loading}
-                  >
-                    {tab}
-                  </button>
-                ))}
+      {/* 좌: 품목 리스트(구분 탭) / 우: 선택 품목 추이 — 본문 높이 동일 */}
+      <div className="inpiSplit">
+        <div className="inpiSplit__pane">
+          <Panel
+            title={
+              <div className="inpiTitleRow">
+                <span>품목별 현재 재고</span>
+                {/* <div className="toggleGroup">
+                  {CATEGORY_TABS.map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      className={`toggleButton${activeTab === tab ? " isActive" : ""}`}
+                      aria-pressed={activeTab === tab}
+                      onClick={() => setActiveTab(tab)}
+                      disabled={loading}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div> */}
               </div>
-            </div>
-          </div>
-
-          <div
-            className={`seedChartWrapper${trendLoading ? " fstk-chart--loading" : ""}`}
-            role="img"
-            aria-label={
-              selectedItem
-                ? `${selectedItem.itemName} 재고 추이: ` +
-                  currentTrendData.map((d) => `${d.label} ${formatQty(d.value)}${unitLabel}`).join(", ")
-                : "재고 추이 없음"
             }
           >
-            <div className="seedChartYAxis" aria-hidden="true">
-              {yAxisLabels.map((lbl, i) => (
-                <span key={`${lbl}-${i}`}>{lbl}</span>
-              ))}
-            </div>
+            <div className="seedStatusPanel inpiList">
+              <div className="seedCaption">총 {displayedItems.length}개 품목 · 선택하면 추이가 바뀝니다</div>
 
-            <div className="seedChartArea" aria-hidden="true">
-              {gridlineValues.map((val, i) => (
-                <div
-                  key={`${val}-${i}`}
-                  className="seedChartGridline"
-                  style={{ bottom: `${(val / trendMax) * 100}%` }}
-                />
-              ))}
+              {displayedItems.length > 0 ? (
+                <div className="seedItemGroups">
+                  {itemGroups.map((group) => {
+                    const cls = CATEGORY_CLASS_MAP[group.label];
+                    const Icon = CATEGORY_ICON_MAP[group.label];
 
-              {currentTrendData.length > 0 ? (
-                currentTrendData.map((data, index) => {
-                  const heightPercent = Math.min((data.value / trendMax) * 100, 100);
-                  const isHovered = hoveredBar === index;
+                    return (
+                      <section key={group.label} className="seedItemGroup" aria-label={`${group.label} 품목`}>
+                        <header className="seedItemGroup__head">
+                          <span className={`seedItemGroup__dot ${cls}`} aria-hidden="true" />
+                          <h3 className="seedItemGroup__title">{group.label}</h3>
+                          <span className="seedItemGroup__count">{group.items.length}</span>
+                        </header>
 
-                  return (
-                    <div
-                      key={`${data.label}-${index}`}
-                      className="seedChartBarCol"
-                      onMouseEnter={() => setHoveredBar(index)}
-                      onMouseLeave={() => setHoveredBar(null)}
-                    >
-                      {isHovered && (
-                        <div className="seedChartTooltip" style={{ bottom: `calc(${heightPercent}% + 12px)` }}>
-                          <div className="seedChartTooltip__title">{data.label}</div>
-                          <div className="seedChartTooltip__content">
-                            <span className="seedChartTooltip__colorBox" />
-                            <span className="seedChartTooltip__value">{formatQty(data.value)}</span>
-                            <span className="seedChartTooltip__unit">{unitLabel}</span>
-                          </div>
+                        <div className="seedItemList">
+                          {group.items.map((item) => {
+                            const isSelected = selectedItem?.itemCode === item.itemCode;
+                            const isEmpty = item.currentStock === 0;
+
+                            return (
+                              <div
+                                key={item.itemCode}
+                                role="button"
+                                tabIndex={0}
+                                aria-pressed={isSelected}
+                                className={`seedItemRow${isSelected ? " selected" : ""}${isEmpty ? " is-empty" : ""}`}
+                                onClick={() => setSelectedCode(item.itemCode)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    setSelectedCode(item.itemCode);
+                                  }
+                                }}
+                              >
+                                <div className="seedItemRow__top">
+                                  <div className="seedItemRow__identity">
+                                    <div className={`seedItemRow__avatar ${cls}`}>
+                                      <Icon width={14} height={14} />
+                                    </div>
+                                    <div className="seedItemRow__text">
+                                      <div className="seedItemRow__name">{item.itemName}</div>
+                                      <div className="seedItemRow__code">{item.itemCode}</div>
+                                    </div>
+                                  </div>
+                                  {/* {isSelected && (
+                                    <span className="seedItemRow__check" aria-hidden="true">
+                                      <CheckIcon width={12} height={12} />
+                                    </span>
+                                  )} */}
+                                </div>
+
+                                <div className="seedItemRow__bottom">
+                                  <span className="seedItemRow__stock">
+                                    <span className="seedItemRow__stockValue">{formatQty(item.currentStock)}</span>
+                                    {item.unit && <span className="seedItemRow__stockUnit">{item.unit}</span>}
+                                  </span>
+                                  <span className="seedItemRow__time">{item.updateTime}</span>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-                      )}
-
-                      <div className="seedChartBar" style={{ height: `${heightPercent}%` }} />
-                      <span className="seedChartBarLabel">{data.label}</span>
-                    </div>
-                  );
-                })
+                      </section>
+                    );
+                  })}
+                </div>
               ) : (
-                <div className="seedChartEmpty">{trendLoading ? "불러오는 중입니다." : "표시할 추이 데이터가 없습니다."}</div>
+                <div className="fstk-emptyBox">
+                  {loading ? "불러오는 중입니다." : "해당 구분에 등록된 품목이 없습니다."}
+                </div>
               )}
             </div>
-          </div>
+          </Panel>
         </div>
-      </Panel>
+
+        <div className="inpiSplit__pane inpiSplit__pane--detail">
+          <Panel
+            title={
+              <div className="inpiTitleRow">
+                <span>품목별 재고 추이</span>
+              </div>
+            }
+          >
+            <div className={`inpiDetail ${selectedClass}`}>
+              <div className="inpiDetail__head">
+                <div className="inpiDetail__summary">
+                  <div className="inpiDetail__name">{selectedItem?.itemName ?? "품목 없음"}</div>
+                  <div className="inpiDetail__code">{selectedItem?.itemCode}</div>
+                </div>
+                <div className="inpiDetail__stock">
+                  <span className="inpiDetail__stockValue">{formatQty(selectedItem?.currentStock)}</span>
+                  <span className="inpiDetail__stockUnit">{unitLabel}</span>
+                </div>
+              </div>
+
+              <div className="inpiDetail__toolbar">
+                <div className="seedCaption">각 구간 마지막 시점의 재고량 ({unitLabel})</div>
+                <div className="toggleGroup">
+                  {TREND_TABS.map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      className={`toggleButton${trendTab === tab ? " isActive" : ""}`}
+                      aria-pressed={trendTab === tab}
+                      onClick={() => setTrendTab(tab)}
+                      disabled={loading}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                className={`seedChartWrapper${trendLoading ? " fstk-chart--loading" : ""}`}
+                role="img"
+                aria-label={
+                  selectedItem
+                    ? `${selectedItem.itemName} 재고 추이: ` +
+                      currentTrendData.map((d) => `${d.label} ${formatQty(d.value)}${unitLabel}`).join(", ")
+                    : "재고 추이 없음"
+                }
+              >
+                <div className="seedChartYAxis" aria-hidden="true">
+                  {yAxisLabels.map((lbl, i) => (
+                    <span key={`${lbl}-${i}`}>{lbl}</span>
+                  ))}
+                </div>
+
+                <div className="seedChartArea" aria-hidden="true">
+                  {gridlineValues.map((val, i) => (
+                    <div
+                      key={`${val}-${i}`}
+                      className="seedChartGridline"
+                      style={{ bottom: `${(val / trendMax) * 100}%` }}
+                    />
+                  ))}
+
+                  {currentTrendData.length > 0 ? (
+                    currentTrendData.map((data, index) => {
+                      const heightPercent = Math.min((data.value / trendMax) * 100, 100);
+                      const isHovered = hoveredBar === index;
+
+                      return (
+                        <div
+                          key={`${data.label}-${index}`}
+                          className="seedChartBarCol"
+                          onMouseEnter={() => setHoveredBar(index)}
+                          onMouseLeave={() => setHoveredBar(null)}
+                        >
+                          {isHovered && (
+                            <div className="seedChartTooltip" style={{ bottom: `calc(${heightPercent}% + 12px)` }}>
+                              <div className="seedChartTooltip__title">{data.label}</div>
+                              <div className="seedChartTooltip__content">
+                                <span className="seedChartTooltip__colorBox" />
+                                <span className="seedChartTooltip__value">{formatQty(data.value)}</span>
+                                <span className="seedChartTooltip__unit">{unitLabel}</span>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="seedChartBar" style={{ height: `${heightPercent}%` }} />
+                          <span className="seedChartBarLabel">{data.label}</span>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="seedChartEmpty">
+                      {trendLoading ? "불러오는 중입니다." : "표시할 추이 데이터가 없습니다."}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Panel>
+        </div>
+      </div>
     </section>
   );
 }
