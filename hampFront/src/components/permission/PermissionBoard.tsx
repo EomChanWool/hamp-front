@@ -5,6 +5,7 @@ import {
     XMarkIcon,
     ExclamationTriangleIcon,
     CheckIcon,
+    PlusIcon,
 } from "@heroicons/react/16/solid";
 import { PenLineIcon } from "@/components/icons/CustomIcons";
 import axios from "axios";
@@ -107,7 +108,13 @@ const collectLeaves = (list: MenuResponse[]): MenuResponse[] =>
         menu.children && menu.children.length > 0 ? collectLeaves(menu.children) : [menu]
     );
 
-export function PermissionBoard() {
+type PermissionBoardProps = {
+    // 권한그룹 탭 줄 오른쪽 끝에 등록 버튼을 띄운다 (없으면 버튼 숨김)
+    onRegister?: () => void;
+    registerLabel?: string;
+};
+
+export function PermissionBoard({ onRegister, registerLabel = "등록" }: PermissionBoardProps = {}) {
     const [authGroups, setAuthGroups] = useState<AuthGroupResponse[]>([]);
     const [activeAuthId, setActiveAuthId] = useState<string | null>(null);
     const [groupDetail, setGroupDetail] = useState<AuthGroupDetailResponse | null>(null);
@@ -613,6 +620,19 @@ export function PermissionBoard() {
                         <p className="permissionTabsEmpty">등록된 권한 그룹이 없습니다.</p>
                     )}
                 </div>
+
+                {/* 권한그룹 등록: 탭 줄 오른쪽 끝 (수정 중에는 비활성) */}
+                {onRegister && (
+                    <button
+                        type="button"
+                        className="permTabsRegister"
+                        onClick={onRegister}
+                        disabled={isEditing}
+                    >
+                        <PlusIcon aria-hidden="true" />
+                        <span>{registerLabel}</span>
+                    </button>
+                )}
             </div>
 
             {/* 권한그룹 설명: 평소엔 안내 텍스트, 수정 모드에서는 textarea로 인라인 편집 */}

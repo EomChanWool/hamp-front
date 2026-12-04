@@ -132,24 +132,30 @@ export function SystemAccessLogsPage() {
   const statusRef = useRef<HTMLSelectElement>(null);
 
   // 검색 필드
+  // value / startValue / endValue 로 URL 값을 넘기면 SearchBand 가 직접 화면에 복원한다.
+  // (통합 검색어 칸 + 검색 조건, 커스텀 select 표시값, 필터 패널 자동 펼침까지 처리)
   const searchFields: SearchField[] = [
     {
       type: "date",
       label: "기간",
       startRef: loginStartRef,
       endRef: loginEndRef,
+      startValue: queryLoginAtFrom,
+      endValue: queryLoginAtTo,
     },
     {
       type: "input",
       label: "사용자ID",
       ref: userIdRef,
       name: "userId",
+      value: queryUserId,
     },
     {
       type: "input",
       label: "IP",
       ref: ipRef,
       name: "ip",
+      value: queryIp,
     },
     {
       type: "select",
@@ -157,31 +163,9 @@ export function SystemAccessLogsPage() {
       ref: statusRef,
       name: "status",
       options: STATUS_OPTIONS,
+      value: queryStatus,
     },
   ];
-
-  // URL → SearchBand input 동기화
-  useEffect(() => {
-    if (loginStartRef.current) {
-      loginStartRef.current.value = queryLoginAtFrom;
-    }
-
-    if (loginEndRef.current) {
-      loginEndRef.current.value = queryLoginAtTo;
-    }
-
-    if (userIdRef.current) {
-      userIdRef.current.value = queryUserId;
-    }
-
-    if (ipRef.current) {
-      ipRef.current.value = queryIp;
-    }
-
-    if (statusRef.current) {
-      statusRef.current.value = queryStatus;
-    }
-  }, [queryLoginAtFrom, queryLoginAtTo, queryUserId, queryIp, queryStatus]);
 
   // 접속기록 목록 조회
   const loadLogs = useCallback(async () => {
@@ -365,13 +349,17 @@ export function SystemAccessLogsPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand
-        fields={searchFields}
-        onSearch={handleSearch}
-        onReset={handleReset}
-      />
-
-      <Panel title="사용자접속기록 목록">
+      {/* 서치밴드는 Panel 안쪽 맨 위(toolbar)에 */}
+      <Panel
+        title="사용자접속기록 목록"
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+          />
+        }
+      >
         <div className="relative min-h-[300px]">
           {isLoading ? (
             <div className="absolute inset-0 flex items-center justify-center">

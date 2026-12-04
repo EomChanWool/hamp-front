@@ -7,14 +7,9 @@ export function SystemUserPermissionsPage() {
 
   return (
     <section className="screenStack">
-      <Panel
-        title="사용자 권한관리 목록"
-        action="등록"
-        onAction={() => {
-          navigate("/system/auths/create")
-        }}
-      >
-        <PermissionBoard />
+      {/* 등록 버튼은 Panel action 대신 PermissionBoard 탭 줄 오른쪽에 둔다 */}
+      <Panel title="사용자 권한관리 목록">
+        <PermissionBoard onRegister={() => navigate("/system/auths/create")} />
       </Panel>
     </section>
   )

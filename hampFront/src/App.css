@@ -849,6 +849,31 @@ textarea.tableInput {
   gap: 10px;
 }
 
+/* ── Panel 컴포넌트: 제목 행 + 패널 안 툴바(SearchBand) ── */
+
+/* 제목 + 우측 액션 (action prop 이 있을 때만 액션 영역이 렌더링됨) */
+.panelTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.panelTitleActions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+/* 패널 안 맨 위 툴바: 필터 패널(absolute)이 아래 표 위로 뜨도록 쌓임 순서를 올린다 */
+.panelToolbar {
+  position: relative;
+  z-index: 5;
+  min-width: 0;
+}
+
 .permissionGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

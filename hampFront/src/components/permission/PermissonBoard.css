@@ -108,6 +108,8 @@
   display: flex;
   align-items: stretch;
   gap: 4px;
+  flex: 1 1 auto; /* 오른쪽 등록 버튼 자리를 남기고 나머지 폭을 차지 */
+  min-width: 0;
   width: 100%;
   overflow-x: auto;
   border-bottom: 1px solid var(--border);
@@ -115,6 +117,58 @@
 
 .permissionTabsBox::-webkit-scrollbar {
   height: 0;
+}
+
+/* 탭 줄 오른쪽 등록 버튼 (서치밴드 등록 버튼과 같은 모양, 이 파일에서 단독 정의) */
+.permissionBoard .permTabsRegister {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  margin: 0;
+  box-sizing: border-box;
+  background: var(--bg-card);
+  border: 1px solid color-mix(in srgb, var(--text-muted) 38%, var(--border));
+  border-radius: 10px;
+  color: var(--text-heading);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    transform 0.15s var(--ease);
+}
+
+.permissionBoard .permTabsRegister svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.permissionBoard .permTabsRegister:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--text-muted);
+}
+
+.permissionBoard .permTabsRegister:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.permissionBoard .permTabsRegister:focus-visible {
+  outline: 2px solid var(--perm-accent);
+  outline-offset: 2px;
+}
+
+.permissionBoard .permTabsRegister:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .permissionTabsEmpty {
