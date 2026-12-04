@@ -366,7 +366,7 @@ export const menuRoutes: MenuRouteGroup[] = [
     ],
   },
   {
-    title: '출고관리',
+    title: '입출고관리',
     icon: ArrowsRightLeftIcon,
     path: '/io',
     items: [
