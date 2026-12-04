@@ -354,9 +354,18 @@ function parseQty(value: string): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null
 }
 
+/** 포장 박스 수: 1 이상의 정수만 허용 */
+function parseBoxQty(value: string): number | null {
+  if (!/^\d+$/.test(value.trim())) return null
+  const n = Number(value)
+  return n >= 1 ? n : null
+}
+
 function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered }: FormProps) {
   const materials = useMemo(() => line.requiredMaterials ?? [], [line.requiredMaterials])
   const [qtyByItem, setQtyByItem] = useState<Record<string, string>>({})
+  // 최종공정 산출이라 LOT 발급 시 이 수만큼 박스(라벨)가 생긴다
+  const [boxQtyInput, setBoxQtyInput] = useState('1')
   const [defects, setDefects] = useState<DefectRow[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -417,6 +426,9 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
     [materials, qtyByItem],
   )
   const hasPositive = enteredMaterials.some((m) => m.qty > 0)
+  const boxQty = parseBoxQty(boxQtyInput)
+  const boxQtyError = boxQty == null ? '1 이상의 정수를 입력하세요.' : undefined
+  const lotIssueText = boxQty == null ? 'LOT 발급' : `LOT 발급(${boxQty}박스)`
 
   const defectErrors = useMemo(() => {
     const errs: Record<number, string> = {}
@@ -439,9 +451,11 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
         ? '모든 산출 자재의 수량을 입력하세요.'
         : !hasPositive
           ? '산출 수량이 하나 이상 0보다 커야 합니다.'
-          : Object.keys(defectErrors).length > 0
-            ? '불량 입력을 확인하세요.'
-            : null
+          : boxQtyError
+            ? '포장 박스 수를 확인하세요.'
+            : Object.keys(defectErrors).length > 0
+              ? '불량 입력을 확인하세요.'
+              : null
 
   // ── 불량 줄 ──
   const addDefect = () => {
@@ -468,7 +482,12 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
         return `${mat?.itemNm || m.itemCode} ${formatQty(m.qty)}${mat?.unit ?? ''}`
       })
       .join(', ')
-    if (!window.confirm(`${line.workId} 산출을 등록할까요?\n${summary}\n\n등록하면 재고 반영과 LOT 발급이 바로 진행됩니다.`)) return
+    if (
+      !window.confirm(
+        `${line.workId} 산출을 등록할까요?\n${summary}\n포장 ${boxQty}박스\n\n등록하면 재고 반영과 LOT 발급이 바로 진행됩니다.`,
+      )
+    )
+      return
 
     setSubmitting(true)
     try {
@@ -477,6 +496,7 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
         operCode: line.operCode,
         materials: enteredMaterials,
         defects: defectPayload.length > 0 ? defectPayload : undefined,
+        boxQty: boxQty ?? undefined,
       })
       if (!mountedRef.current) return
       window.alert(res.message || '산출을 등록했습니다.')
@@ -535,6 +555,28 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
             )
           })
         )}
+      </div>
+
+      <div className="foodFinishFieldGroup">
+        <span className="foodFinishFieldLabel">포장</span>
+        <div className="foodFinishMatRow">
+          <span className="foodFinishMatRow__name">포장 박스 수</span>
+          <div className="foodFinishMatRow__input">
+            <input
+              type="number"
+              inputMode="numeric"
+              step="1"
+              min="1"
+              value={boxQtyInput}
+              onChange={(e) => setBoxQtyInput(e.target.value)}
+              aria-label="포장 박스 수"
+              aria-invalid={touched && boxQtyError ? true : undefined}
+              disabled={submitting}
+            />
+            <span className="foodFinishUnit">박스</span>
+          </div>
+          {touched && boxQtyError && <span className="foodFinishFieldError">{boxQtyError}</span>}
+        </div>
       </div>
 
       <div className="foodFinishFieldGroup">
@@ -621,10 +663,10 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
                   </span>
                 )
               })}
-            , LOT 발급, 이 라인이 완료 처리됩니다.
+            , {lotIssueText}, 이 라인이 완료 처리됩니다.
           </>
         ) : (
-          <>등록하면 산출 자재 재고 반영, LOT 발급, 이 라인이 완료 처리됩니다.</>
+          <>등록하면 산출 자재 재고 반영, {lotIssueText}, 이 라인이 완료 처리됩니다.</>
         )}{' '}
         작업지시의 다른 라인도 모두 끝났으면 작업지시 자체도 자동으로 완료됩니다.
       </div>

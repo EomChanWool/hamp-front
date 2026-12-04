@@ -40,6 +40,8 @@ export interface WorkOrderPerformanceFinishRequest {
     operCode: string;
     materials: WorkOrderPerformanceMaterialQtyRequest[];
     defects?: WorkOrderPerformanceDefectRequest[];
+    /** LOT 발급 대상(최종공정)일 때 포장한 박스 수 - 최종공정이 아니면 무시, 생략하면 1박스 */
+    boxQty?: number;
 }
 
 /**
