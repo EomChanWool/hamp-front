@@ -11,12 +11,13 @@
 
 :root {
   --sidebar-border: #e8ebe4;
-  --primary: #57d3a1;
-  --primary-hover: #43c18f;
-  --primary-light: #dff7ec;
-  --perm-solid: #17875f; /* 버튼, 토스트 배경 */
-  --perm-solid-hover: #146f4d;
-  --perm-accent: #17875f; /* 텍스트, 포커스 */
+  --primary: #111827;
+  --primary-hover: #2b3445; /* 검정 버튼은 hover 시 살짝 밝게 */
+  --primary-light: #f1f3f6; /* 선택 행·활성 배경용 틴트 */
+  --on-primary: #ffffff; /* 신규: primary 위 글자색 */
+  --perm-solid: #111827; /* 버튼, 토스트 배경 */
+  --perm-solid-hover: #2b3445;
+  --perm-accent: #111827; /* 텍스트, 포커스 */
   --text-main: #283238;
   --text-sub: #8b959e;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
@@ -33,14 +34,16 @@
   --dl-danger-soft: #fbe9eb;
 }
 
-/* ================================
-   DARK MODE (전역 / 쉘 / 공용 컴포넌트 오버라이드)
-================================ */
-
 [data-theme="dark"] {
   color-scheme: dark;
   --sidebar-border: #2e3138;
-  --primary-light: #1a3a2e;
+  --primary: #e2e8f0; /* 다크에서는 검정 대신 밝은 뉴트럴로 반전 */
+  --primary-hover: #ffffff;
+  --primary-light: #262b36;
+  --on-primary: #0f1117;
+  --perm-solid: #e2e8f0;
+  --perm-solid-hover: #ffffff;
+  --perm-accent: #e2e8f0;
   --text-main: #e2e8f0;
   --text-sub: #64748b;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
