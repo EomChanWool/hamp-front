@@ -316,16 +316,14 @@ export function MasterEquipmentPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand
-        fields={searchFields}
-        onSearch={handleSearch}
-        onReset={handleReset}
-      />
-
       <Panel
         title="장비관리 목록"
-        action="등록"
-        onAction={() => {
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => {
           const queryString = searchParams.toString();
           navigate(
             `/master/equipment/create${
@@ -333,6 +331,8 @@ export function MasterEquipmentPage() {
             }`
           );
         }}
+          />
+        }
       >
         <div className="relative min-h-[300px]">
           {isLoading ? (
