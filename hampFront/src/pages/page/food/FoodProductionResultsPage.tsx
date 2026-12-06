@@ -175,9 +175,21 @@ export function FoodProductionResultsPage() {
       <KpiGrid kpis={productionResultKpis} />
       <MesAreaChart title={productionResultChart.title} items={productionResultChart.items} />
 
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="식품 생산실적관리 목록" action="새로고침" onAction={() => window.alert('mock 새로고침')}>
+      <Panel
+        title="식품 생산실적관리 목록"
+        action={
+          <button type="button" className="registerButton" onClick={() => window.alert('mock 새로고침')}>
+            새로고침
+          </button>
+        }
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+          />
+        }
+      >
         <CusTable data={pagedResults} columns={columns} onRowClick={setModalResult} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredResults.length} onPageChange={setPage} />
       </Panel>

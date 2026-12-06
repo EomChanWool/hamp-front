@@ -179,11 +179,19 @@ export function InpiDefectStatusPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
       <DefectRadarChart colorMode={colorMode} />
 
-      <Panel title="인피 불량현황 목록" action="등록" onAction={() => window.alert('mock 동작입니다.')}>
+      <Panel
+        title="인피 불량현황 목록"
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => window.alert('mock 동작입니다.')}
+          />
+        }
+      >
         <CusTable data={pagedDefectStatus} columns={columns} onRowClick={setModalDefectStatus} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredDefectStatus.length} onPageChange={setPage} />
       </Panel>

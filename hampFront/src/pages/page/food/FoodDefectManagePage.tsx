@@ -177,9 +177,17 @@ export function FoodDefectManagePage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="식품 불량관리 목록" action="등록" onAction={() => window.alert('mock 동작입니다.')}>
+      <Panel
+        title="식품 불량관리 목록"
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => window.alert('mock 동작입니다.')}
+          />
+        }
+      >
         <CusTable data={pagedDefects} columns={columns} onRowClick={setModalDefect} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredDefects.length} onPageChange={setPage} />
       </Panel>

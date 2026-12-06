@@ -408,22 +408,22 @@ export function FoodWorkOrdersPage() {
     <section className="screenStack">
       <KpiGrid kpis={kpis} />
 
-      <SearchBand
-        fields={searchFields}
-        onSearch={handleSearch}
-        onReset={handleReset}
-      />
-
       <Panel
         title="식품 작업지시관리 목록"
-        action="등록"
-        onAction={() => {
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => {
           const queryString = searchParams.toString();
           navigate(
             `/food/work-orders/create${queryString ? `?${queryString}` : ""
             }`
           );
         }}
+          />
+        }
       >
         <div className="relative min-h-[300px]">
           {isLoading ? (

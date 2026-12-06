@@ -241,9 +241,17 @@ export function FacilityAccessManagePage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="출입 관리 목록" action="등록" onAction={() => window.alert("mock 등록 동작입니다.")}>
+      <Panel
+        title="출입 관리 목록"
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => window.alert("mock 등록 동작입니다.")}
+          />
+        }
+      >
         {isLoading ? (
           <div className="py-10 text-center text-gray-500">데이터를 불러오는 중입니다...</div>
         ) : (

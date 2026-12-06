@@ -284,18 +284,10 @@ export function EquipmentFacilityPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
       <Panel
         title="설비관리 목록"
-        action={
-          <button
-            type="button"
-            className="primaryButton"
-            onClick={handleCreate}
-          >
-            등록
-          </button>
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} onRegister={handleCreate} />
         }
       >
         <div className="relative min-h-[300px]">

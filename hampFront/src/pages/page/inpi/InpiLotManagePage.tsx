@@ -240,9 +240,17 @@ export function InpiLotManagePage() {
         </ol>
       </Panel>
 
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="인피 LOT관리 목록" action="등록" onAction={() => window.alert("mock 동작입니다.")}>
+      <Panel
+        title="인피 LOT관리 목록"
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => window.alert("mock 동작입니다.")}
+          />
+        }
+      >
         <CusTable data={pagedLots} columns={columns} onRowClick={setModalLot} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredLots.length} onPageChange={setPage} />
       </Panel>

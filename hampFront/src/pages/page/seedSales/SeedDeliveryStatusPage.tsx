@@ -156,9 +156,17 @@ export function SeedDeliveryStatusPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="납품현황 목록" action="등록" onAction={() => window.alert('등록 기능은 API 연동 후 사용 가능합니다.')}>
+      <Panel
+        title="납품현황 목록"
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => window.alert('등록 기능은 API 연동 후 사용 가능합니다.')}
+          />
+        }
+      >
         <CusTable data={pagedDeliveryStatus} columns={columns} onRowClick={setModalDelivery} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredDeliveryStatus.length} onPageChange={setPage} />
       </Panel>

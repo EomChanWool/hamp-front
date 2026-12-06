@@ -611,16 +611,21 @@ export function InpiInventoryManagePage() {
 
     return (
         <section className="screenStack">
-            <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
             <Panel
-                title={
+              title={
                     <span>
                         인피 재고 이력 <small className="fstk-count">총 {totalElements.toLocaleString()}건</small>
                     </span>
                 }
-                action="재고 조정 등록"
-                onAction={() => setIsAdjustOpen(true)}
+              toolbar={
+                <SearchBand
+                  fields={searchFields}
+                  onSearch={handleSearch}
+                  onReset={handleReset}
+                  onRegister={() => setIsAdjustOpen(true)}
+                  registerLabel="재고 조정 등록"
+                />
+              }
             >
                 <p className="fstk-caption">
                     입고 · 생산투입 · 생산입고 · 출고가 자동으로 쌓이는 로그입니다. 이력은 수정 · 삭제하지 않고, 실재고와

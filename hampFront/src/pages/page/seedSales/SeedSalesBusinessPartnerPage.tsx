@@ -161,11 +161,16 @@ export function SeedSalesBusinessPartnerPage() {
 
     return (
         <section className="screenStack">
-            <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
             <Panel
-                title="거래처 관리 목록"
-                action="등록"
-                onAction={() => navigate(`${BASE_PATH}/create?${searchParams.toString()}`)}
+              title="거래처 관리 목록"
+              toolbar={
+                <SearchBand
+                  fields={searchFields}
+                  onSearch={handleSearch}
+                  onReset={handleReset}
+                  onRegister={() => navigate(`${BASE_PATH}/create?${searchParams.toString()}`)}
+                />
+              }
             >
                 <div className="relative min-h-[300px]">
                     {isLoading ? (

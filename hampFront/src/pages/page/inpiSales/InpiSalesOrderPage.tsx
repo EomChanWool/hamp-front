@@ -363,22 +363,22 @@ export function InpiSalesOrderPage() {
 
     return (
         <section className="screenStack">
-            <SearchBand
-                fields={searchFields}
-                onSearch={handleSearch}
-                onReset={handleReset}
-            />
-
             <Panel
-                title="수주 관리 목록"
-                action="등록"
-                onAction={() => {
+              title="수주 관리 목록"
+              toolbar={
+                <SearchBand
+                  fields={searchFields}
+                  onSearch={handleSearch}
+                  onReset={handleReset}
+                  onRegister={() => {
                     const queryString = searchParams.toString();
                     navigate(
                         `${LIST_PATH}/create${queryString ? `?${queryString}` : ""
                         }`
                     );
                 }}
+                />
+              }
             >
                 <div className="relative min-h-[300px]">
                     {isLoading ? (

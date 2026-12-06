@@ -450,8 +450,6 @@ export function FoodLotManagePage() {
         </ol>
       </Panel>
 
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
       <Panel
         title="식품 LOT관리 목록"
         action={
@@ -460,6 +458,9 @@ export function FoodLotManagePage() {
               선택 라벨 인쇄 ({selectedBoxCodes.length}건)
             </button>
           </div>
+        }
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
         }
       >
         <div className="relative min-h-[300px]">

@@ -814,8 +814,6 @@ export function SeedInboundManagePage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
       <Panel
         title="수주별 원료 입고 현황"
         action={
@@ -834,6 +832,9 @@ export function SeedInboundManagePage() {
               </button>
             )}
           </div>
+        }
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
         }
       >
         <div className="relative min-h-[300px]">

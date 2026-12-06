@@ -643,9 +643,18 @@ export function SeedInventoryManagePage() {
 
     return (
         <section className="screenStack">
-            <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-            <Panel title="재고이력 관리 목록" action="재고 조정 등록" onAction={handleStartCreate}>
+            <Panel
+              title="재고이력 관리 목록"
+              toolbar={
+                <SearchBand
+                  fields={searchFields}
+                  onSearch={handleSearch}
+                  onReset={handleReset}
+                  onRegister={handleStartCreate}
+                  registerLabel="재고 조정 등록"
+                />
+              }
+            >
                 <div className="relative min-h-[300px]">
                     {isLoading ? (
                         <div className="absolute inset-0 flex items-center justify-center">
