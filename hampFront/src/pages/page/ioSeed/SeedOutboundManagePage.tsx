@@ -318,13 +318,12 @@ export function SeedOutboundManagePage() {
 
   return (
     <section className="screenStack">
-      <SearchBand
-        fields={searchFields}
-        onSearch={handleSearch}
-        onReset={handleReset}
-      />
-
-      <Panel title="씨드 출고지시서 목록" action="등록" onAction={handleCreate}>
+      <Panel
+        title="씨드 출고지시서 목록"
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} onRegister={handleCreate} />
+        }
+      >
         <div className="relative min-h-[300px]">
           {isLoading ? (
             <div className="absolute inset-0 flex items-center justify-center">
