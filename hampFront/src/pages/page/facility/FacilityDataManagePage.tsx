@@ -211,9 +211,17 @@ export function FacilityDataManagePage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="데이터 관리 목록" action="등록" onAction={() => window.alert("mock 동작입니다.")}>
+      <Panel
+        title="데이터 관리 목록"
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => window.alert("mock 동작입니다.")}
+          />
+        }
+      >
         <CusTable data={pagedData} columns={columns} onRowClick={setModalData} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredData.length} onPageChange={setPage} />
       </Panel>

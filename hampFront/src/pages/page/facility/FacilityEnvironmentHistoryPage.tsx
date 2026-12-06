@@ -176,9 +176,12 @@ export function FacilityEnvironmentHistoryPage() {
     <section className="screenStack">
       <MesAreaChart title={environmentChart.title} items={environmentChart.items} />
 
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="환경 데이터 이력 조회 목록">
+      <Panel
+        title="환경 데이터 이력 조회 목록"
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
+        }
+      >
         <CusTable data={pagedRecords} columns={columns} onRowClick={setModalRecord} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredRecords.length} onPageChange={setPage} />
       </Panel>
