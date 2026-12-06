@@ -188,7 +188,6 @@ export function EquipmentAlarmSystemPage() {
     <section className="screenStack">
       <Panel
         title="설비알림시스템 목록"
-        action={<button type="button" className="registerButton" onClick={() => window.alert('mock 동작입니다.')}>처리</button>}
         toolbar={
           <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
         }

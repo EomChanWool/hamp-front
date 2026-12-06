@@ -150,7 +150,6 @@ export function FacilityAccessHistoryPage() {
     <section className="screenStack">
       <Panel
         title="출입 이력 조회 목록"
-        action={<button type="button" className="registerButton" onClick={() => window.alert('mock 동작입니다.')}>상세</button>}
         toolbar={
           <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
         }
