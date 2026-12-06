@@ -161,9 +161,13 @@ export function EquipmentOperationHistoryPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="설비가동이력 목록" action="상세" onAction={() => window.alert('mock 동작입니다.')}>
+      <Panel
+        title="설비가동이력 목록"
+        action={<button type="button" className="registerButton" onClick={() => window.alert('mock 동작입니다.')}>상세</button>}
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
+        }
+      >
         <CusTable data={pagedHistory} columns={columns} onRowClick={setModalHistory} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredHistory.length} onPageChange={setPage} />
       </Panel>

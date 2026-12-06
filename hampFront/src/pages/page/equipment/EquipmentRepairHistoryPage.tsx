@@ -170,9 +170,17 @@ export function EquipmentRepairHistoryPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="수리이력관리 목록" action="등록" onAction={() => window.alert('mock 동작입니다.')}>
+      <Panel
+        title="수리이력관리 목록"
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+            onRegister={() => window.alert('mock 동작입니다.')}
+          />
+        }
+      >
         <CusTable data={pagedRepairs} columns={columns} onRowClick={setModalRepair} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredRepairs.length} onPageChange={setPage} />
       </Panel>

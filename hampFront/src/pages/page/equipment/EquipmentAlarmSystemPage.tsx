@@ -186,9 +186,13 @@ export function EquipmentAlarmSystemPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="설비알림시스템 목록" action="처리" onAction={() => window.alert('mock 동작입니다.')}>
+      <Panel
+        title="설비알림시스템 목록"
+        action={<button type="button" className="registerButton" onClick={() => window.alert('mock 동작입니다.')}>처리</button>}
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
+        }
+      >
         <CusTable data={pagedAlarms} columns={columns} onRowClick={setModalAlarm} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredAlarms.length} onPageChange={setPage} />
       </Panel>
