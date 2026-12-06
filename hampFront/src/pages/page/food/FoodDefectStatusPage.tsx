@@ -205,11 +205,6 @@ export function FoodDefectStatusPage() {
 
       <Panel
         title="식품 불량현황 목록"
-        action={
-          <button type="button" className="registerButton" onClick={() => window.alert('mock 새로고침')}>
-            새로고침
-          </button>
-        }
         toolbar={
           <SearchBand
             fields={searchFields}

@@ -177,11 +177,6 @@ export function FoodProductionResultsPage() {
 
       <Panel
         title="식품 생산실적관리 목록"
-        action={
-          <button type="button" className="registerButton" onClick={() => window.alert('mock 새로고침')}>
-            새로고침
-          </button>
-        }
         toolbar={
           <SearchBand
             fields={searchFields}
