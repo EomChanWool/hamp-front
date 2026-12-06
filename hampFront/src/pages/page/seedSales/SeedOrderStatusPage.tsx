@@ -82,9 +82,9 @@ export function SeedOrderStatusPage() {
     // 검색 입력용 Ref
     const orderCodeRef = useRef<HTMLInputElement>(null);
     const bpCodeRef = useRef<HTMLSelectElement>(null);
-    const itemCodeRef = useRef<HTMLInputElement>(null);
+    const itemCodeRef = useRef<HTMLSelectElement>(null);
 
-    // 거래처 옵션 API 호출
+    // 거래처 / 품목 옵션 API 호출
     const fetchOptions = useCallback(async () => {
         try {
             const [bpRes, itemRes] = await Promise.all([
@@ -109,11 +109,13 @@ export function SeedOrderStatusPage() {
             label: "수주코드",
             ref: orderCodeRef,
             name: "orderCode",
+            value: queryOrderCode,
         },
         {
             type: "select",
             label: "거래처명",
             ref: bpCodeRef as any,
+            value: queryBpCode,
             options: [
                 { label: "전체", value: "" },
                 ...businessPartnerOptions.map((opt) => ({
@@ -126,6 +128,7 @@ export function SeedOrderStatusPage() {
             type: "select",
             label: "품목",
             ref: itemCodeRef as any,
+            value: queryItemCode,
             options: [
                 { label: "전체", value: "" },
                 ...itemOptions.map((opt) => ({
@@ -362,12 +365,6 @@ export function SeedOrderStatusPage() {
 
     return (
         <section className="screenStack">
-            <SearchBand
-                fields={searchFields}
-                onSearch={handleSearch}
-                onReset={handleReset}
-            />
-
             <Panel title="그룹별 생산 진행률">
                 <div className="summaryHeader">
                     <span className="summaryDesc">
@@ -458,7 +455,16 @@ export function SeedOrderStatusPage() {
                 )}
             </Panel>
 
-            <Panel title="수주현황 목록">
+            <Panel
+                title="수주현황 목록"
+                toolbar={
+                    <SearchBand
+                        fields={searchFields}
+                        onSearch={handleSearch}
+                        onReset={handleReset}
+                    />
+                }
+            >
                 <div className="relative min-h-[300px]">
                     {isLoading ? (
                         <div className="absolute inset-0 flex items-center justify-center">
