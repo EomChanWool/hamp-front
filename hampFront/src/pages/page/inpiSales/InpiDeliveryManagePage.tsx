@@ -618,9 +618,12 @@ export function InpiDeliveryManagePage() {
 
             {tab === 'list' ? (
                 <>
-                    <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-                    <Panel title="납품 목록">
+                    <Panel
+                      title="납품 목록"
+                      toolbar={
+                        <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
+                      }
+                    >
                         <div className="fdPanelHead fdPanelHead--top">
                             <span className="fdPanelDesc">
                                 총 {totalElements.toLocaleString('ko-KR')}건 · 납품일 최근 순

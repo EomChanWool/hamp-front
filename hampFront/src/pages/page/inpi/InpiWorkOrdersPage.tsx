@@ -358,9 +358,12 @@ export function InpiWorkOrdersPage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="섬유 작업지시 목록" action="등록" onAction={goCreate}>
+      <Panel
+        title="섬유 작업지시 목록"
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} onRegister={goCreate} />
+        }
+      >
         <div className="inpiListBar">
           <div className="toggleGroup" role="group" aria-label="작업상태 빠른 필터">
             {TABS.map((tab) => (

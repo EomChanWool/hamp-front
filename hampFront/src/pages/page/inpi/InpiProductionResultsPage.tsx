@@ -782,16 +782,16 @@ export function InpiProductionResultsPage() {
         )}
       </Panel>
 
-      {/* 검색 조건 */}
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      {/* 실적 줄 목록 */}
+      {/* 실적 줄 목록 (검색 조건은 패널 안 toolbar) */}
       <Panel
         title={`실적 줄 목록 (${totalElements.toLocaleString()}줄)`}
         action={
           <button type="button" className="inpiPerfPlainBtn" onClick={triggerRefresh}>
             새로고침
           </button>
+        }
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
         }
       >
         <div className="inpiPerfListBody">

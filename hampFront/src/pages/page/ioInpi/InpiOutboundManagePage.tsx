@@ -671,9 +671,12 @@ export function InpiOutboundManagePage() {
         </div>
       </Panel>
 
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="섬유 출고지시서 목록" action="등록" onAction={goCreate}>
+      <Panel
+        title="섬유 출고지시서 목록"
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} onRegister={goCreate} />
+        }
+      >
         <div className="inpiListBar">
           <div className="toggleGroup" role="group" aria-label="출고상태 빠른 필터">
             {TABS.map((tab) => (

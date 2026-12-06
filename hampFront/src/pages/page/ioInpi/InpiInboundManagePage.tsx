@@ -611,9 +611,13 @@ export function InpiInboundManagePage() {
 
   return (
     <section className="screenStack">
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="인피 입고 목록" action={panelActions}>
+      <Panel
+        title="인피 입고 목록"
+        action={panelActions}
+        toolbar={
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
+        }
+      >
         <div className="inpiListBar">
           <div className="toggleGroup" role="group" aria-label="라벨 인쇄여부 빠른 필터">
             {LABEL_PRINTED_OPTIONS.map((option) => (
