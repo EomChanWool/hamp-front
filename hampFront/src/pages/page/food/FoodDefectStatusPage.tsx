@@ -203,9 +203,21 @@ export function FoodDefectStatusPage() {
       <KpiGrid kpis={defectStatusKpis} />
       <MesAreaChart title={defectStatusChart.title} items={defectStatusChart.items} />
 
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="식품 불량현황 목록" action="새로고침" onAction={() => window.alert('mock 새로고침')}>
+      <Panel
+        title="식품 불량현황 목록"
+        action={
+          <button type="button" className="registerButton" onClick={() => window.alert('mock 새로고침')}>
+            새로고침
+          </button>
+        }
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+          />
+        }
+      >
         <CusTable data={pagedDefectStatus} columns={columns} onRowClick={setModalDefectStatus} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredDefectStatus.length} onPageChange={setPage} />
       </Panel>

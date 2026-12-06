@@ -180,9 +180,21 @@ export function FoodProductionStatusPage() {
       <KpiGrid kpis={productionStatusKpis} />
       <MesAreaChart title={productionStatusChart.title} items={productionStatusChart.items} />
 
-      <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-
-      <Panel title="식품 생산현황 목록" action="새로고침" onAction={() => window.alert('mock 새로고침')}>
+      <Panel
+        title="식품 생산현황 목록"
+        action={
+          <button type="button" className="registerButton" onClick={() => window.alert('mock 새로고침')}>
+            새로고침
+          </button>
+        }
+        toolbar={
+          <SearchBand
+            fields={searchFields}
+            onSearch={handleSearch}
+            onReset={handleReset}
+          />
+        }
+      >
         <CusTable data={pagedStatus} columns={columns} onRowClick={setModalStatus} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredStatus.length} onPageChange={setPage} />
       </Panel>
