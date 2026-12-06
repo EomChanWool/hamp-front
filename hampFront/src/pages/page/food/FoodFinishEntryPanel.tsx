@@ -444,6 +444,9 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
   const hasPositive = enteredMaterials.some((m) => m.qty > 0)
   // LOT을 발급받는 산출 예정 품목 기준으로 박스 수 기본값 계산
   const productMaterial = materials.find((m) => m.itemCode === line.itemCode)
+  const canAutoCalcBoxQty = Boolean(
+    productMaterial?.standard && productMaterial.standard >= 1 && productMaterial?.packageUnitQty && productMaterial.packageUnitQty >= 1,
+  )
   const defaultBoxQty = calcDefaultBoxQty(parseQty(qtyByItem[line.itemCode] ?? ''), productMaterial)
   const boxQtyInput = manualBoxQtyInput ?? String(defaultBoxQty)
   const boxQty = parseBoxQty(boxQtyInput)
@@ -595,6 +598,28 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
             />
             <span className="foodFinishUnit">박스</span>
           </div>
+          {canAutoCalcBoxQty && productMaterial && (
+            <div className="foodFinishBoxHint">
+              {manualBoxQtyInput === null ? (
+                <span>
+                  규격 {productMaterial.standard}
+                  {productMaterial.unit || ''} × {productMaterial.packageUnitQty}개 기준 자동 계산
+                </span>
+              ) : (
+                <>
+                  <span>수기 입력 중 (자동 계산 {defaultBoxQty}박스)</span>
+                  <button
+                    type="button"
+                    className="foodFinishBoxResetBtn"
+                    onClick={() => setManualBoxQtyInput(null)}
+                    disabled={submitting}
+                  >
+                    자동 계산 적용
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           {touched && boxQtyError && <span className="foodFinishFieldError">{boxQtyError}</span>}
         </div>
       </div>
