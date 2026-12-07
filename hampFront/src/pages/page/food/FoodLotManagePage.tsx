@@ -7,7 +7,7 @@ import { Panel } from "@components/card/Panel";
 import { SearchBand, type SearchField } from "@components/search/SearchBand";
 import { CusTable } from "@components/table/CusTable";
 import { CusPagination } from "@components/table/CusPagination";
-import { CheckIcon, ClockIcon } from "@heroicons/react/24/solid";
+// import { CheckIcon, ClockIcon } from "@heroicons/react/24/solid";
 import { LotApi, type LotBoxListParams, type LotBoxResponse } from "@/api/Lot";
 import { useSearchParams } from "react-router-dom";
 import type { StatusTone } from "@/types";

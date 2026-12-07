@@ -120,24 +120,24 @@ function StatCard({
    진행 단계 (4칸 세그먼트)
 ══════════════════════════════════════════ */
 
-function StageStepper({ data }: { data: FiberSalesOrderOverviewResponse }) {
-    return (
-        <ol className="fosSteps" aria-label="진행 단계별 수주 건수">
-            {STAGE_META.map((m) => {
-                const count = data.byStage.find((s) => s.stage === m.key)?.count ?? 0;
-                return (
-                    <li key={m.key} className={`fosStep${count > 0 ? " is-active" : ""}`} title={m.desc}>
-                        <span className="fosStep__label">{m.label}</span>
-                        <span className="fosStep__count">
-                            {count}
-                            <small>건</small>
-                        </span>
-                    </li>
-                );
-            })}
-        </ol>
-    );
-}
+// function StageStepper({ data }: { data: FiberSalesOrderOverviewResponse }) {
+//     return (
+//         <ol className="fosSteps" aria-label="진행 단계별 수주 건수">
+//             {STAGE_META.map((m) => {
+//                 const count = data.byStage.find((s) => s.stage === m.key)?.count ?? 0;
+//                 return (
+//                     <li key={m.key} className={`fosStep${count > 0 ? " is-active" : ""}`} title={m.desc}>
+//                         <span className="fosStep__label">{m.label}</span>
+//                         <span className="fosStep__count">
+//                             {count}
+//                             <small>건</small>
+//                         </span>
+//                     </li>
+//                 );
+//             })}
+//         </ol>
+//     );
+// }
 
 /* ══════════════════════════════════════════
    납기 필터 + 수주 목록

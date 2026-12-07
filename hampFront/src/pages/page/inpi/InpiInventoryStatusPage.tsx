@@ -46,7 +46,7 @@ const CATEGORY_CODE_MAP: Record<number, FiberCategory | undefined> = {
 };
 
 const CATEGORY_ORDER: FiberCategory[] = ["원물", "생산품"];
-const CATEGORY_TABS: CategoryTab[] = ["전체", "원물", "생산품"];
+// const CATEGORY_TABS: CategoryTab[] = ["전체", "원물", "생산품"];
 const TREND_TABS: TrendTab[] = ["월별", "분기별", "연도별"];
 
 // 구분 → CSS modifier 클래스 (Seed.css 의 raw / finished 색 재사용)
@@ -149,7 +149,7 @@ function StockKpiCard({ tone, icon: Icon, label, value, meta }: StockKpiCardProp
    인피 재고현황 페이지
    ========================================================================= */
 export function InpiInventoryStatusPage() {
-  const [activeTab, setActiveTab] = useState<CategoryTab>("전체");
+  const [activeTab, _setActiveTab] = useState<CategoryTab>("전체");
   const [selectedCode, setSelectedCode] = useState("");
   const [trendTab, setTrendTab] = useState<TrendTab>("월별");
 
