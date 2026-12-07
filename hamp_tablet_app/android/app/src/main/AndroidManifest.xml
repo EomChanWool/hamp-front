@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     
     <application
-        android:label="hamp_tablet_app"
+        android:label="HEMP-MES"
         android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

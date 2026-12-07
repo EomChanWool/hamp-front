@@ -338,9 +338,7 @@ export function InpiOutboundManageCreatePage() {
                       </span>
                     </h2>
                     <p className="formCardDesc">
-                      실적 화면에서 나눈 포장(베일·캔)입니다. LOT을 체크하면 그 LOT 포장 전부, <b>펼치기</b>로 포장별로
-                      고를 수 있습니다. 출고 중량은 입력하지 않습니다(포장 무게 합계). 다른 지시서(취소 제외)에 들어간
-                      포장은 나오지 않습니다.
+                      실적 화면에서 나눈 포장(베일·캔)입니다.
                     </p>
                   </div>
                 </div>

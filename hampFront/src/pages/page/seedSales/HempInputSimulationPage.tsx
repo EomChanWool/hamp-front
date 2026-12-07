@@ -478,9 +478,7 @@ const HempInputSimulationPage = () => {
         <div>
           <h1 className="woc-header__title">원물 투입 시뮬레이션</h1>
           <p className="woc-header__desc">
-            원물(헴프 씨드) 무게를 입력하면 탈각 후 탈피씨드 생산 가능량을 먼저 보여주고, 그 탈피씨드를 헴프오일과
-            헴프씨드(포장)에 몇 %씩 투입할지 정하면 예상 산출량과 부산물을 계산합니다. 저장되지 않는 참고용
-            추정치입니다.
+           저장되지 않는 참고용 추정치입니다.
           </p>
         </div>
         <span className="woc-header__required">
@@ -954,12 +952,6 @@ const HempInputSimulationPage = () => {
                     )}
                   </ul>
                 </div>
-
-                <p className="woc-usage__msg muted">
-                  헴프오일은 불합격분이 재투입되면 최소값보다 늘어날 수 있고, 건조 수율은 가정치(
-                  {yieldPct(YIELD.DRY_ASSUMED)}
-                  %)입니다.
-                </p>
               </>
             )}
           </div>

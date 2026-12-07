@@ -465,7 +465,7 @@ export function InpiWorkOrderDetailPage() {
                 <div>
                   <h2 className="formCardTitle">제품별 배분 대비 실적</h2>
                   <p className="formCardDesc">
-                    계획은 수주에서 제품별로 배분한 원물(kg)입니다. 실적 줄이 쌓이면 실제 투입량이 채워집니다.
+                    수주에서 제품별로 배분한 원물(kg)입니다. 실적 줄이 쌓이면 실제 투입량이 채워집니다.
                   </p>
                 </div>
               </div>
@@ -500,10 +500,6 @@ export function InpiWorkOrderDetailPage() {
               <div className="formCardHead">
                 <div>
                   <h2 className="formCardTitle">이 수주로 들어온 원물 LOT</h2>
-                  <p className="formCardDesc">
-                    미리 배정하지 않습니다. 현장 PC에서 실적 줄을 남길 때 실제로 쓴 LOT과 kg을 적습니다(여러 LOT을 섞어도
-                    됨).
-                  </p>
                 </div>
               </div>
               <div className="fwo-tableWrap">
