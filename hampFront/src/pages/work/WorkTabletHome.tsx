@@ -63,7 +63,7 @@ export function WorkTabletHome() {
                 {zoneLabel}
               </span>
               <h1>
-                HEMP 현장 스캔 메뉴
+                HEMP 현장 태블릿 메뉴
               </h1>
               <p>원하시는 업무를 선택해 주세요.</p>
             </div>
