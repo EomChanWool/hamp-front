@@ -69,7 +69,8 @@ export function WorkTabletHome() {
             </div>
 
             <div className="workTabletMenuSection">
-              <div className={"workTabletTypeButtons"}>
+              {/* 버튼이 1개(섬유동)면 한 줄 전체, 2개(식품동)면 2열 */}
+              <div className={isFoodZone ? 'workTabletTypeButtons' : 'workTabletButton'}>
                 {/* 작업지시 버튼 -> 태블릿 작업지시 스캔 화면 연결 */}
                 <button
                   type="button"
@@ -80,7 +81,7 @@ export function WorkTabletHome() {
                   <span className="workTabletBtnText">
                     <span className="workTabletBtnTitle">작업지시</span>
                     <span className="workTabletBtnDesc">
-                      작업지시 라벨을 스캔해
+                      배정된 작업지시서를 확인하고
                       <br />
                       공정 진행과 투입 실적을 기록합니다
                     </span>
@@ -106,23 +107,24 @@ export function WorkTabletHome() {
                   </button>
                 )} */}
 
-                {/* 출고처리 버튼 -> 태블릿 출고 스캔 화면 연결 
-                    태블릿 1대로 관리하기에는 테스트가 필요해서 히든 처리 진행 */}
-                <button
-                  type="button"
-                  className={`workTabletBtn workTabletBtn--${zoneVariant}`}
-                  onClick={() => navigate(`/work/outbound-scan?zone=${zone}`)}
-                >
-                  <TruckIcon className="workTabletBtnIcon" aria-hidden="true" />
-                  <span className="workTabletBtnText">
-                    <span className="workTabletBtnTitle">출고처리</span>
-                    <span className="workTabletBtnDesc">
-                      출고 라벨을 스캔해
-                      <br />
-                      출고 처리를 진행합니다
+                {/* 출고처리 버튼 -> 태블릿 출고지시서 목록/상세 화면 연결 (식품동 전용) */}
+                {isFoodZone && (
+                  <button
+                    type="button"
+                    className={`workTabletBtn workTabletBtn--${zoneVariant}`}
+                    onClick={() => navigate(`/work/shipment-order-list?zone=${zone}`)}
+                  >
+                    <TruckIcon className="workTabletBtnIcon" aria-hidden="true" />
+                    <span className="workTabletBtnText">
+                      <span className="workTabletBtnTitle">출고처리</span>
+                      <span className="workTabletBtnDesc">
+                        배정된 출고지시서를 확인하고
+                        <br />
+                        출고 처리를 진행합니다
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                )}
               </div>
             </div>
           </div>
