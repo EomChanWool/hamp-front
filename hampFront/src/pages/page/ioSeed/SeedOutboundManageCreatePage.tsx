@@ -17,14 +17,19 @@ type ShipmentLine = ShipmentSalesOrderResponse["lines"][number];
 // 담당자 · 수주 · 출고일자
 const REQUIRED_TOTAL = 3;
 
-/** 잔여수량 = 주문수량 - 기출고수량 */
-const getRemainingQty = (line: ShipmentLine) =>
-    Math.max(0, Number(line.orderQty ?? 0) - Number(line.shippedQty ?? 0));
+/** 잔여수량 = 주문수량 - 기출고수량 (주문수량이 없으면 null → "-" 표시) */
+const getRemainingQty = (line: ShipmentLine): number | null => {
+    if (line.planQty === null || line.planQty === undefined) return null;
+    return Math.max(0, Number(line.planQty) - Number(line.shippedQty ?? 0));
+};
 
-/** 숫자를 천 단위 쉼표로 표시 */
+/** 숫자를 천 단위 쉼표로 표시 (값이 없으면 "-") */
 const formatQty = (value: number | string | null | undefined) => {
-    const num = Number(value ?? 0);
-    return Number.isFinite(num) ? num.toLocaleString("ko-KR") : "0";
+    if (value === null || value === undefined || value === "") return "-";
+    const num = Number(value);
+    return Number.isFinite(num)
+        ? num.toLocaleString("ko-KR", { maximumFractionDigits: 2 })
+        : "-";
 };
 
 /** 출고 가능한 라인인지 (출고가능수량 > 0) */
@@ -269,12 +274,12 @@ export function SeedOutboundManageCreatePage() {
                 ),
             },
             {
-                id: "orderQty",
+                id: "planQty",
                 header: "주문수량",
                 enableSorting: false,
                 cell: ({ row }) => (
                     <div className="seed-out-qty-unit">
-                        <span className="seed-out-qty-value">{formatQty(row.original.orderQty)}</span>
+                        <span className="seed-out-qty-value">{formatQty(row.original.planQty)}</span>
                         <span className="seed-out-qty-unit-label">{row.original.unit ?? ""}</span>
                     </div>
                 ),
@@ -337,7 +342,7 @@ export function SeedOutboundManageCreatePage() {
                             <input
                                 type="number"
                                 min={1}
-                                max={line.availableQty}
+                                max={line.availableQty ?? undefined}
                                 step={1}
                                 placeholder="-"
                                 className="formInput seedOutQtyInput"
@@ -471,8 +476,7 @@ export function SeedOutboundManageCreatePage() {
             value: selectedSalesOrder ? (shipmentCount > 0 ? `${shipmentCount}건` : "없음") : "",
         },
         { label: "선택 품목", value: selectedCount > 0 ? `${selectedCount}개` : "" },
-        { label: "총 출고량", value: totalShipQty > 0 ? formatQty(totalShipQty) : "" },
-    ];
+        { label: "총 출고량", value: totalShipQty > 0 ? formatQty(totalShipQty) : "" },    ];
 
     return (
         <section className="screenStack">

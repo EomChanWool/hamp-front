@@ -6,7 +6,6 @@ import {
   TagIcon,
   MapPinIcon,
   CheckCircleIcon,
-  HashtagIcon,
   CpuChipIcon,
   BuildingOffice2Icon,
   CubeIcon,

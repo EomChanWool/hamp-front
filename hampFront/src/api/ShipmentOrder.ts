@@ -90,9 +90,10 @@ export interface ShipmentSalesOrderLineResponse {
     itemCode: string;
     itemNm: string;
     unit: string;
-    orderQty: number;
-    availableQty: number;
-    shippedQty: number;
+    /** 주문수량 */
+    planQty: number | null;
+    availableQty: number | null;
+    shippedQty: number | null;
     productionStatus: string;
 }
 
