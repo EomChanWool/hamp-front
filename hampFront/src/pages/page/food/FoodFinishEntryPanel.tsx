@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Panel } from '@components/card/Panel'
 import { Badge } from '@/components/common/Badge'
 import Spinner from '@/components/common/Spinner'
+import { SelectBox } from '@/components/common/SelectBox' // 경로는 프로젝트 위치에 맞게 조정
 import { DefectApi, type DefectOptionResponse } from '@/api/master/Defect'
 import {
   WorkPerformanceApi,
@@ -161,7 +161,7 @@ export function FoodFinishEntryPanel({ onRegistered }: Props) {
   const itemOptions = useMemo(() => {
     const map = new Map<string, string>()
     list.items.forEach((l) => map.set(l.itemCode, l.itemNm || l.itemCode))
-    return Array.from(map, ([code, name]) => ({ code, name }))
+    return Array.from(map, ([value, label]) => ({ value, label }))
   }, [list.items])
 
   const filtered = useMemo(() => {
@@ -192,127 +192,146 @@ export function FoodFinishEntryPanel({ onRegistered }: Props) {
 
   return (
     <section className="foodFinishLayout" aria-label="산출 입력 (포장구역 PC)">
-      <Panel
-        title={list.loaded ? `산출 대기 목록 (${list.items.length}건)` : '산출 대기 목록'}
-        action={
+      {/* ① 작업지시 선택 */}
+      <div className="foodFinishCard">
+        <header className="foodFinishCardHead">
+          <div className="foodFinishCardTitle">
+            <span className={`foodFinishStep${selected ? ' is-done' : ' is-active'}`} aria-hidden="true">
+              {selected ? '✓' : '1'}
+            </span>
+            <h2>작업지시 선택</h2>
+            {list.loaded && <span className="foodFinishCount">{list.items.length}건 대기</span>}
+          </div>
           <div className="foodFinishPanelAction">
             {streamConnected ? (
               <Badge tone="good">실시간 반영 중</Badge>
             ) : (
               <Badge tone="muted">15초마다 자동 새로고침</Badge>
             )}
-            <button type="button" className="foodFinishPlainBtn" onClick={fetchList}>
+            <button type="button" className="foodFinishGhostBtn" onClick={fetchList}>
               새로고침
             </button>
           </div>
-        }
-      >
-        <p className="foodFinishHint">
-          태블릿에서 직전 공정까지 끝나 <b>산출만 입력하면 되는</b> 작업지시 라인입니다. 대기 시작은 직전 공정이 끝난
-          시각이고, 여기서 등록하면 그 즉시 재고 반영과 LOT 발급까지 끝납니다.
-        </p>
+        </header>
 
-        <div className="foodFinishSearch">
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="작업지시번호 또는 수주번호로 찾기"
-            aria-label="작업지시번호 또는 수주번호 검색"
-          />
-          <select value={itemFilter} onChange={(e) => setItemFilter(e.target.value)} aria-label="산출 품목">
-            <option value="">전체 품목</option>
-            {itemOptions.map((o) => (
-              <option key={o.code} value={o.code}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <div className="foodFinishCardBody">
+          <p className="foodFinishHint">
+            직전 공정까지 끝나 산출만 남은 작업입니다. 등록하면 재고 반영과 LOT 발급이 바로 진행됩니다.
+          </p>
 
-        {!list.loaded ? (
-          <div className="foodFinishLoading">
-            <Spinner />
+          <div className="foodFinishSearch">
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="작업지시번호 또는 수주번호로 찾기"
+              aria-label="작업지시번호 또는 수주번호 검색"
+            />
+            <SelectBox
+              className="foodFinishItemSelect"
+              value={itemFilter}
+              options={itemOptions}
+              onChange={setItemFilter}
+              placeholder="전체 품목"
+              clearLabel="전체 품목"
+              ariaLabel="산출 품목"
+            />
           </div>
-        ) : list.failed && list.items.length === 0 ? (
-          <div className="foodFinishError" role="alert">
-            산출 대기 목록을 불러오지 못했습니다. 새로고침으로 다시 시도해 주세요.
-          </div>
-        ) : (
-          <>
-            {list.failed && (
-              <div className="foodFinishError" role="alert">
-                최신 목록을 불러오지 못해 마지막으로 받은 목록을 보여주고 있습니다.
-              </div>
-            )}
-            <div className="foodFinishTableWrap">
-              <table className="foodFinishTable">
-                <thead>
-                  <tr>
-                    <th>작업지시</th>
-                    <th>수주</th>
-                    <th>산출 예정 품목</th>
-                    <th>공정</th>
-                    <th>대기 시작</th>
-                    <th>담당자</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="foodFinishEmptyCell">
-                        {list.items.length === 0
-                          ? '산출 입력을 기다리는 작업이 없습니다.'
-                          : '조건에 맞는 작업이 없습니다.'}
-                      </td>
-                    </tr>
-                  ) : (
-                    filtered.map((l) => {
-                      const mins = waitMinutes(l.waitingSince, now)
-                      const isSelected = l.workOrderLineId === selectedId
-                      return (
-                        <tr
-                          key={l.workOrderLineId}
-                          className={isSelected ? 'is-selected' : undefined}
-                          onClick={() => setSelectedId(l.workOrderLineId)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault()
-                              setSelectedId(l.workOrderLineId)
-                            }
-                          }}
-                          tabIndex={0}
-                          aria-selected={isSelected}
-                        >
-                          <td>
-                            <span className="foodFinishCode">{l.workId}</span>
-                          </td>
-                          <td>{l.orderCode || '-'}</td>
-                          <td>{l.itemNm || l.itemCode}</td>
-                          <td>{l.operNm || l.operCode}</td>
-                          <td
-                            className={`foodFinishNum${mins != null && mins >= LONG_WAIT_MIN ? ' is-long' : ''}`}
-                          >
-                            {l.waitingSince && mins != null ? (
-                              `${formatHm(l.waitingSince)} (${formatWaitText(mins)})`
-                            ) : (
-                              <span className="foodFinishMuted">- (첫 공정)</span>
-                            )}
-                          </td>
-                          <td>{l.managerNm || l.managerId || '-'}</td>
-                        </tr>
-                      )
-                    })
-                  )}
-                </tbody>
-              </table>
+
+          {!list.loaded ? (
+            <div className="foodFinishLoading">
+              <Spinner />
             </div>
-          </>
-        )}
-      </Panel>
+          ) : list.failed && list.items.length === 0 ? (
+            <div className="foodFinishError" role="alert">
+              산출 대기 목록을 불러오지 못했습니다. 새로고침으로 다시 시도해 주세요.
+            </div>
+          ) : (
+            <>
+              {list.failed && (
+                <div className="foodFinishError" role="alert">
+                  최신 목록을 불러오지 못해 마지막으로 받은 목록을 보여주고 있습니다.
+                </div>
+              )}
+              <div className="foodFinishTableWrap">
+                <table className="foodFinishTable">
+                  <thead>
+                    <tr>
+                      <th>작업지시</th>
+                      <th>수주</th>
+                      <th>산출 예정 품목</th>
+                      <th>공정</th>
+                      <th>대기</th>
+                      <th>담당자</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="foodFinishEmptyCell">
+                          {list.items.length === 0
+                            ? '산출 입력을 기다리는 작업이 없습니다.'
+                            : '조건에 맞는 작업이 없습니다. 검색어나 품목을 바꿔 보세요.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      filtered.map((l) => {
+                        const mins = waitMinutes(l.waitingSince, now)
+                        const isSelected = l.workOrderLineId === selectedId
+                        const isLong = mins != null && mins >= LONG_WAIT_MIN
+                        return (
+                          <tr
+                            key={l.workOrderLineId}
+                            className={isSelected ? 'is-selected' : undefined}
+                            onClick={() => setSelectedId(l.workOrderLineId)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                setSelectedId(l.workOrderLineId)
+                              }
+                            }}
+                            tabIndex={0}
+                            aria-selected={isSelected}
+                          >
+                            <td>
+                              <span className="foodFinishCode">{l.workId}</span>
+                            </td>
+                            <td>{l.orderCode || '-'}</td>
+                            <td>{l.itemNm || l.itemCode}</td>
+                            <td>{l.operNm || l.operCode}</td>
+                            <td>
+                              {l.waitingSince && mins != null ? (
+                                <span className={`foodFinishWait${isLong ? ' is-long' : ''}`}>
+                                  <b>{formatHm(l.waitingSince)}</b>
+                                  <span>{formatWaitText(mins)}</span>
+                                </span>
+                              ) : (
+                                <span className="foodFinishMuted">첫 공정</span>
+                              )}
+                            </td>
+                            <td>{l.managerNm || l.managerId || '-'}</td>
+                          </tr>
+                        )
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
 
-      <aside className="foodFinishEntry" aria-label="산출 입력">
-        <h2 className="foodFinishEntryTitle">산출 입력</h2>
+      {/* ② 산출 입력 */}
+      <aside className={`foodFinishCard foodFinishEntry${selected ? '' : ' is-idle'}`} aria-label="산출 입력">
+        <header className="foodFinishCardHead">
+          <div className="foodFinishCardTitle">
+            <span className={`foodFinishStep${selected ? ' is-active' : ''}`} aria-hidden="true">
+              2
+            </span>
+            <h2>산출 입력</h2>
+          </div>
+        </header>
         {selected ? (
           <FinishEntryForm
             key={selected.workOrderLineId}
@@ -324,12 +343,17 @@ export function FoodFinishEntryPanel({ onRegistered }: Props) {
           />
         ) : (
           <div className="foodFinishEntryEmpty">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
               <rect x="9" y="3" width="6" height="4" rx="1" />
               <path d="M9 14l2 2 4-4" />
             </svg>
-            <p>왼쪽 목록에서 산출을 입력할 작업을 선택하세요.</p>
+            <strong>작업지시를 먼저 선택하세요</strong>
+            <ol className="foodFinishGuide">
+              <li>왼쪽 목록에서 산출할 작업을 고릅니다.</li>
+              <li>산출 수량과 불량을 입력합니다.</li>
+              <li>산출 등록을 누르면 재고와 LOT에 반영됩니다.</li>
+            </ol>
           </div>
         )}
       </aside>
@@ -419,6 +443,10 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
   }, [line.operCode, loadDefectOptions, defectReloadKey])
 
   const defectOptions = defectState.options
+  const defectSelectOptions = useMemo(
+    () => defectOptions.map((o) => ({ value: o.defCode, label: o.defNm })),
+    [defectOptions],
+  )
 
   const mins = waitMinutes(line.waitingSince, now)
 
@@ -444,7 +472,8 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
   const hasPositive = enteredMaterials.some((m) => m.qty > 0)
   // LOT을 발급받는 산출 예정 품목 기준으로 박스 수 기본값 계산
   const productMaterial = materials.find((m) => m.itemCode === line.itemCode)
-  const defaultBoxQty = calcDefaultBoxQty(parseQty(qtyByItem[line.itemCode] ?? ''), productMaterial)
+  const productQty = parseQty(qtyByItem[line.itemCode] ?? '')
+  const defaultBoxQty = calcDefaultBoxQty(productQty, productMaterial)
   const boxQtyInput = manualBoxQtyInput ?? String(defaultBoxQty)
   const boxQty = parseBoxQty(boxQtyInput)
   const boxQtyError = boxQty == null ? '1 이상의 정수를 입력하세요.' : undefined
@@ -463,6 +492,9 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
     })
     return errs
   }, [defects])
+
+  // 하단 실시간 요약
+  const defectTotal = defects.reduce((sum, d) => sum + Math.max(0, parseQty(d.qty) ?? 0), 0)
 
   const formError =
     materials.length === 0
@@ -532,184 +564,208 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
 
   return (
     <>
-      <div className="foodFinishRecap">
-        <span className="foodFinishRecap__wo">{line.workId}</span>
-        <span className="foodFinishRecap__item">
-          {line.itemNm || line.itemCode} · {line.operNm} <span className="foodFinishMuted">({line.operCode})</span>
-        </span>
-        <span className="foodFinishRecap__meta">
-          {line.orderCode || '-'} · 담당 {line.managerNm || line.managerId || '-'}
-          {mins != null ? ` · ${formatWaitText(mins)}` : ''}
-        </span>
-      </div>
-
-      <div className="foodFinishFieldGroup">
-        <span className="foodFinishFieldLabel">산출 자재</span>
-        {materials.length === 0 ? (
-          <span className="foodFinishMuted">정의된 산출 자재가 없습니다.</span>
-        ) : (
-          materials.map((m) => {
-            const err = touched ? materialErrors[m.itemCode] : undefined
-            return (
-              <div key={m.itemCode} className="foodFinishMatRow">
-                <span className="foodFinishMatRow__name">
-                  {m.itemNm} <span className="foodFinishMuted">({m.itemCode})</span>
-                </span>
-                <div className="foodFinishMatRow__input">
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    value={qtyByItem[m.itemCode] ?? ''}
-                    onChange={(e) => setQtyByItem((prev) => ({ ...prev, [m.itemCode]: e.target.value }))}
-                    placeholder="0.00"
-                    aria-label={`${m.itemNm} 산출 수량`}
-                    aria-invalid={err ? true : undefined}
-                    disabled={submitting}
-                  />
-                  <span className="foodFinishUnit">{m.unit}</span>
-                </div>
-                {err && <span className="foodFinishFieldError">{err}</span>}
-              </div>
-            )
-          })
-        )}
-      </div>
-
-      <div className="foodFinishFieldGroup">
-        <span className="foodFinishFieldLabel">포장</span>
-        <div className="foodFinishMatRow">
-          <span className="foodFinishMatRow__name">포장 박스 수</span>
-          <div className="foodFinishMatRow__input">
-            <input
-              type="number"
-              inputMode="numeric"
-              step="1"
-              min="1"
-              value={boxQtyInput}
-              onChange={(e) => setManualBoxQtyInput(e.target.value)}
-              aria-label="포장 박스 수"
-              aria-invalid={touched && boxQtyError ? true : undefined}
-              disabled={submitting}
-            />
-            <span className="foodFinishUnit">박스</span>
-          </div>
-          {touched && boxQtyError && <span className="foodFinishFieldError">{boxQtyError}</span>}
+      <div className="foodFinishEntryBody">
+        <div className="foodFinishRecap">
+          <span className="foodFinishRecap__wo">{line.workId}</span>
+          <span className="foodFinishRecap__item">{line.itemNm || line.itemCode}</span>
+          <span className="foodFinishRecap__meta">
+            {line.operNm} ({line.operCode}) · 수주 {line.orderCode || '-'} · 담당 {line.managerNm || line.managerId || '-'}
+            {mins != null ? ` · ${formatWaitText(mins)}` : ''}
+          </span>
         </div>
-      </div>
 
-      <div className="foodFinishFieldGroup">
-        <span className="foodFinishFieldLabel">불량 (선택)</span>
-        {defectState.status === 'loading' ? (
-          <span className="foodFinishMuted">불량 유형을 불러오는 중...</span>
-        ) : defectState.status === 'failed' ? (
-          <div className="foodFinishInlineRetry">
-            <span className="foodFinishFieldError">불량 유형을 불러오지 못했습니다.</span>
-            <button type="button" className="foodFinishAddBtn" onClick={() => setDefectReloadKey((k) => k + 1)}>
-              다시 시도
-            </button>
-          </div>
-        ) : defectOptions.length === 0 ? (
-          <span className="foodFinishMuted">이 공정에 등록된 불량 유형이 없습니다.</span>
-        ) : (
-          <>
-            {defects.map((d) => {
-              const err = touched ? defectErrors[d.key] : undefined
+        <div className="foodFinishFieldGroup">
+          <span className="foodFinishFieldLabel">산출 자재</span>
+          {materials.length === 0 ? (
+            <span className="foodFinishMuted">정의된 산출 자재가 없습니다.</span>
+          ) : (
+            materials.map((m) => {
+              const err = touched ? materialErrors[m.itemCode] : undefined
               return (
-                <div key={d.key} className="foodFinishDefectWrap">
-                  <div className="foodFinishDefectRow">
-                    <select
-                      value={d.defCode}
-                      onChange={(e) => updateDefect(d.key, { defCode: e.target.value })}
-                      aria-label="불량 유형"
-                      disabled={submitting}
-                    >
-                      <option value="">불량 유형 선택</option>
-                      {defectOptions.map((o) => (
-                        <option key={o.defCode} value={o.defCode}>
-                          {o.defNm}
-                        </option>
-                      ))}
-                    </select>
+                <div key={m.itemCode} className="foodFinishMatRow">
+                  <span className="foodFinishMatRow__name">
+                    {m.itemNm} <span className="foodFinishMuted">({m.itemCode})</span>
+                  </span>
+                  <div className="foodFinishMatRow__input">
                     <input
                       type="number"
                       inputMode="decimal"
                       step="0.01"
                       min="0"
-                      value={d.qty}
-                      onChange={(e) => updateDefect(d.key, { qty: e.target.value })}
+                      value={qtyByItem[m.itemCode] ?? ''}
+                      onChange={(e) => setQtyByItem((prev) => ({ ...prev, [m.itemCode]: e.target.value }))}
                       placeholder="0.00"
-                      aria-label="불량 수량"
+                      aria-label={`${m.itemNm} 산출 수량`}
                       aria-invalid={err ? true : undefined}
                       disabled={submitting}
                     />
-                    <button
-                      type="button"
-                      className="foodFinishRemoveBtn"
-                      onClick={() => removeDefect(d.key)}
-                      aria-label="불량 줄 삭제"
-                      disabled={submitting}
-                    >
-                      삭제
-                    </button>
+                    <span className="foodFinishUnit">{m.unit}</span>
                   </div>
                   {err && <span className="foodFinishFieldError">{err}</span>}
                 </div>
               )
-            })}
-            <button type="button" className="foodFinishAddBtn" onClick={addDefect} disabled={submitting}>
-              + 불량 유형 추가
-            </button>
-          </>
-        )}
-      </div>
+            })
+          )}
+        </div>
 
-      <div className="foodFinishInfo">
-        {hasPositive ? (
-          <>
-            등록하면{' '}
-            {enteredMaterials
-              .filter((m) => m.qty > 0)
-              .map((m, i) => {
-                const mat = materials.find((x) => x.itemCode === m.itemCode)
+        <div className="foodFinishFieldGroup">
+          <span className="foodFinishFieldLabel">포장</span>
+          <div className="foodFinishMatRow">
+            <span className="foodFinishMatRow__name">포장 박스 수</span>
+            <div className="foodFinishMatRow__input">
+              <input
+                type="number"
+                inputMode="numeric"
+                step="1"
+                min="1"
+                value={boxQtyInput}
+                onChange={(e) => setManualBoxQtyInput(e.target.value)}
+                aria-label="포장 박스 수"
+                aria-invalid={touched && boxQtyError ? true : undefined}
+                disabled={submitting}
+              />
+              <span className="foodFinishUnit">박스</span>
+            </div>
+            {touched && boxQtyError && <span className="foodFinishFieldError">{boxQtyError}</span>}
+          </div>
+        </div>
+
+        <div className="foodFinishFieldGroup">
+          <span className="foodFinishFieldLabel">불량 (선택)</span>
+          {defectState.status === 'loading' ? (
+            <span className="foodFinishMuted">불량 유형을 불러오는 중...</span>
+          ) : defectState.status === 'failed' ? (
+            <div className="foodFinishInlineRetry">
+              <span className="foodFinishFieldError">불량 유형을 불러오지 못했습니다.</span>
+              <button type="button" className="foodFinishLinkBtn" onClick={() => setDefectReloadKey((k) => k + 1)}>
+                다시 시도
+              </button>
+            </div>
+          ) : defectOptions.length === 0 ? (
+            <span className="foodFinishMuted">이 공정에 등록된 불량 유형이 없습니다.</span>
+          ) : (
+            <>
+              {defects.map((d) => {
+                const err = touched ? defectErrors[d.key] : undefined
+                // 다른 줄에서 이미 고른 유형은 목록에서 제외
+                const usedElsewhere = new Set(defects.filter((x) => x.key !== d.key && x.defCode).map((x) => x.defCode))
+                const rowOptions = defectSelectOptions.filter((o) => !usedElsewhere.has(o.value))
                 return (
-                  <span key={m.itemCode}>
-                    {i > 0 && ', '}
-                    <b>
-                      {mat?.itemNm || m.itemCode} 재고 +{formatQty(m.qty)}
-                      {mat?.unit ?? ''}
-                    </b>
-                  </span>
+                  <div key={d.key} className="foodFinishDefectWrap">
+                    <div className="foodFinishDefectRow">
+                      <SelectBox
+                        value={d.defCode}
+                        options={rowOptions}
+                        onChange={(v) => updateDefect(d.key, { defCode: v })}
+                        placeholder="불량 유형 선택"
+                        ariaLabel="불량 유형"
+                        disabled={submitting}
+                        invalid={Boolean(err) && !d.defCode}
+                      />
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        value={d.qty}
+                        onChange={(e) => updateDefect(d.key, { qty: e.target.value })}
+                        placeholder="0.00"
+                        aria-label="불량 수량"
+                        aria-invalid={err ? true : undefined}
+                        disabled={submitting}
+                      />
+                      <button
+                        type="button"
+                        className="foodFinishIconBtn"
+                        onClick={() => removeDefect(d.key)}
+                        aria-label="불량 줄 삭제"
+                        disabled={submitting}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                          <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    </div>
+                    {err && <span className="foodFinishFieldError">{err}</span>}
+                  </div>
                 )
               })}
-            , {lotIssueText}, 이 라인이 완료 처리됩니다.
-          </>
-        ) : (
-          <>등록하면 산출 자재 재고 반영, {lotIssueText}, 이 라인이 완료 처리됩니다.</>
-        )}{' '}
-        작업지시의 다른 라인도 모두 끝났으면 작업지시 자체도 자동으로 완료됩니다.
-      </div>
-
-      {touched && formError && (
-        <div className="foodFinishError" role="alert">
-          {formError}
+              <button
+                type="button"
+                className="foodFinishLinkBtn"
+                onClick={addDefect}
+                disabled={submitting || defects.length >= defectOptions.length}
+              >
+                + 불량 유형 추가
+              </button>
+            </>
+          )}
         </div>
-      )}
 
-      <div className="foodFinishActions">
-        <button
-          type="button"
-          className="primaryButton"
-          onClick={() => void handleSubmit()}
-          disabled={submitting || materials.length === 0}
-        >
-          {submitting ? '등록 중...' : '산출 등록'}
-        </button>
-        <button type="button" className="foodFinishPlainBtn" onClick={onCancel} disabled={submitting}>
-          선택 해제
-        </button>
+        <div className="foodFinishInfo">
+          {hasPositive ? (
+            <>
+              등록하면{' '}
+              {enteredMaterials
+                .filter((m) => m.qty > 0)
+                .map((m, i) => {
+                  const mat = materials.find((x) => x.itemCode === m.itemCode)
+                  return (
+                    <span key={m.itemCode}>
+                      {i > 0 && ', '}
+                      <b>
+                        {mat?.itemNm || m.itemCode} 재고 +{formatQty(m.qty)}
+                        {mat?.unit ?? ''}
+                      </b>
+                    </span>
+                  )
+                })}
+              , {lotIssueText}, 이 라인이 완료 처리됩니다.
+            </>
+          ) : (
+            <>등록하면 산출 자재 재고 반영, {lotIssueText}, 이 라인이 완료 처리됩니다.</>
+          )}{' '}
+          작업지시의 다른 라인도 모두 끝났으면 작업지시 자체도 자동으로 완료됩니다.
+        </div>
       </div>
+
+      {/* 스크롤과 상관없이 항상 보이는 하단 영역 */}
+      <footer className="foodFinishEntryFooter">
+        <dl className="foodFinishSummary" aria-label="입력 요약">
+          <div>
+            <dt>산출</dt>
+            <dd>{productMaterial ? `${formatQty(productQty ?? 0)} ${productMaterial.unit ?? ''}` : '-'}</dd>
+          </div>
+          <div>
+            <dt>불량</dt>
+            <dd className={defectTotal > 0 ? 'is-warn' : undefined}>{formatQty(defectTotal)}</dd>
+          </div>
+          <div>
+            <dt>박스</dt>
+            <dd>{boxQty ?? '-'}</dd>
+          </div>
+        </dl>
+
+        {touched && formError && (
+          <div className="foodFinishError" role="alert">
+            {formError}
+          </div>
+        )}
+
+        <div className="foodFinishActions">
+          <button type="button" className="foodFinishGhostBtn is-large" onClick={onCancel} disabled={submitting}>
+            선택 해제
+          </button>
+          <button
+            type="button"
+            className="primaryButton"
+            onClick={() => void handleSubmit()}
+            disabled={submitting || materials.length === 0}
+          >
+            {submitting ? '등록 중...' : '산출 등록'}
+          </button>
+        </div>
+      </footer>
     </>
   )
 }

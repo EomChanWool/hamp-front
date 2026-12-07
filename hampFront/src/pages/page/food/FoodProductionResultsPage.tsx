@@ -29,14 +29,16 @@ const dummyProductionResults: ProductionResultRow[] = [
   { resultNo: 'PR-F-3105', workOrderNo: 'WO-F-2405', itemName: '헴프 캡슐', producedQty: '1300 kg', defectQty: '13 kg', yieldRate: '96%', registeredAt: '2026-06-17 14:20' },
 ]
 
+// TODO: KPI 도 식품 실적 API 연동 전까지 목업
 const productionResultKpis: { label: string; value: string; tone: StatusTone }[] = [
   { label: '금일 생산량', value: '3,420 kg', tone: 'good' },
   { label: '금일 불량률', value: '1.8%', tone: 'warn' },
   { label: '목표달성률', value: '92%', tone: 'info' },
 ]
 
+// x축이 공정 단계라 '추이'가 아니라 '공정별 진행률'
 const productionResultChart = {
-  title: '식품 실적 추이',
+  title: '공정별 진행률',
   items: [
     { label: '원료투입', value: 45, tone: 'info' as StatusTone },
     { label: '세척', value: 53, tone: 'info' as StatusTone },
@@ -164,7 +166,10 @@ export function FoodProductionResultsPage() {
   ]
 
   return (
-    <section className="screenStack">
+    <section className="screenStack foodResultsPage">
+      {/* KPI: 기존 KpiGrid(metricGrid) 그대로 */}
+      <KpiGrid kpis={productionResultKpis} />
+
       {/* 최종공정 산출 입력 (포장구역 PC) - WorkPerformance API 연동 */}
       <FoodFinishEntryPanel
         // TODO: 식품 실적 목록 API 가 나오면 여기서 아래 목록/KPI 새로고침
@@ -172,18 +177,11 @@ export function FoodProductionResultsPage() {
       />
 
       {/* 이하 식품 실적 API 연동 전까지 목업 */}
-      <KpiGrid kpis={productionResultKpis} />
       <MesAreaChart title={productionResultChart.title} items={productionResultChart.items} />
 
       <Panel
         title="식품 생산실적관리 목록"
-        toolbar={
-          <SearchBand
-            fields={searchFields}
-            onSearch={handleSearch}
-            onReset={handleReset}
-          />
-        }
+        toolbar={<SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />}
       >
         <CusTable data={pagedResults} columns={columns} onRowClick={setModalResult} />
         <CusPagination page={page} totalPages={totalPages} totalCount={filteredResults.length} onPageChange={setPage} />

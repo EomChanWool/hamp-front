@@ -357,7 +357,7 @@ button {
 
 .primaryButton {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .ghostButton {
@@ -627,7 +627,7 @@ textarea.tableInput {
 [data-theme="dark"] .pageBtn.active {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 /* ================================
@@ -702,7 +702,7 @@ textarea.tableInput {
   padding: 22px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   border-radius: 14px;
   transition: box-shadow 0.15s;
 }
@@ -711,33 +711,45 @@ textarea.tableInput {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
 }
 
+/* 상단: 아이콘 + label */
+.metricHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .metricCard .metricIcon {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  padding: 0;
-  border-radius: 8px;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: #475569;
   flex-shrink: 0;
 }
 
-.metricCard span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 500;
-  margin-bottom: 4px;
-}
-
-.metricCard span svg {
+.metricCard .metricIconSvg {
   width: 16px;
   height: 16px;
 }
 
+.metricCard .metricLabel {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 하단: value */
 .metricCard strong {
   font-size: 20px;
   font-weight: 600;
@@ -747,61 +759,73 @@ textarea.tableInput {
   font-family: "montserrat", sans-serif;
 }
 
-/* metricIcon: Light */
-.metricCard.good .metricIcon {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.metricCard.warn .metricIcon {
-  background: #ffedd5;
-  color: #c2410c;
-}
-
-.metricCard.danger .metricIcon {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.metricCard.info .metricIcon {
-  background: #e0f2fe;
-  color: #0369a1;
-}
-
-.metricCard.muted .metricIcon {
-  background: #f1f5f9;
-  color: #64748b;
-}
-
 /* metricIcon: Dark */
 [data-theme="dark"] .metricCard:hover {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 
+
+/* =========================
+   Metric Icon - Light
+========================= */
+.metricCard.good .metricIcon {
+  background: #e8f3ec;
+  border-color: transparent;
+  color: #39805a;
+}
+
+.metricCard.warn .metricIcon {
+  background: #f8f0e2;
+  border-color: transparent;
+  color: #b17a2d;
+}
+
+.metricCard.danger .metricIcon {
+  background: #f8e9e9;
+  border-color: transparent;
+  color: #c44d4d;
+}
+
+.metricCard.info .metricIcon {
+  background: #eaf0f8;
+  border-color: transparent;
+  color: #4775b5;
+}
+
+.metricCard.muted .metricIcon {
+  background: #eef0f2;
+  border-color: transparent;
+  color: #737e8c;
+}
+
+/* =========================
+   Metric Icon - Dark
+========================= */
 [data-theme="dark"] .metricCard.good .metricIcon {
-  background: rgba(74, 222, 128, 0.14);
-  color: #4ade80;
+  background: rgba(57, 128, 90, 0.18);
+  color: #75c797;
 }
 
 [data-theme="dark"] .metricCard.warn .metricIcon {
-  background: rgba(251, 146, 60, 0.14);
-  color: #fb923c;
+  background: rgba(177, 122, 45, 0.18);
+  color: #e5b66f;
 }
 
 [data-theme="dark"] .metricCard.danger .metricIcon {
-  background: rgba(248, 113, 113, 0.14);
-  color: #f87171;
+  background: rgba(196, 77, 77, 0.18);
+  color: #f08080;
 }
 
 [data-theme="dark"] .metricCard.info .metricIcon {
-  background: rgba(56, 189, 248, 0.14);
-  color: #38bdf8;
+  background: rgba(71, 117, 181, 0.2);
+  color: #83aae5;
 }
 
 [data-theme="dark"] .metricCard.muted .metricIcon {
-  background: rgba(148, 163, 184, 0.14);
-  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  color: #a1aab8;
 }
+
 
 .contentGrid {
   display: grid;

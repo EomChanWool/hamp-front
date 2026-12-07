@@ -882,7 +882,7 @@
 }
 
 .primaryButton {
-  color: #fff;
+  color: var(--on-primary);
   background: var(--perm-solid);
   border: 1px solid transparent;
 }
