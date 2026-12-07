@@ -608,8 +608,7 @@ export function InpiProductionResultsPage() {
           title={runningFailed ? '작업 중인 작업지시' : `작업 중인 작업지시 (${runningItems.length}건)`}
           action={
             <span className="inpiPerfPanelHint">
-              현장 순서: 작업지시서 찍기 → 넣을 원료 라벨들 찍기 → 작업지시서 다시 찍기(마감). 그다음 여기서 실적 줄을
-              추가하면 찍은 원료가 미리 채워집니다.
+              현장 순서: 작업지시서 찍기 → 넣을 원료 라벨들 찍기 → 작업지시서 다시 찍기(마감).
             </span>
           }
         >
