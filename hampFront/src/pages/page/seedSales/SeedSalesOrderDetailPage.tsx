@@ -404,7 +404,7 @@ export function SeedSalesOrderDetailPage() {
             {hasLegacyLines(order.lines || []) && (
               <div className="detailSection detailSection--full">
                 <p className="soAllocLegacyNotice" role="note">
-                  이 수주에는 배분 비율 없이 등록된 기존 품목 라인이 있습니다. 저장하면 아래 배분 비율 기준의 4개 라인(헴프오일·헴프씨드·헴프 파우더·헴프박 농축액)으로 다시 저장되고, 그 밖의 품목 라인은 저장 요청에서 빠집니다.
+                  배분 비율 없이 등록된 기존 품목 라인이 있습니다. 저장하면 배분 비율 기준 4개 라인으로 바뀌고, 나머지 라인은 제외됩니다.
                 </p>
               </div>
             )}
@@ -466,7 +466,7 @@ export function SeedSalesOrderDetailPage() {
               </table>
             </div>
             <p className="soAllocTableHint">
-              배분 투입량은 원물(RAW) 그룹은 탈피씨드, 헴프박(PARK) 그룹은 건조 헴프박 기준입니다. 예정 산출수량이 미정인 품목은 수율이 확정되지 않은 분기입니다.
+              배분 투입량 기준: 원물 = 탈피씨드, 헴프박 = 건조 헴프박 · 미정 = 수율 미확정
             </p>
           </div>
         )}

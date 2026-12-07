@@ -179,7 +179,7 @@ export function SalesOrderAllocationSection({
       variant={variant}
       titleId={`so-alloc-raw-${variant}`}
       title="생산 배분 · 원물 (탈피씨드)"
-      desc="탈피씨드 중 헴프오일에 배분할 비율을 입력합니다. 나머지는 헴프씨드(완제품)에 자동 배분됩니다."
+      desc="탈피씨드 중 헴프오일에 배분할 비율을 입력합니다."
     >
       <PercentControl
         id={`so-alloc-oil-${variant}`}
@@ -234,7 +234,7 @@ export function SalesOrderAllocationSection({
       variant={variant}
       titleId={`so-alloc-park-${variant}`}
       title="생산 배분 · 부산물 재투입 (헴프박)"
-      desc="헴프오일 공정에서 나오는 헴프박을 건조한 뒤 분말/농축으로 나누는 비율입니다. 나머지는 헴프박 농축액에 자동 배분됩니다."
+      desc="헴프오일 공정에서 나오는 헴프박을 건조한 뒤 분말/농축으로 나누는 비율입니다."
     >
       <PercentControl
         id={`so-alloc-powder-${variant}`}
