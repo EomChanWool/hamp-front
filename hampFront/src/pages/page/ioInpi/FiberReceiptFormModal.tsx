@@ -393,7 +393,6 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
         <div className="detailModalHeader">
           <div>
             <h3 id={titleId}>{receipt ? `인피 입고 상세 · ${receipt.receiptLotCode}` : '인피 입고 등록'}</h3>
-            <span>{isEdit ? '입고 LOT 번호는 수정해도 바뀌지 않습니다.' : '입고 LOT 번호는 등록 시 자동으로 부여됩니다.'}</span>
           </div>
           <button type="button" className="detailModalClose" aria-label="닫기" disabled={isSaving} onClick={handleClose}>
             ×
@@ -403,7 +402,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
         <div className="detailModalBody">
           {receipt?.labelPrinted && (
             <div className="inpiFormFull inpiPrintedNotice">
-              이미 라벨이 인쇄된 입고입니다. 거래처·수주·원료·중량·입고일시를 바꾸면 붙어 있는 라벨과 내용이 달라집니다.
+              이미 라벨이 인쇄된 입고입니다. 내용 수정 시 라벨을 다시 인쇄해 주세요.
             </div>
           )}
 
@@ -464,8 +463,8 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               id={id('order')}
               value={form.orderCode}
               options={orderSelectOptions}
-              placeholder="수주 없음 (나중에 연결)"
-              clearLabel="수주 없음 (나중에 연결)"
+              placeholder="수주 없음"
+              clearLabel="수주 없음"
               disabled={!form.bpCode}
               onChange={handleOrderChange}
             />
@@ -538,7 +537,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               id={id('stor')}
               className="tableInput"
               maxLength={30}
-              placeholder="예) WH-FIBER-01"
+              placeholder="보관 창고 입력"
               value={form.storId}
               onChange={(e) => update({ storId: e.target.value })}
             />
@@ -572,7 +571,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               ref={noteRef}
               className="tableInput"
               maxLength={255}
-              placeholder="메모 (선택)"
+              placeholder="비고를 입력하세요"
               value={form.note}
               onChange={(e) => update({ note: e.target.value })}
             />
