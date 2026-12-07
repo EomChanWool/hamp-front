@@ -1,0 +1,366 @@
+/* ==========================================================================
+   씨드출고관리 - 출고지시 상세 (sod- 접두사)
+   인피 출고지시서 상세(fsh-) 레이아웃을 씨드용으로 옮김. 인쇄/바코드/QR 없음.
+   Layout.css 의 CSS 변수(다크모드 포함)를 그대로 사용
+   ========================================================================== */
+
+.sodHeadStatus {
+  display: flex;
+  align-items: center;
+}
+
+/* ── 진행 스테퍼 ── */
+.sodStepper {
+  display: grid;
+  grid-template-columns: repeat(var(--steps, 3), minmax(0, 1fr));
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 20px 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.sodStep {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-right: 16px;
+}
+
+/* 다음 단계로 이어지는 연결선 */
+.sodStep:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: 40px;
+  right: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.sodStep.is-done:not(:last-child)::after {
+  background: #16a34a;
+}
+
+.sodStep__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 2px solid var(--border);
+  box-sizing: border-box;
+}
+
+.sodStep.is-done .sodStep__dot {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+}
+
+/* 현재 단계: 파랑 (민트 primary는 흰 배경에서 글자 대비가 낮음) */
+.sodStep.is-now .sodStep__dot {
+  background: var(--blue, #2563eb);
+  border-color: var(--blue, #2563eb);
+  color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue, #2563eb) 18%, transparent);
+}
+
+.sodStep__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sodStep__body b {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-heading);
+}
+
+.sodStep__body span {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sodStep.is-off .sodStep__body b {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.sodStep.is-now .sodStep__body span {
+  color: var(--blue, #2563eb);
+  font-weight: 600;
+}
+
+/* 지연 */
+.sodStep.is-late .sodStep__dot {
+  background: var(--danger, #c0293d);
+  border-color: var(--danger, #c0293d);
+  color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger, #c0293d) 18%, transparent);
+}
+
+.sodStep.is-late .sodStep__body b,
+.sodStep.is-late .sodStep__body span {
+  color: var(--danger, #c0293d);
+}
+
+.sodStep.is-late .sodStep__body span {
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .sodStepper {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 16px 20px;
+  }
+
+  .sodStep {
+    flex-direction: row;
+    gap: 14px;
+    padding: 0 0 20px;
+  }
+
+  .sodStep:last-child {
+    padding-bottom: 0;
+  }
+
+  .sodStep:not(:last-child)::after {
+    top: 34px;
+    bottom: 6px;
+    left: 13px;
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+}
+
+/* ── 수주 카드 ── */
+.sodOrder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  margin-bottom: 32px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.sodOrder__id {
+  display: flex;
+  gap: 16px;
+  padding: 20px 24px;
+  background: var(--bg-subtle);
+  border-right: 1px solid var(--border);
+}
+
+.sodOrder__item {
+  flex: 1 1 0;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sodOrder__label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sodOrder__code {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sodOrder__name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+
+.sodOrder__sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sodOrder__kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.sodOrder__kpis > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 20px 24px;
+}
+
+.sodOrder__kpis > div + div {
+  border-left: 1px solid var(--border);
+}
+
+.sodOrder__kpis dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sodOrder__kpis dd {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.sodOrder__kpis dd b {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.sodOrder__kpis dd small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.sodOrder__kpis dd.is-date {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.sodOrder__kpis dd.is-late {
+  color: var(--danger, #c0293d);
+}
+
+/* KPI 안 작은 진행 막대 */
+.sodBar {
+  display: block;
+  width: 100%;
+  max-width: 160px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--seg-rest, #e3e6ea);
+  overflow: hidden;
+}
+
+.sodBar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #f59e0b;
+  transition: width 0.25s;
+}
+
+.sodBar.is-done > span {
+  background: var(--primary, #57d3a1);
+}
+
+.sodBar.is-late > span {
+  background: var(--danger, #c0293d);
+}
+
+@media (max-width: 900px) {
+  .sodOrder {
+    grid-template-columns: 1fr;
+  }
+
+  .sodOrder__id {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 560px) {
+  .sodOrder__id {
+    flex-direction: column;
+  }
+
+  .sodOrder__kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .sodOrder__kpis > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* ── 라인 섹션 ── */
+.sodSection {
+  margin-bottom: 24px;
+}
+
+.sodCount {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* 라인 합계 줄 */
+.sodTotalBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--bg-subtle, #f8fafc);
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sodTotalBar > span:first-child {
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.sodTotalBar b {
+  font-size: 15px;
+  color: var(--text-heading);
+}
+
+.sodTotalBar em {
+  margin-left: 12px;
+  font-style: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sodBar > span {
+    transition: none;
+  }
+}
