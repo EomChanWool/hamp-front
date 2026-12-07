@@ -561,7 +561,7 @@ export function InpiProductionResultsPage() {
             {!recentFailed && <small>kg</small>}
           </div>
           <div className="inpiPerfMetricSub">
-            {recentFailed ? '오늘 실적을 불러오지 못했습니다.' : `실적 ${todaySummary.count}줄 · 제품 재고 증가분`}
+            {recentFailed ? '오늘 실적을 불러오지 못했습니다.' : `실적 ${todaySummary.count}줄`}
           </div>
         </article>
 
@@ -576,9 +576,9 @@ export function InpiProductionResultsPage() {
             {recentFailed ? '-' : formatNum(todaySummary.inputQty, 1)}
             {!recentFailed && <small>kg</small>}
           </div>
-          <div className="inpiPerfMetricSub">
-            {recentFailed ? '오늘 실적을 불러오지 못했습니다.' : '원물 재고 차감분'}
-          </div>
+          {recentFailed && (
+            <div className="inpiPerfMetricSub">오늘 실적을 불러오지 못했습니다.</div>
+          )}
         </article>
 
         <button
@@ -596,9 +596,9 @@ export function InpiProductionResultsPage() {
             {runningFailed ? '-' : runningItems.length}
             {!runningFailed && <small>건</small>}
           </div>
-          <div className="inpiPerfMetricSub">
-            {runningFailed ? '작업 중인 작업지시를 불러오지 못했습니다.' : '눌러서 실적 줄 추가 · 작업 완료'}
-          </div>
+          {runningFailed && (
+            <div className="inpiPerfMetricSub">작업 중인 작업지시를 불러오지 못했습니다.</div>
+          )}
         </button>
       </section>
 
@@ -606,11 +606,6 @@ export function InpiProductionResultsPage() {
       <div ref={runningPanelRef}>
         <Panel
           title={runningFailed ? '작업 중인 작업지시' : `작업 중인 작업지시 (${runningItems.length}건)`}
-          action={
-            <span className="inpiPerfPanelHint">
-              현장 순서: 작업지시서 찍기 → 넣을 원료 라벨들 찍기 → 작업지시서 다시 찍기(마감).
-            </span>
-          }
         >
           {isLoadingRunning && runningItems.length === 0 ? (
             <div className="inpiPerfSectionLoading">
@@ -621,9 +616,7 @@ export function InpiProductionResultsPage() {
               작업 중인 작업지시를 불러오지 못했습니다. 새로고침으로 다시 시도해 주세요.
             </div>
           ) : runningItems.length === 0 ? (
-            <p className="inpiPerfEmptyText">
-              작업 중인 작업지시가 없습니다. 현장에서 작업지시서 바코드를 찍으면 여기에 나타납니다.
-            </p>
+            <p className="inpiPerfEmptyText">작업 중인 작업지시가 없습니다.</p>
           ) : (
             <div className="inpiPerfWoCards">
               {runningItems.map(({ detail, pendingScans, scanFailed }) => {
@@ -654,7 +647,7 @@ export function InpiProductionResultsPage() {
                       <div className="inpiPerfRecLine" role="status">
                         <i className="inpiPerfRecLine__dot" aria-hidden="true" />
                         <span className="inpiPerfRecLine__text">
-                          현장에서 원료 기록 중 · {formatHm(wo.inputScanStartedAt)}부터 · 끝나면 작업지시서를 다시 찍습니다
+                          원료 스캔 기록 중 ({formatHm(wo.inputScanStartedAt)}~)
                         </span>
                         <button
                           type="button"
@@ -702,10 +695,8 @@ export function InpiProductionResultsPage() {
                     )}
                     {allocationDone && (
                       <div className="inpiPerfWoDone" role="status">
-                        수주 배분량을 모두 투입했습니다.{' '}
-                        {pendingScans.length > 0
-                          ? '남은 현장 스캔은 [실적 줄 추가]에서 삭제한 뒤 작업을 완료합니다.'
-                          : '작업 완료를 진행하세요.'}
+                        배분량 투입 완료
+                        {pendingScans.length > 0 && ' · 남은 스캔은 [실적 줄 추가]에서 삭제'}
                       </div>
                     )}
 
@@ -886,7 +877,6 @@ export function InpiProductionResultsPage() {
               )}`
             : undefined
         }
-        footerNote="바코드 값은 포장 번호(제품 LOT-순번)입니다. 출고할 때 현장에서 포대마다 이 바코드를 찍어 출고지시서와 맞는지 검수합니다."
       />
 
       {/* 작업 완료 모달 */}

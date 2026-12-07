@@ -948,12 +948,10 @@ export function FiberPerformanceModal({
   const isLocked = workStatus !== 'IN_PROGRESS'
   const products = workOrderDetail?.products ?? []
 
-  // 상세 보기 중량 구성 설명 계산
+  // 상세 보기 중량 구성 계산
   const viewInputQty = performance ? Number(performance.inputQty ?? 0) : 0
   const viewOutputQty = performance ? Number(performance.outputQty ?? 0) : 0
   const viewResidueQty = performance?.residueQty != null ? Number(performance.residueQty) : null
-  const viewLossQty =
-    viewResidueQty != null ? Math.round((viewInputQty - viewOutputQty - viewResidueQty) * 100) / 100 : null
   const viewPackages = useMemo(
     () => [...(performance?.packages ?? [])].sort((a, b) => a.packageSeq - b.packageSeq),
     [performance],
@@ -1084,11 +1082,6 @@ export function FiberPerformanceModal({
                   outputQty={viewOutputQty}
                   residueQty={viewResidueQty}
                 />
-                <p className="inpiPerfLegend">
-                  {viewResidueQty != null
-                    ? `투입 ${formatKg(viewInputQty)} = 생산 ${formatKg(viewOutputQty)} + 잔재 ${formatKg(viewResidueQty)} + 계량되지 않은 손실(먼지·수분 등) ${formatKg(viewLossQty)}`
-                    : `잔재를 계량하지 않아 투입 ${formatKg(viewInputQty)} 중 생산 ${formatKg(viewOutputQty)}을 뺀 ${formatKg(Math.max(0, viewInputQty - viewOutputQty))}이 잔재와 손실을 합친 양입니다.`}
-                </p>
               </div>
 
               <div className="inpiPerfMassSection">
@@ -1119,15 +1112,13 @@ export function FiberPerformanceModal({
                     </p>
                   </>
                 ) : (
-                  <p className="inpiPerfLegend">
-                    포장 정보가 없는 실적입니다. 라벨은 제품 LOT 1장으로 출력됩니다.
-                  </p>
+                  <p className="inpiPerfLegend">포장 정보 없음</p>
                 )}
               </div>
 
               {isLocked && (
                 <div className="inpiPerfWarnNote">
-                  작업지시가 {statusLabel} 상태라 이 줄을 고치거나 지울 수 없습니다. 고쳐야 하면 작업지시 화면에서 완료 취소 후 수정합니다. 라벨 재출력은 할 수 있습니다.
+                  {statusLabel} 상태의 작업지시는 수정·삭제할 수 없습니다.
                 </div>
               )}
             </>
@@ -1182,23 +1173,16 @@ export function FiberPerformanceModal({
                     {errors.productItemCode}
                   </span>
                 )}
-                <span className="inpiPerfHint">
-                  수주에 배분된 제품만 나옵니다. 원료와 제품이 맞는지(표백 원료 → 표백 솜 등)는 직접 확인해 주세요.
-                </span>
               </div>
 
               <div className="inpiPerfField">
-                <span className="inpiPerfLabel inpiPerfRequired">
-                  원물 투입{' '}
-                  <span className="inpiPerfSubLabel">· 현장에서 찍고 작업지시서로 마감한 LOT만 투입할 수 있습니다</span>
-                </span>
+                <span className="inpiPerfLabel inpiPerfRequired">원물 투입</span>
 
                 {isRecording ? (
                   <div className="inpiPerfRecLine" role="status">
                     <i className="inpiPerfRecLine__dot" aria-hidden="true" />
                     <span className="inpiPerfRecLine__text">
-                      현장에서 원료 기록 중 · {formatHm(inputScanStartedAt)}부터 · 다 찍었으면 작업지시서를 다시 찍어
-                      마감한 뒤 [다시 불러오기]를 누릅니다. 마감 전에는 저장할 수 없습니다.
+                      원료 스캔 기록 중 ({formatHm(inputScanStartedAt)}~) · 마감 후 저장 가능
                     </span>
                     <button
                       type="button"
@@ -1220,8 +1204,7 @@ export function FiberPerformanceModal({
                 ) : formScans.length === 0 && mode === 'create' ? (
                   <div className="inpiPerfRecLine is-idle" role="status">
                     <span className="inpiPerfRecLine__text">
-                      현장에서 찍은 원료가 없습니다. 현장에서 작업지시서 → 넣을 원료 라벨들 → 작업지시서(마감) 순으로 찍은
-                      뒤 [다시 불러오기]를 누릅니다.
+                      현장 스캔된 원료가 없습니다. 스캔 마감 후 [다시 불러오기]를 누르세요.
                     </span>
                     <button
                       type="button"
@@ -1237,10 +1220,7 @@ export function FiberPerformanceModal({
                 {pendingScans.length > 0 && (
                   <div className="inpiPerfScanBox" role="status">
                     <span>
-                      <b>현장에서 찍은 원료 {pendingScans.length}개 · PC 확인 전</b>
-                      {mode === 'create'
-                        ? ' - 아래 표에 미리 채웠습니다. kg을 실제 쓴 양으로 고친 뒤 저장하면 확정됩니다.'
-                        : ' - 이 줄에 넣은 LOT이면 kg을 적고 저장하면 확정됩니다.'}
+                      <b>미확정 현장 스캔 {pendingScans.length}건</b> · 저장 시 확정
                     </span>
                     <div className="inpiPerfScanList">
                       {pendingScans.map((s) => (
@@ -1409,8 +1389,7 @@ export function FiberPerformanceModal({
                 )}
                 {leftPendingLots.length > 0 && (
                   <div className="inpiPerfWarnNote" role="status">
-                    현장에서 찍은 <b>{leftPendingLots.join(', ')}</b>을(를) 이 줄에 넣지 않았습니다. 미확정으로 남고, 작업
-                    완료 전에 다른 실적 줄에 넣거나 잘못 찍은 거면 삭제해야 합니다.
+                    미투입 스캔: <b>{leftPendingLots.join(', ')}</b> (미확정 유지)
                   </div>
                 )}
               </div>
@@ -1462,12 +1441,10 @@ export function FiberPerformanceModal({
                     }}
                     suffix={<span>kg</span>}
                   />
-                  {errors.residueQty ? (
+                  {errors.residueQty && (
                     <span id="inpi-perf-err-residue" className="inpiPerfFieldError" role="alert">
                       {errors.residueQty}
                     </span>
-                  ) : (
-                    <span className="inpiPerfHint">계량하지 않았으면 비워 둡니다</span>
                   )}
                 </div>
 
@@ -1495,11 +1472,9 @@ export function FiberPerformanceModal({
                     <span id="inpi-perf-err-date" className="inpiPerfFieldError" role="alert">
                       {errors.workDate}
                     </span>
-                  ) : (
-                    <span className="inpiPerfHint">
-                      {startDate ? `작업 시작일(${startDate})부터 오늘까지` : '비워 두면 오늘 날짜'}
-                    </span>
-                  )}
+                  ) : !startDate ? (
+                    <span className="inpiPerfHint">비워 두면 오늘 날짜</span>
+                  ) : null}
                 </div>
 
                 {totalInputQty > 0 && outputQty != null && outputQty > 0 && (() => {
@@ -1541,7 +1516,7 @@ export function FiberPerformanceModal({
                     className="tableInput"
                     rows={2}
                     maxLength={255}
-                    placeholder="예) 솜 베일 1개(80×40×60), 카딩기 2호기"
+                    placeholder="작업내용 입력"
                     disabled={isBusy}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
@@ -1551,9 +1526,7 @@ export function FiberPerformanceModal({
 
               {/* 포장 나누기 */}
               <div className="inpiPerfField">
-                <span className="inpiPerfLabel">
-                  포장 나누기 <span className="inpiPerfSubLabel">· 베일·캔마다 라벨이 1장씩 나옵니다</span>
-                </span>
+                <span className="inpiPerfLabel">포장 나누기</span>
                 <div className="inpiPerfPkgHead">
                   <span className="inpiPerfPkgHead__label">포장 기준 무게</span>
                   <NumberInput
@@ -1636,7 +1609,7 @@ export function FiberPerformanceModal({
 
                 <div className={`inpiPerfPkgSum ${pkSumState}`} role="status">
                   {pkRows.length === 0 ? (
-                    <span>포장을 나누지 않으면 생산 중량 전체가 포장 1개(라벨 1장)로 저장됩니다.</span>
+                    <span>미분할 시 포장 1개로 저장됩니다.</span>
                   ) : pkMatches ? (
                     <>
                       <span>
@@ -1664,12 +1637,6 @@ export function FiberPerformanceModal({
                   </span>
                 )}
               </div>
-
-              <p className="inpiPerfInfoNote">
-                {mode === 'edit'
-                  ? '저장하면 이 줄의 기존 재고 반영분을 되돌리고 수정한 값으로 다시 반영합니다. 제품 LOT 번호는 바뀌지 않고, 포장은 지금 목록으로 다시 만들어집니다(같은 순번은 같은 바코드 번호).'
-                  : '저장하면 현장에서 찍은 원료 중 이 줄에 넣은 LOT이 확정되고, 제품 LOT과 포장별 바코드 번호가 발급되어 바로 라벨을 출력할 수 있습니다. 원물 재고는 투입 합계만큼 빠지고, 제품 재고는 생산량만큼 늘어납니다. 작업지시는 작업 중 그대로입니다.'}
-              </p>
             </div>
           )}
         </div>
