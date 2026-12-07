@@ -591,7 +591,7 @@ export function InpiOutboundManageDetailPage() {
                   <h2 className="formCardTitle">실을 포장</h2>
                   <p className="formCardDesc">
                     {editing ? (
-                      "실적 화면에서 나눈 포장(베일·캔)입니다. LOT을 체크하면 그 LOT 포장 전부, 펼치기로 포장별로 고를 수 있습니다. 이 지시서에 원래 들어 있던 포장도 다시 고를 수 있습니다. 저장하면 기존 포장 목록이 이 선택으로 바뀝니다."
+                      "실적 화면에서 나눈 포장(베일·캔)입니다."
                     ) : (
                       <>
                         이 지시서에 실린 포장{showCheck ? "과 현장 확인 기록" : ""}입니다.
@@ -803,8 +803,7 @@ export function InpiOutboundManageDetailPage() {
                   {pkgChecked} / {pkgTotal}
                 </b>{" "}
                 확인. 남은 포대를 찍고 지시서 바코드를 다시 찍으면 검수 완료(출고 확인 대기)가 됩니다. 검수 중에는
-                수정·삭제·취소가 안 되고, 고치려면 먼저 스캔 취소합니다. (이 화면은 {CHECKING_POLL_MS / 1000}초마다 새로
-                읽습니다)
+                수정·삭제·취소가 안 되고, 고치려면 먼저 스캔 취소합니다.
               </div>
             )}
             {!editing && status === "SCANNED" && (

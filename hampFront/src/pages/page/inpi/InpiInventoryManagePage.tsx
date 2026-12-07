@@ -627,11 +627,6 @@ export function InpiInventoryManagePage() {
                 />
               }
             >
-                <p className="fstk-caption">
-                    입고 · 생산투입 · 생산입고 · 출고가 자동으로 쌓이는 로그입니다. 이력은 수정 · 삭제하지 않고, 실재고와
-                    차이는 재고 조정 등록으로 맞춥니다. 수동 조정은 품목 단위라 LOT 번호가 없습니다.
-                </p>
-
                 <div className="relative min-h-[300px]">
                     {isLoading ? (
                         <div className="absolute inset-0 flex items-center justify-center">
