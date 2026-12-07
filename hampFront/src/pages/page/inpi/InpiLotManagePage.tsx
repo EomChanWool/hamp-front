@@ -7,7 +7,7 @@ import { SearchBand, type SearchField } from "@components/search/SearchBand";
 import { CusTable } from "@components/table/CusTable";
 import { CusPagination } from "@components/table/CusPagination";
 import type { StatusTone } from "@/types";
-import { CheckIcon, ClockIcon } from "@heroicons/react/24/solid";
+// import { CheckIcon, ClockIcon } from "@heroicons/react/24/solid";
 import "@/pages/page/inpi/Inpi.css";
 
 interface InpiLot {
