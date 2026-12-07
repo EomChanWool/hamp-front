@@ -114,7 +114,7 @@ function CompletionBar({ data }: { data: FiberSalesOrderPerformanceResponse }) {
       <div className="fopRate__head">
         <span className="fopRate__big">{formatPct(data.completionRate)}</span>
         <span className="fopRate__sub">
-          수주 <b>{formatMan(total)}</b> 중 <b>{formatMan(done)}</b>이 납품완료되어 수익이 됐습니다
+          수주 <b>{formatMan(total)}</b> 중 <b>{formatMan(done)}</b> 완료
         </span>
       </div>
 
@@ -164,7 +164,7 @@ function QualityMeters({ data }: { data: FiberSalesOrderPerformanceResponse }) {
 
   const onTimeDesc =
     withDueCount > 0
-      ? `납기 있는 완료 ${withDueCount}건 중 ${data.onTimeCount}건이 납기 안에 납품`
+      ? `납기 지정 완료 ${withDueCount}건 중 ${data.onTimeCount}건 준수`
       : data.onTimeRate != null
         ? `납기 준수 ${data.onTimeCount}건`
         : '대상 없음';
@@ -535,7 +535,7 @@ export function InpiOrderPerformancePage() {
           label="진행 중 금액"
           value={formatWon(data.inProgressTotal)}
           unit="원"
-          sub={`아직 납품 전 ${data.inProgressCount}건`}
+          sub={`납품 전 ${data.inProgressCount}건`}
         />
         <KpiCard
           Icon={CalendarDaysIcon}
@@ -543,7 +543,7 @@ export function InpiOrderPerformancePage() {
           label="평균 소요일"
           value={data.avgLeadDays == null ? '—' : data.avgLeadDays.toFixed(1)}
           unit={data.avgLeadDays == null ? undefined : '일'}
-          sub="수주일부터 납품완료일까지 (완료 건)"
+          sub="수주일~납품완료일 (완료 건)"
         />
       </div>
 
@@ -561,7 +561,7 @@ export function InpiOrderPerformancePage() {
       {/* ③ 추이: 언제 받은 수주가 어떻게 됐나 */}
       <Panel title="수주월별 실적">
         <div className="fdPanelHead">
-          <span className="fdPanelDesc">막대 높이 = 수주 금액 · 막대 위 숫자 = 그달 수주의 완료율</span>
+          <span className="fdPanelDesc">막대 위 숫자: 해당 월 완료율</span>
           <Legend />
         </div>
         <div className="fdChartBox">
@@ -640,9 +640,6 @@ export function InpiOrderPerformancePage() {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <p className="fdChartNote">
-          최근 달일수록 아직 진행 중인 수주가 많아 완료율이 낮게 나오는 게 정상입니다.
-        </p>
       </Panel>
 
       {/* ④ 상세: 누구 수주가 어떻게 됐나 */}

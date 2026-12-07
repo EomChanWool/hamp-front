@@ -236,15 +236,15 @@ export function FiberWorkOrderCompleteModal({
 
           {hasNoPerformance ? (
             <div className="inpiPerfWarnNote" role="alert">
-              등록된 실적 줄이 없어 작업을 완료할 수 없습니다. 먼저 실적 줄을 1건 이상 등록해 주세요.
+              등록된 실적이 없어 완료할 수 없습니다.
             </div>
           ) : (
             <>
               {hasPendingScans && (
                 <div className="inpiPerfWarnNote" role="status">
-                  현장에서 찍었는데 실적에 안 들어간 원료가 <b>{pendingScans.length}개</b> 있습니다 (
-                  {pendingScans.map((s) => `${s.receiptLotCode} ${formatHm(s.scannedAt)}`).join(', ')}). 실적 줄에
-                  넣거나, 잘못 찍은 거면 실적 줄 추가 화면에서 삭제한 뒤 완료할 수 있습니다.
+                  미확정 스캔 <b>{pendingScans.length}건</b> (
+                  {pendingScans.map((s) => `${s.receiptLotCode} ${formatHm(s.scannedAt)}`).join(', ')})이 남아 있어
+                  완료할 수 없습니다. 실적 줄에 넣거나 [실적 줄 추가]에서 삭제하세요.
                 </div>
               )}
               {scanResult?.failed && (
@@ -256,8 +256,7 @@ export function FiberWorkOrderCompleteModal({
                 <div className="inpiPerfRecLine" role="status">
                   <i className="inpiPerfRecLine__dot" aria-hidden="true" />
                   <span>
-                    현장에서 원료 기록 중입니다 ({formatHm(workOrder.inputScanStartedAt)}부터). 완료하면 기록도 함께
-                    마감됩니다.
+                    원료 스캔 기록 중 ({formatHm(workOrder.inputScanStartedAt)}~) · 완료 시 자동 마감
                   </span>
                 </div>
               )}
@@ -369,10 +368,7 @@ export function FiberWorkOrderCompleteModal({
             </div>
           </div>
 
-          <p className="inpiPerfInfoNote">
-            완료하면 이 작업지시에는 실적 줄을 더 넣거나 고칠 수 없습니다. 고쳐야 하면 작업지시 화면에서 완료 취소를 합니다.
-            원료 기록 중이었다면 완료와 함께 마감됩니다.
-          </p>
+          <p className="inpiPerfInfoNote">완료 후에는 실적 줄을 추가·수정할 수 없습니다.</p>
         </div>
 
         <div className="detailModalFooter">

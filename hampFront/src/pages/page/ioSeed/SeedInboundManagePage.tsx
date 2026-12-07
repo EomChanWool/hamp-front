@@ -221,7 +221,6 @@ export function SeedInboundManagePage() {
         label: "수주코드",
         ref: orderCodeRef,
         name: "orderCode",
-        placeholder: "수주코드 검색 (예: SO-0002)",
       },
       {
         type: "select",
@@ -620,7 +619,7 @@ export function SeedInboundManagePage() {
           type="text"
           maxLength={255}
           aria-label="비고"
-          placeholder="메모 (선택)"
+          placeholder="비고 입력"
           value={form.note}
           onChange={(e) => updateForm("note", e.target.value)}
         />
@@ -690,7 +689,7 @@ export function SeedInboundManagePage() {
           <ul className="seedInboundReceiptList">
             {receipts.length === 0 && !isCreatingHere && (
               <li className="seedInboundDetail__empty">
-                아직 등록된 입고가 없습니다. "입고 추가"를 눌러 등록하세요.
+                등록된 입고가 없습니다.
               </li>
             )}
             {receipts.map((r) => {

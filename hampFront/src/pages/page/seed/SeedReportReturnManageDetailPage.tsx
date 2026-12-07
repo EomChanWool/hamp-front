@@ -355,7 +355,7 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
 
               {!isEditing && (
                 <div className="hullKvItem">
-                  <span className="hullKvLabel">등록 메모</span>
+                  <span className="hullKvLabel">비고</span>
                   <span className="hullKvValue">{report.note || "-"}</span>
                 </div>
               )}
@@ -364,14 +364,14 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
             {isEditing && (
               <div className="hullDecisionSection">
                 <label htmlFor="hull-edit-note" className="hullKvLabel">
-                  등록 메모 (선택)
+                  비고 (선택)
                 </label>
                 <textarea
                   id="hull-edit-note"
                   className="hullTextarea"
                   rows={2}
                   maxLength={NOTE_MAX_LENGTH}
-                  placeholder="예: 상자 2개로 나눠서 보관"
+                  placeholder="비고를 입력하세요"
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
                 />
@@ -388,7 +388,7 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
                   className="hullTextarea"
                   rows={2}
                   maxLength={NOTE_MAX_LENGTH}
-                  placeholder="예: 수량 불일치로 반려"
+                  placeholder="사유를 입력하세요"
                   value={decisionNoteInput}
                   onChange={(e) => setDecisionNoteInput(e.target.value)}
                   disabled={isDeleting || isDeciding}
