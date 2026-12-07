@@ -141,9 +141,7 @@ import { WorkOrderListPage } from '@/pages/work/WorkOrderListPage'
 // import { WorkOrderScanPage } from '@/pages/work/WorkOrderScanPage'
 import { WorkTabletType } from '@/pages/work/WorkTabletType'
 
-// 출고처리 PC 전용 페이지 (태블릿 라우팅과 분리)
-import { WorkPcHome } from '@/pages/work/WorkPcHome'
-import { WorkOutboundScanPage } from '@/pages/work/WorkOutboundScanPage'
+import { WorkShipmentOrderListPage } from '@/pages/work/WorkShipmentOrderListPage'
 
 
 const RootRouter = () => <RouterProvider router={router} />
@@ -407,8 +405,7 @@ export const routeObj: RouteObject[] = [
           { path: '/work', element: <WorkTabletType /> },
           { path: '/work/home', element: <WorkTabletHome /> },
           { path: '/work/work-order-list', element: <WorkOrderListPage /> },
-          { path: '/work-pc', element: <WorkPcHome /> },
-          { path: '/work-pc/outbound-scan', element: <WorkOutboundScanPage /> },
+          { path: '/work/shipment-order-list', element: <WorkShipmentOrderListPage /> },
         ],
       },
       { path: '/login', element: <LoginPage /> },
