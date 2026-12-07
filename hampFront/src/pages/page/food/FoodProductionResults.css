@@ -13,17 +13,6 @@
   gap: 8px;
 }
 
-.foodFinishHint {
-  margin: 0 0 12px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-muted);
-}
-
-.foodFinishHint b {
-  color: var(--text-body);
-}
-
 /* ── 검색 ── */
 .foodFinishSearch {
   display: flex;
@@ -424,25 +413,6 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-}
-
-/* 안내 */
-.foodFinishInfo {
-  padding: 11px 14px;
-  border-radius: 8px;
-  background: #e9f0fa;
-  color: #2a5da8;
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-
-[data-theme="dark"] .foodFinishInfo {
-  background: rgba(96, 140, 230, 0.18);
-  color: #a9c4ff;
-}
-
-.foodFinishInfo b {
-  font-weight: 700;
 }
 
 .foodFinishEntry .foodFinishError {

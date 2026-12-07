@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Panel } from '@components/card/Panel'
-import { Badge } from '@/components/common/Badge'
 import Spinner from '@/components/common/Spinner'
 import { DefectApi, type DefectOptionResponse } from '@/api/master/Defect'
 import {
@@ -17,7 +16,7 @@ import './FoodProductionResults.css'
  * - 태블릿에서 직전 공정까지 끝나 산출만 남은 작업지시 라인을 목록으로 보여주고
  *   목록에서 클릭으로 골라 산출(OUT) 수량 + 불량을 입력한다 (바코드 스캔 없음)
  * - 목록: GET /work-performances/finish-ready (최초) + SSE /finish-ready/stream (변경 반영)
- *   SSE 연결이 끊긴 동안에는 15초마다 목록을 다시 불러온다
+ *   SSE 가 (재)연결될 때마다 목록을 한 번 다시 불러오고, 그 외 수동 갱신은 새로고침 버튼으로 한다
  * - 불량 유형: GET /defects/options?operCode= (공정별, 한 번 불러온 공정은 다시 조회하지 않음)
  * - 등록: POST /work-performances/performance/finish
  */
@@ -27,7 +26,6 @@ type Props = {
   onRegistered?: (line: FinishReadyLineResponse) => void
 }
 
-const POLL_INTERVAL_MS = 15_000
 const CLOCK_TICK_MS = 30_000
 /** 이 시간 이상 기다린 라인은 강조 */
 const LONG_WAIT_MIN = 30
@@ -78,7 +76,6 @@ export function FoodFinishEntryPanel({ onRegistered }: Props) {
   const [keyword, setKeyword] = useState('')
   const [itemFilter, setItemFilter] = useState('')
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [streamConnected, setStreamConnected] = useState(false)
   const [now, setNow] = useState(() => Date.now())
 
   const fetchSeqRef = useRef(0)
@@ -135,22 +132,13 @@ export function FoodFinishEntryPanel({ onRegistered }: Props) {
       onData: (items) => {
         if (mountedRef.current) applyList(items)
       },
+      // 연결(재연결 포함)될 때마다 한 번 목록을 다시 불러와 끊긴 동안 놓친 변경을 맞춘다
       onOpen: () => {
-        if (mountedRef.current) setStreamConnected(true)
-      },
-      onError: () => {
-        if (mountedRef.current) setStreamConnected(false)
+        if (mountedRef.current) fetchList()
       },
     })
     return unsubscribe
   }, [fetchList, applyList])
-
-  // SSE 가 끊겨 있는 동안만 폴링
-  useEffect(() => {
-    if (streamConnected) return
-    const id = window.setInterval(fetchList, POLL_INTERVAL_MS)
-    return () => window.clearInterval(id)
-  }, [streamConnected, fetchList])
 
   // 대기 시간 표시 갱신
   useEffect(() => {
@@ -196,22 +184,12 @@ export function FoodFinishEntryPanel({ onRegistered }: Props) {
         title={list.loaded ? `산출 대기 목록 (${list.items.length}건)` : '산출 대기 목록'}
         action={
           <div className="foodFinishPanelAction">
-            {streamConnected ? (
-              <Badge tone="good">실시간 반영 중</Badge>
-            ) : (
-              <Badge tone="muted">15초마다 자동 새로고침</Badge>
-            )}
             <button type="button" className="foodFinishPlainBtn" onClick={fetchList}>
               새로고침
             </button>
           </div>
         }
       >
-        <p className="foodFinishHint">
-          태블릿에서 직전 공정까지 끝나 <b>산출만 입력하면 되는</b> 작업지시 라인입니다. 대기 시작은 직전 공정이 끝난
-          시각이고, 여기서 등록하면 그 즉시 재고 반영과 LOT 발급까지 끝납니다.
-        </p>
-
         <div className="foodFinishSearch">
           <input
             type="text"
@@ -451,7 +429,6 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
   const boxQtyInput = manualBoxQtyInput ?? String(defaultBoxQty)
   const boxQty = parseBoxQty(boxQtyInput)
   const boxQtyError = boxQty == null ? '1 이상의 정수를 입력하세요.' : undefined
-  const lotIssueText = boxQty == null ? 'LOT 발급' : `LOT 발급(${boxQty}박스)`
 
   const defectErrors = useMemo(() => {
     const errs: Record<number, string> = {}
@@ -688,32 +665,6 @@ function FinishEntryForm({ line, now, loadDefectOptions, onCancel, onRegistered 
             </button>
           </>
         )}
-      </div>
-
-      <div className="foodFinishInfo">
-        {hasPositive ? (
-          <>
-            등록하면{' '}
-            {enteredMaterials
-              .filter((m) => m.qty > 0)
-              .map((m, i) => {
-                const mat = materials.find((x) => x.itemCode === m.itemCode)
-                return (
-                  <span key={m.itemCode}>
-                    {i > 0 && ', '}
-                    <b>
-                      {mat?.itemNm || m.itemCode} 재고 +{formatQty(m.qty)}
-                      {mat?.unit ?? ''}
-                    </b>
-                  </span>
-                )
-              })}
-            , {lotIssueText}, 이 라인이 완료 처리됩니다.
-          </>
-        ) : (
-          <>등록하면 산출 자재 재고 반영, {lotIssueText}, 이 라인이 완료 처리됩니다.</>
-        )}{' '}
-        작업지시의 다른 라인도 모두 끝났으면 작업지시 자체도 자동으로 완료됩니다.
       </div>
 
       {touched && formError && (
