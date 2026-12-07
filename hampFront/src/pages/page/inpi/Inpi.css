@@ -331,452 +331,770 @@
 
 /* 섬유동 작업현황판 전용 스타일 (fps- 접두사) - 공용 screenStack / Panel / ghostButton 은 기존 CSS 그대로 사용 */
 
+/* ==========================================================================
+   섬유동 작업현황판 (fps- 접두사)
+   Inpi.css 의 기존 "섬유동 작업현황판 전용 스타일" 블록(.fps-board ~ .fps-bar span transition)을
+   이 파일 내용으로 통째로 교체한다. fwo- / fshStepper / fshOrder 블록은 건드리지 않는다.
+
+   - 토큰: layout.css 의 --bg-card, --bg-subtle, --border, --border-strong,
+           --text-heading, --text-body, --text-muted 만 사용
+   - 요약: 아이콘 타일 + 라벨 + 큰 숫자 + 보조 문구의 독립 카드 4장
+   - 차트: 막대 대신 링(도넛) 차트. 수주 전체 / 제품별 / 작업 중 모두 .fps-ring
+   - 간격: 4px 격자 / 반경: 카드 12, 컨트롤·아이콘 타일 10
+   ========================================================================== */
+
 .fps-board {
-  --fps-track: var(--seg-rest, #e3e6ea);
-  --fps-warn: var(--warn-fg, #9a6410);
+  --fps-accent: #17875f;
+  --fps-warn: #b45309;
+  --fps-danger: #c0293d;
+  --fps-blue: #2563eb;
+  --fps-track: color-mix(in srgb, var(--text-heading, #14181f) 8%, var(--bg-card, #ffffff));
+  --fps-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  gap: 24px;
 }
 
-/* 헤더 */
+[data-theme="dark"] .fps-board {
+  --fps-accent: #57d3a1;
+  --fps-warn: #fbbf24;
+  --fps-danger: #f87171;
+  --fps-blue: #60a5fa;
+}
+
+/* ---------- 헤더 ---------- */
 .fps-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 12px;
+  gap: 16px;
   flex-wrap: wrap;
 }
+
 .fps-head h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 700;
-  color: var(--text-heading, #0f172a);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-heading, #14181f);
+  text-wrap: balance;
 }
+
 .fps-head p {
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--text-muted, #64748b);
 }
+
 .fps-headRight {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   justify-items: end;
 }
+
 .fps-controls {
   display: flex;
-  gap: 8px;
   align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
 }
+
 .fps-dateLabel {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted, #64748b);
 }
+
 .fps-dateInput {
-  height: 36px;
-  padding: 0 10px;
+  height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-heading, #14181f);
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-strong, #c7cdd5);
   border-radius: 10px;
-  border: 1px solid var(--border, #ebecee);
-  background: var(--bg-subtle, #f8fafc);
-  color: inherit;
+  outline: none;
+  transition:
+    border-color 0.15s var(--fps-ease),
+    box-shadow 0.15s var(--fps-ease);
 }
+
+.fps-dateInput:hover {
+  border-color: var(--text-muted, #64748b);
+}
+
+.fps-dateInput:focus-visible {
+  border-color: var(--fps-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fps-accent) 18%, transparent);
+}
+
+[data-theme="dark"] .fps-dateInput {
+  color-scheme: dark;
+  border-color: #334155;
+}
+
 .fps-clock {
-  text-align: right;
   display: grid;
-  gap: 2px;
+  gap: 4px;
+  text-align: right;
 }
+
 .fps-clock strong {
-  font-size: 26px;
+  font-size: 32px;
   font-weight: 700;
-  color: var(--text-heading, #0f172a);
+  line-height: 1;
+  color: var(--text-heading, #14181f);
   font-variant-numeric: tabular-nums;
 }
+
 .fps-clock span {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
 }
+
+/* 시그니처: 살아있는 상태를 가리키는 점. 헤더·작업 중 항목에만 쓴다 */
 .fps-live {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   justify-content: flex-end;
+  gap: 8px;
 }
-.fps-live i {
+
+.fps-live i,
+.fps-stat.live .fps-stat__label::after,
+.fps-chip.run::before,
+.fps-runCard__t b::before {
+  content: "";
+  flex-shrink: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--good-fg, #1b7a52);
+  background: var(--fps-accent);
+}
+
+.fps-live i {
+  display: inline-block;
 }
 
 .fps-error {
-  padding: 10px 14px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fps-danger);
+  background: color-mix(in srgb, var(--fps-danger) 10%, var(--bg-card, #ffffff));
+  border: 1px solid color-mix(in srgb, var(--fps-danger) 25%, transparent);
   border-radius: 10px;
-  font-size: 13px;
-  color: var(--danger, #c0293d);
-  background: var(--danger-soft, #fbe9eb);
 }
+
 .fps-loading {
-  min-height: 300px;
+  min-height: 320px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* 카드 */
-.fps-card {
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border, #ebecee);
-  border-radius: 14px;
-  padding: 20px 22px;
-  min-width: 0;
-}
-
-/* 요약 숫자 */
+/* ---------- 요약 카드: 독립 카드 4장 ---------- */
 .fps-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-.fps-stat {
-  display: grid;
-  gap: 6px;
-}
-.fps-stat span {
-  font-size: 13px;
-  color: var(--text-muted, #64748b);
-  font-weight: 500;
-}
-.fps-stat strong {
-  font-size: 34px;
-  line-height: 1.1;
-  font-weight: 700;
-  color: var(--text-heading, #0f172a);
-  font-variant-numeric: tabular-nums;
-}
-.fps-stat strong small {
-  font-size: 15px;
-  color: var(--text-muted, #64748b);
-  font-weight: 600;
-  margin-left: 4px;
-}
-.fps-stat em {
-  font-style: normal;
-  font-size: 12px;
-  color: var(--text-muted, #64748b);
-}
-.fps-stat.warn strong {
-  color: var(--fps-warn);
-}
-.fps-stat.danger strong {
-  color: var(--danger, #c0293d);
+  gap: 16px;
 }
 
-/* 레이아웃: 왼쪽 수주별 / 오른쪽 담당자 + 작업 중 */
-.fps-layout {
+.fps-stat {
+  --tone: var(--fps-accent);
+
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  padding: 20px 22px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #e3e6ea);
+  border-radius: 12px;
 }
-.fps-col {
-  display: grid;
-  gap: 18px;
+
+.fps-stat.is-green {
+  --tone: var(--fps-accent);
+}
+.fps-stat.is-amber {
+  --tone: var(--fps-warn);
+}
+.fps-stat.is-blue {
+  --tone: var(--fps-blue);
+}
+.fps-stat.is-red {
+  --tone: var(--fps-danger);
+}
+
+.fps-stat__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
 }
 
-/* 진행 막대 */
-.fps-bar {
-  height: 12px;
-  border-radius: 999px;
-  background: var(--fps-track);
-  overflow: hidden;
-}
-.fps-bar.is-thin {
-  height: 8px;
-}
-.fps-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--primary, #57d3a1);
-}
-.fps-bar span.is-over {
-  background: var(--fps-warn);
+.fps-stat__icon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, var(--bg-card, #ffffff));
+  border-radius: 10px;
 }
 
-/* 수주별 */
+/* Heroicons outline 24 (기본 stroke 1.5) */
+.fps-stat__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.fps-stat__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-body, #5b6472);
+}
+
+.fps-stat strong {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 24px;
+  font-weight: 700;
+  font-family: "montserrat", sans-serif;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-stat strong small {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted, #64748b);
+}
+
+.fps-stat em {
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted, #64748b);
+}
+
+/* 지연 건이 있을 때만 숫자가 빨강 */
+.fps-stat.danger strong {
+  color: var(--fps-danger);
+}
+
+/* ---------- 본문 레이아웃 ---------- */
+.fps-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.fps-col {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* ---------- 링 차트 ----------
+   SVG viewBox 36 x 36, 반지름 16, pathLength 100 → 값(%)이 그대로 dasharray 길이 */
+.fps-ring {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--ring, 48px);
+  height: var(--ring, 48px);
+}
+
+.fps-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.fps-ring__track,
+.fps-ring__val {
+  fill: none;
+  stroke-width: var(--ring-w, 4);
+}
+
+.fps-ring__track {
+  stroke: var(--fps-track);
+}
+
+.fps-ring__val {
+  stroke: var(--fps-accent);
+  stroke-linecap: round;
+}
+
+.fps-ring.is-over .fps-ring__val {
+  stroke: var(--fps-warn);
+}
+
+/* 제품별·작업 중 링은 중립색, 포인트색은 수주 전체 링에만 */
+.fps-ring.is-quiet .fps-ring__val {
+  stroke: var(--text-muted, #64748b);
+}
+
+.fps-ring.is-quiet.is-over .fps-ring__val {
+  stroke: var(--fps-warn);
+}
+
+.fps-ring__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-ring__label small {
+  font-size: 0.5em;
+  font-weight: 500;
+  margin-left: 1px;
+  color: var(--text-muted, #64748b);
+}
+
+/* ---------- 수주별 진행률 ---------- */
 .fps-orders {
   display: grid;
-  gap: 14px;
 }
+
 .fps-order {
-  border: 1px solid var(--border, #ebecee);
-  border-radius: 12px;
-  padding: 16px 18px;
   display: grid;
-  gap: 12px;
-  background: var(--bg-subtle, #f8fafc);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  padding: 24px 0;
 }
+
+.fps-order:first-child {
+  padding-top: 0;
+}
+
+.fps-order + .fps-order {
+  border-top: 1px solid var(--border, #e3e6ea);
+}
+
+/* 수주 전체 링: 화면에서 가장 큰 차트 */
+.fps-order > .fps-ring {
+  --ring: 128px;
+  --ring-w: 4;
+}
+
+.fps-order > .fps-ring .fps-ring__label {
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.fps-order > .fps-ring:not(.is-over) .fps-ring__label {
+  color: var(--fps-accent);
+}
+
+.fps-order > .fps-ring.is-over .fps-ring__label {
+  color: var(--fps-warn);
+}
+
+.fps-orderBody {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
 .fps-orderTop {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
+
 .fps-orderName {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
   min-width: 0;
 }
+
 .fps-orderName b {
-  font-size: 16px;
-  color: var(--text-heading, #0f172a);
-}
-.fps-orderName code {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 12.5px;
-  color: var(--text-muted, #64748b);
-}
-.fps-tags {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.fps-tag {
-  font-size: 12.5px;
+  font-size: 18px;
   font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.fps-tag.ok {
-  background: var(--info-bg, #e9f0fa);
-  color: var(--info-fg, #2a5da8);
-}
-.fps-tag.soon {
-  background: var(--warn-bg, #fcf3e0);
-  color: var(--warn-fg, #9a6410);
-}
-.fps-tag.late {
-  background: var(--danger-soft, #fbe9eb);
-  color: var(--danger, #c0293d);
-}
-.fps-tag.muted {
-  background: var(--muted-bg, #f1f3f5);
-  color: var(--muted-fg, #5b6670);
-}
-.fps-orderTotal {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px;
-  align-items: center;
-}
-.fps-pct {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-heading, #0f172a);
-  font-variant-numeric: tabular-nums;
-}
-.fps-pct small {
-  font-size: 14px;
-  color: var(--text-muted, #64748b);
-  margin-left: 2px;
-}
-.fps-pct.is-over {
-  color: var(--fps-warn);
-}
-.fps-facts {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--text-muted, #64748b);
-}
-.fps-facts b {
-  color: var(--text-heading, #0f172a);
-  font-variant-numeric: tabular-nums;
-}
-.fps-warnText {
-  color: var(--fps-warn);
-}
-.fps-lines {
-  display: grid;
-  gap: 8px;
-}
-.fps-line {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) 250px;
-  gap: 12px;
-  align-items: center;
-  font-size: 13px;
-}
-.fps-line__nm {
-  font-weight: 600;
-}
-.fps-line__val {
-  text-align: right;
-  color: var(--text-muted, #64748b);
-  font-variant-numeric: tabular-nums;
-}
-.fps-line__val b {
-  color: var(--text-heading, #0f172a);
+  line-height: 1.3;
+  color: var(--text-heading, #14181f);
 }
 
-/* 담당자별 */
-.fps-people {
+.fps-orderName code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.fps-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 납기: 지남만 색과 면을 쓰고, 나머지는 글자 톤으로만 구분 */
+.fps-tag {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
+}
+
+.fps-tag.ok {
+  color: var(--text-body, #5b6472);
+}
+
+.fps-tag.soon {
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+}
+
+.fps-tag.late {
+  padding: 2px 10px;
+  font-weight: 700;
+  color: var(--fps-danger);
+  background: color-mix(in srgb, var(--fps-danger) 10%, transparent);
+  border-radius: 999px;
+}
+
+.fps-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 14px;
+  color: var(--text-muted, #64748b);
+}
+
+.fps-facts b {
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-warnText {
+  font-weight: 600;
+  color: var(--fps-warn);
+}
+
+/* 제품별: 작은 링 + 이름 + 수치 */
+.fps-lines {
   display: grid;
   gap: 12px;
 }
+
+.fps-line {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.fps-line .fps-ring {
+  --ring: 32px;
+  --ring-w: 5;
+}
+
+.fps-line__nm {
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+}
+
+.fps-line__val {
+  text-align: right;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-line__val b {
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+}
+
+/* ---------- 담당자별 ---------- */
+.fps-people {
+  display: grid;
+}
+
 .fps-person {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
   align-items: center;
+  padding: 16px 0;
 }
+
+.fps-person:first-child {
+  padding-top: 0;
+}
+
+.fps-person:last-child {
+  padding-bottom: 0;
+}
+
+.fps-person + .fps-person {
+  border-top: 1px solid var(--border, #e3e6ea);
+}
+
 .fps-avatar {
   width: 40px;
   height: 40px;
-  border-radius: 50%;
   display: grid;
   place-items: center;
+  font-size: 16px;
   font-weight: 700;
-  font-size: 15px;
-  background: var(--primary-light, #dff7ec);
-  color: var(--good-fg, #1b7a52);
+  color: var(--text-heading, #14181f);
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border, #e3e6ea);
+  border-radius: 10px;
 }
+
 .fps-avatar.is-none {
-  background: var(--muted-bg, #f1f3f5);
-  color: var(--muted-fg, #5b6670);
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+  border-style: dashed;
 }
+
 .fps-personMain {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
+
 .fps-personTop {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 13.5px;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
 }
+
 .fps-personTop b {
-  color: var(--text-heading, #0f172a);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
 }
+
 .fps-personTop span {
   color: var(--text-muted, #64748b);
   font-variant-numeric: tabular-nums;
-}
-.fps-chips {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.fps-chip {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--muted-bg, #f1f3f5);
-  color: var(--muted-fg, #5b6670);
-}
-.fps-chip.run {
-  background: var(--warn-bg, #fcf3e0);
-  color: var(--warn-fg, #9a6410);
-}
-.fps-chip.done {
-  background: var(--good-bg, #e8f6ef);
-  color: var(--good-fg, #1b7a52);
+  white-space: nowrap;
 }
 
-/* 지금 작업 중 */
+.fps-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fps-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-muted, #64748b);
+  border: 1px solid var(--border, #e3e6ea);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-chip.run {
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+}
+
+.fps-chip.done {
+  color: var(--text-body, #5b6472);
+}
+
+/* ---------- 지금 작업 중: 링 + 정보 ---------- */
 .fps-running {
   display: grid;
-  gap: 10px;
 }
+
 .fps-runCard {
-  border-left: 4px solid var(--fps-warn);
-  background: var(--bg-subtle, #f8fafc);
-  border-radius: 8px;
-  padding: 12px 14px;
   display: grid;
-  gap: 6px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 16px 0;
 }
+
+.fps-runCard:first-child {
+  padding-top: 0;
+}
+
+.fps-runCard:last-child {
+  padding-bottom: 0;
+}
+
+.fps-runCard + .fps-runCard {
+  border-top: 1px solid var(--border, #e3e6ea);
+}
+
+.fps-runCard .fps-ring {
+  --ring: 56px;
+  --ring-w: 5;
+}
+
+.fps-runCard .fps-ring__label {
+  font-size: 14px;
+}
+
+/* 56px 링 안에서는 % 기호가 너무 작아져 숫자만 둔다 (aria-label 에는 % 포함) */
+.fps-runCard .fps-ring__label small {
+  display: none;
+}
+
+.fps-runBody {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
 .fps-runCard__t {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 14px;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 15px;
 }
+
 .fps-runCard__t b {
-  color: var(--text-heading, #0f172a);
-}
-.fps-runCard__t span {
-  color: var(--fps-warn);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  font-size: 13px;
-}
-.fps-runCard__s {
-  font-size: 12.5px;
-  color: var(--text-muted, #64748b);
-}
-.fps-runCard code {
-  font-family: ui-monospace, Consolas, monospace;
-}
-.fps-runNums {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
+  display: inline-flex;
   align-items: center;
-  font-size: 12.5px;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+}
+
+.fps-runCard__t span {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-body, #5b6472);
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-runCard__s,
+.fps-runNums {
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--text-muted, #64748b);
   font-variant-numeric: tabular-nums;
 }
+
+.fps-runCard code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
 .fps-runNums b {
-  color: var(--text-heading, #0f172a);
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
 }
 
 .fps-empty {
-  color: var(--text-muted, #64748b);
-  font-size: 13px;
   margin: 0;
-}
-.fps-note {
-  font-size: 12.5px;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--text-muted, #64748b);
+}
+
+.fps-note {
+  margin: 16px 0 0;
+  padding-top: 16px;
+  font-size: 13px;
   line-height: 1.6;
-  margin: 12px 0 0;
+  color: var(--text-muted, #64748b);
+  border-top: 1px solid var(--border, #e3e6ea);
+}
+
+/* ---------- 반응형 ---------- */
+@media (max-width: 1280px) {
+  .fps-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 1100px) {
   .fps-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
+
 @media (max-width: 760px) {
-  .fps-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .fps-stat {
+    padding: 20px;
   }
+
+  .fps-order {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .fps-order > .fps-ring {
+    --ring: 112px;
+  }
+
   .fps-line {
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: 32px minmax(0, 1fr);
   }
+
   .fps-line__val {
     grid-column: 1 / -1;
     text-align: left;
   }
+
   .fps-headRight {
     justify-items: start;
   }
+
   .fps-clock {
     text-align: left;
   }
+
+  .fps-live {
+    justify-content: flex-start;
+  }
 }
+
+@media (max-width: 480px) {
+  .fps-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .fps-bar span {
-    transition: width 0.4s;
+  .fps-ring__val {
+    transition: stroke-dasharray 0.4s var(--fps-ease);
   }
 }
 

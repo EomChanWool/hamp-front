@@ -2244,3 +2244,519 @@
     font-size: 12px;
     font-weight: 500;
 }
+
+/* =========================================================================
+   씨드 재고 현황 (SeedInventoryStatusPage) — 마스터/디테일
+   ※ Seed.css 맨 아래에 그대로 추가하세요. 기존 규칙은 삭제하지 않습니다.
+     (InpiInventoryStatusPage 등 다른 페이지가 같은 파일의 기존 클래스를 쓸 수 있음)
+   ※ 신규 클래스는 모두 seedInv* / seedKpi* / seedDetail* 접두사
+   ========================================================================= */
+.seedInv {
+  --seed-accent: var(--perm-accent, #17875f);
+  --seed-hover: color-mix(in srgb, var(--text-heading, #0f172a) 4%, transparent);
+  --seed-selected: color-mix(in srgb, var(--seed-accent) 8%, transparent);
+  --seed-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"] .seedInv {
+  --seed-accent: var(--primary, #57d3a1);
+}
+
+/* -------------------------------------------------------------------------
+   KPI — 클릭 필터가 없으므로 pointer / hover / 선택 표시 제거
+   ------------------------------------------------------------------------- */
+.seedInv .metricCard,
+.seedInv .metricCard:hover,
+[data-theme="dark"] .seedInv .metricCard:hover {
+  cursor: default;
+  border-color: var(--border, #e2e8f0);
+  box-shadow: none;
+}
+
+[data-theme="dark"] .seedInv .metricCard:hover {
+  border-color: var(--border, #3a3e49);
+}
+
+.seedInv .seedKpi {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px;
+}
+
+.seedInv .seedKpi__label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-body, #475569);
+}
+
+.seedInv .seedKpi__value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.seedInv .seedKpi__num {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #0f172a);
+}
+
+.seedInv .seedKpi__unit {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInv .seedKpi__flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #e2e8f0);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInv .seedKpi__flowItem {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.seedInv .seedKpi__flowItem b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #0f172a);
+}
+
+/* -------------------------------------------------------------------------
+   레이아웃: 좌 품목 목록 / 우 선택 품목 추이
+   ------------------------------------------------------------------------- */
+.seedInvLayout {
+  display: grid;
+  grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.seedInvLayout > * {
+  min-width: 0;
+}
+
+.seedInvEmpty {
+  padding: 40px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted, #64748b);
+}
+
+/* -------------------------------------------------------------------------
+   품목 목록
+   ------------------------------------------------------------------------- */
+.seedInvListWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.seedInvList {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.seedInvGroup__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.seedInvGroup__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInvGroup__count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInvGroup__items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seedInvItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s var(--seed-ease);
+}
+
+.seedInvItem:hover {
+  background: var(--seed-hover);
+}
+
+.seedInvItem:focus-visible {
+  outline: 2px solid var(--seed-accent);
+  outline-offset: -2px;
+}
+
+.seedInvItem.is-selected {
+  background: var(--seed-selected);
+}
+
+/* 선택 표시: 좌측 바 (색에만 의존하지 않도록 aria-pressed 병행) */
+.seedInvItem.is-selected::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--seed-accent);
+}
+
+.seedInvItem__text {
+  min-width: 0;
+}
+
+.seedInvItem__name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--text-heading, #0f172a);
+  word-break: keep-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seedInvItem.is-selected .seedInvItem__name {
+  font-weight: 700;
+}
+
+.seedInvItem__code {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seedInvItem__figure {
+  text-align: right;
+}
+
+.seedInvItem__stock {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #0f172a);
+}
+
+.seedInvItem__unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInvItem__time {
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
+}
+
+/* 재고 0: 숫자를 낮춰 재고 있는 품목이 먼저 보이게 */
+.seedInvItem.is-empty .seedInvItem__stock {
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+/* -------------------------------------------------------------------------
+   선택 품목 상세 + 추이 차트
+   ------------------------------------------------------------------------- */
+.seedDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.seedDetail__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.seedDetail__name {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-heading, #0f172a);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
+.seedDetail__meta {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.seedDetail__figure {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.seedDetail__stock {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.seedDetail__num {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #0f172a);
+}
+
+.seedDetail__unit {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+.seedDetail__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
+}
+
+/* 차트: Y라벨/가로선/막대가 같은 plot 높이를 공유 → 값과 눈금이 어긋나지 않음 */
+.seedInvChart {
+  --plot-h: 280px;
+  display: flex;
+  gap: 12px;
+}
+
+.seedInvChart__y {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 36px;
+  height: var(--plot-h);
+}
+
+.seedInvChart__yLabel {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInvChart__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.seedInvChart__plot {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: var(--plot-h);
+  border-bottom: 1px solid var(--border-strong, #cbd5e1);
+}
+
+.seedInvChart__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--border, #e2e8f0);
+  pointer-events: none;
+}
+
+.seedInvChart__col {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  outline: none;
+}
+
+/* 막대: 기본은 옅은 단색, 가장 최근 기간과 호버/포커스만 강조 */
+.seedInvChart__bar {
+  width: 60%;
+  max-width: 28px;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--seed-accent) 38%, transparent);
+  transition: background-color 0.15s var(--seed-ease);
+}
+
+.seedInvChart__col.is-latest .seedInvChart__bar,
+.seedInvChart__col:hover .seedInvChart__bar,
+.seedInvChart__col:focus-visible .seedInvChart__bar {
+  background: var(--seed-accent);
+}
+
+.seedInvChart__col:focus-visible {
+  outline: 2px solid var(--seed-accent);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.seedInvChart__x {
+  display: flex;
+  margin-top: 8px;
+}
+
+.seedInvChart__xLabel {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInvChart__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInvChart__tooltip {
+  position: absolute;
+  left: 50%;
+  z-index: 10;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--bg-card, #ffffff);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .seedInvChart__tooltip {
+  background: var(--bg-card, #1e293b);
+  border-color: #3a3e49;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.seedInvChart__tooltipTitle {
+  margin-bottom: 2px;
+  color: var(--text-muted, #64748b);
+}
+
+.seedInvChart__tooltipValue {
+  color: var(--text-body, #475569);
+}
+
+.seedInvChart__tooltipValue b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #0f172a);
+}
+
+/* -------------------------------------------------------------------------
+   반응형
+   ------------------------------------------------------------------------- */
+@container content (max-width: 1100px) {
+  .seedInvLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container content (max-width: 640px) {
+  .seedInv .seedKpi__num {
+    font-size: 24px;
+  }
+
+  .seedDetail__num {
+    font-size: 28px;
+  }
+
+  .seedInvChart {
+    --plot-h: 200px;
+    gap: 8px;
+  }
+
+  .seedInvChart__y {
+    min-width: 28px;
+  }
+
+  .seedInvChart__yLabel,
+  .seedInvChart__xLabel {
+    font-size: 10px;
+  }
+}

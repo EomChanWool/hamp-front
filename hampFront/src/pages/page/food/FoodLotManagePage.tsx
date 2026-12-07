@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import axios from "axios";
 import { useTableSorting } from "@/hooks/useTableSorting";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -13,6 +13,7 @@ import { useSearchParams } from "react-router-dom";
 import type { StatusTone } from "@/types";
 import Spinner from "@/components/common/Spinner";
 import { LabelPrintModal, type LabelItem } from "@/components/modal/LabelPrintModal";
+import "@/pages/page/inpi/Inpi.css";
 
 const lotFlowPanel = {
   title: "LOT 흐름",
@@ -23,6 +24,16 @@ const lotFlowPanel = {
     { label: "출고", value: "대기", tone: "muted" as StatusTone },
   ],
 };
+
+type FlowStep = { name: string; desc: string; tone: "done" | "now" | "off" };
+
+const currentFlowIdx = lotFlowPanel.items.findIndex((item) => item.tone !== "good");
+
+const flowSteps: FlowStep[] = lotFlowPanel.items.map((item, index) => ({
+  name: item.label,
+  desc: item.value,
+  tone: item.tone === "good" ? "done" : index === currentFlowIdx ? "now" : "off",
+}));
 
 // shipYn: 0 = 미출고, 1 = 출고완료
 const SHIP_YN_LABEL: Record<number, string> = {
@@ -203,16 +214,7 @@ export function FoodLotManagePage() {
     } finally {
       setIsLoading(false);
     }
-  }, [
-    isReady,
-    currentPage,
-    queryKeyword,
-    queryShipYn,
-    queryLabelPrintYn,
-    queryDateFrom,
-    queryDateTo,
-    sortParams,
-  ]);
+  }, [isReady, currentPage, queryKeyword, queryShipYn, queryLabelPrintYn, queryDateFrom, queryDateTo, sortParams]);
 
   useEffect(() => {
     void loadBoxes();
@@ -402,11 +404,7 @@ export function FoodLotManagePage() {
         enableSorting: false,
         cell: ({ getValue }) => {
           const val = getValue<number>();
-          return (
-            <Badge tone={val === 1 ? "good" : "muted"}>
-              {SHIP_YN_LABEL[val] ?? SHIP_YN_LABEL[0]}
-            </Badge>
-          );
+          return <Badge tone={val === 1 ? "good" : "muted"}>{SHIP_YN_LABEL[val] ?? SHIP_YN_LABEL[0]}</Badge>;
         },
       },
       {
@@ -415,11 +413,7 @@ export function FoodLotManagePage() {
         header: "라벨출력상태",
         cell: ({ getValue }) => {
           const val = getValue<number>();
-          return (
-            <Badge tone={val === 1 ? "good" : "muted"}>
-              {val === 1 ? "출력완료" : "미출력"}
-            </Badge>
-          );
+          return <Badge tone={val === 1 ? "good" : "muted"}>{val === 1 ? "출력완료" : "미출력"}</Badge>;
         },
       },
     ],
@@ -428,25 +422,39 @@ export function FoodLotManagePage() {
 
   return (
     <section className="screenStack">
-      <Panel title={lotFlowPanel.title}>
-        <ol className="lotFlow">
-          {lotFlowPanel.items.map((item, index) => {
-            const currentIdx = lotFlowPanel.items.findIndex((i) => i.tone !== "good");
-            const state = item.tone === "good" ? "done" : index === currentIdx ? "current" : "pending";
-
-            return (
-              <li key={item.label} className={`lotFlow__step is-${state}`}>
-                <span className="lotFlow__no">STEP {String(index + 1).padStart(2, "0")}</span>
-                <div className="lotFlow__rail">
-                  <span className="lotFlow__dot" aria-hidden>
-                    {state === "done" ? <CheckIcon width={18} height={18} /> : <ClockIcon width={18} height={18} />}
-                  </span>
-                </div>
-                <strong className="lotFlow__label">{item.label}</strong>
-                <Badge tone={item.tone}>{item.value}</Badge>
-              </li>
-            );
-          })}
+      <Panel title={lotFlowPanel.title} className="lotFlowPanel">
+        <ol
+          className="fshStepper"
+          aria-label="LOT 흐름"
+          style={{ "--steps": flowSteps.length, margin: 0 } as CSSProperties}
+        >
+          {flowSteps.map((step, i) => (
+            <li
+              key={step.name}
+              className={`fshStep is-${step.tone}`}
+              aria-current={step.tone === "now" ? "step" : undefined}
+            >
+              <span className="fshStep__dot" aria-hidden="true">
+                {step.tone === "done" ? (
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                    <path
+                      d="M3 7.5l2.5 2.5L11 4.5"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : (
+                  i + 1
+                )}
+              </span>
+              <div className="fshStep__body">
+                <b>{step.name}</b>
+                <span>{step.desc}</span>
+              </div>
+            </li>
+          ))}
         </ol>
       </Panel>
 
@@ -459,9 +467,7 @@ export function FoodLotManagePage() {
             </button>
           </div>
         }
-        toolbar={
-          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-        }
+        toolbar={<SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />}
       >
         <div className="relative min-h-[300px]">
           {isLoading ? (

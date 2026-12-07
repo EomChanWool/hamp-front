@@ -17,10 +17,10 @@ import "@/App.css";
 
 const TREND_COLORS = ["#6366f1", "#a855f7", "#06b6d4", "#ec4899", "#f59e0b", "#10b981"];
 
-type GroupByType = 'item' | 'bp' | 'order';
+type GroupByType = "item" | "bp" | "order";
 
 // 상단 집계 기간 타입 (OrderPerformancePage 의 PeriodUnit 과 동일한 값)
-type PeriodUnit = 'month' | 'quarter' | 'year';
+type PeriodUnit = "month" | "quarter" | "year";
 
 interface OrderPerformanceDashboardProps {
   data: any;
@@ -196,7 +196,9 @@ function PerformanceBarCard({
     ? barData
     : Array.isArray(barData?.data)
       ? barData.data
-      : (groupBy === "item" ? barData?.performanceTrendByItem : barData?.performanceTrendByVendor) || barData?.performanceTrend || [];
+      : (groupBy === "item" ? barData?.performanceTrendByItem : barData?.performanceTrendByVendor) ||
+        barData?.performanceTrend ||
+        [];
 
   const groupList = Array.isArray(rawGroupList) ? rawGroupList : [];
   const groupKeys = groupList.map((g: any) => g.groupKey);
@@ -304,17 +306,13 @@ function PerformanceBarCard({
         <div className="orderPerfDashboard__header">
           <h4 className="orderPerfDashboard__title">기간별 달성 현황</h4>
         </div>
-        <div style={{ padding: "40px", textAlign: "center", color: "#94a3b8", fontSize: 13 }}>
-          데이터가 없습니다.
-        </div>
+        <div style={{ padding: "40px", textAlign: "center", color: "#94a3b8", fontSize: 13 }}>데이터가 없습니다.</div>
       </div>
     );
   }
 
   const visibleGroupLabels = isFiltered
-    ? groupList
-      .filter((g: any) => visibleGroupKeys!.has(g.groupKey))
-      .map((g: any) => g.groupLabel)
+    ? groupList.filter((g: any) => visibleGroupKeys!.has(g.groupKey)).map((g: any) => g.groupLabel)
     : [];
 
   // 특정 차트 클릭 핸들러
@@ -334,16 +332,15 @@ function PerformanceBarCard({
 
   return (
     <div className="orderPerfDashboard__card orderPerfDashboard__card--wide">
-      <div className="orderPerfDashboard__header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div
+        className="orderPerfDashboard__header"
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
+      >
         <h4 className="orderPerfDashboard__title">기간별 현황</h4>
 
         {isFiltered && (
           <div className="toggleGroup" role="tablist" aria-label="그룹 필터">
-            <button
-              type="button"
-              className="isActive"
-              onClick={handleShowAll}
-            >
+            <button type="button" className="isActive" onClick={handleShowAll}>
               전체 보기
             </button>
           </div>
@@ -359,17 +356,20 @@ function PerformanceBarCard({
         </div>
       )}
 
-      <div className="orderPerfDashboard__toggle" style={{ marginBottom: "16px" }}>
+      <div className="toggleGroup" role="group" aria-label="그룹별 조회">
         <button
           type="button"
-          className={groupBy === "item" ? "isActive" : ""}
+          className={`toggleButton ${groupBy === "item" ? "isActive" : ""}`}
+          aria-pressed={groupBy === "item"}
           onClick={() => handleGroupChange("item")}
         >
           품목별
         </button>
+
         <button
           type="button"
-          className={groupBy === "bp" ? "isActive" : ""}
+          className={`toggleButton ${groupBy === "bp" ? "isActive" : ""}`}
+          aria-pressed={groupBy === "bp"}
           onClick={() => handleGroupChange("bp")}
         >
           거래처별
@@ -378,11 +378,7 @@ function PerformanceBarCard({
 
       <div style={{ marginTop: "16px" }}>
         <ResponsiveContainer width="100%" height={400}>
-          <BarChart
-            data={chartData}
-            margin={{ top: 40, right: 30, left: 20, bottom: 5 }}
-            barCategoryGap="20%"
-          >
+          <BarChart data={chartData} margin={{ top: 40, right: 30, left: 20, bottom: 5 }} barCategoryGap="20%">
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
             <XAxis dataKey="name" tick={{ fontSize: 12, fontWeight: 600 }} axisLine={false} tickLine={false} />
             <YAxis
@@ -499,8 +495,12 @@ function PerformanceBarCard({
                 <td>{selectedItemInfo.periodLabel}</td>
                 <td style={{ fontWeight: 600 }}>{selectedItemInfo.groupLabel}</td>
                 <td style={{ textAlign: "right" }}>{selectedItemInfo.totalOrderQty.toLocaleString()} EA</td>
-                <td style={{ textAlign: "right", color: "#6366f1" }}>{selectedItemInfo.totalProducedQty.toLocaleString()} EA</td>
-                <td style={{ textAlign: "right", fontWeight: "bold", color: "#10b981" }}>{selectedItemInfo.progressRate}%</td>
+                <td style={{ textAlign: "right", color: "#6366f1" }}>
+                  {selectedItemInfo.totalProducedQty.toLocaleString()} EA
+                </td>
+                <td style={{ textAlign: "right", fontWeight: "bold", color: "#10b981" }}>
+                  {selectedItemInfo.progressRate}%
+                </td>
               </tr>
             </tbody>
           </table>

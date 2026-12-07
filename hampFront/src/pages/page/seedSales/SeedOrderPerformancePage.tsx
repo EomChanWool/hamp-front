@@ -16,6 +16,7 @@ import '@/App.css';
 type PeriodUnit = 'month' | 'quarter' | 'year';
 type GroupByType = 'item' | 'bp' | 'order';
 
+
 const PERIOD_TABS: { key: PeriodUnit; label: string }[] = [
   { key: 'month', label: '월간' },
   { key: 'quarter', label: '분기' },
@@ -248,7 +249,7 @@ export function SeedOrderPerformancePage() {
   return (
     // 전체를 반투명 처리 + 클릭 차단으로만 표시
     <section className={`screenStack${isLoading ? ' screenStack--loading' : ''}`}>
-      <Panel title="수주실적 현황">
+      <Panel title="수주실적 현황" className="opPanel">
         <div className="opBar">
           {/* 기간별 현황 패널의 토글과 같은 클래스를 써서 디자인을 통일 */}
           <div className="toggleGroup" role="tablist" aria-label="집계 기간 선택">

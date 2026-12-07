@@ -1047,7 +1047,13 @@
 /* ==========================================
    LOT 흐름 (STEP 스테퍼)
    ========================================== */
-.lotFlow {
+.lotFlowPanel .panelInner {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+   .lotFlow {
   --lot-dot: 28px;
 
   display: flex;
