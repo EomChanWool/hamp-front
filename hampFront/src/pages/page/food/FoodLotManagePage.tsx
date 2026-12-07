@@ -12,8 +12,7 @@ import { LotApi, type LotBoxListParams, type LotBoxResponse } from "@/api/Lot";
 import { useSearchParams } from "react-router-dom";
 import type { StatusTone } from "@/types";
 import Spinner from "@/components/common/Spinner";
-import { LabelPrintModal, type LabelItem } from "@/components/modal/LabelPrintModal";
-import "@/pages/page/inpi/Inpi.css";
+import { QrLabelPrintModal, type QrLabelItem } from "@/components/modal/QrLabelPrintModal";
 
 const lotFlowPanel = {
   title: "LOT 흐름",
@@ -272,22 +271,28 @@ export function FoodLotManagePage() {
     handleSortingChange(updater);
   };
 
-  // ── 라벨 인쇄 ─────────────────────────────────────────────────────────────
+  // ── 라벨 인쇄 (QR) ────────────────────────────────────────────────────────
 
-  // 모달에 넘길 라벨 목록 (선택된 박스만, 박스마다 라벨 1장)
-  // 박스 응답에 수량이 없어 라벨에도 수량은 찍지 않는다
-  const labelItems: LabelItem[] = useMemo(
+  // 모달에 넘길 QR 라벨 목록 (선택된 박스만, 박스마다 라벨 1장)
+  //  - 첫 줄(굵게): LOT번호 · 박스순번 · 생산일자
+  //  - 둘째 줄    : 품목명 (품목코드)
+  //  - QR 값      : 박스코드 (스캔 시 박스 식별)
+  // 박스 응답에 수량이 없어 라벨에도 수량은 찍지 않는다 (qty 미지정 → 수량 숨김)
+  const labelItems: QrLabelItem[] = useMemo(
     () =>
       boxes
         .filter((b) => selectedBoxCodes.includes(b.boxCode))
-        .map((b) => ({
-          id: b.boxCode,
-          barcode: b.boxCode,
-          title: b.itemNm || b.itemCode,
-          badge: formatBoxSeq(b),
-          subLeft: b.lotCode,
-          subRight: b.productionDate ? `생산일자 ${b.productionDate}` : undefined,
-        })),
+        .map((b) => {
+          const titleParts = [b.lotCode || "-", formatBoxSeq(b)];
+          if (b.productionDate) titleParts.push(b.productionDate);
+          return {
+            id: b.boxCode,
+            qrValue: b.boxCode,
+            title: titleParts.join(" · "),
+            name: b.itemNm || b.itemCode || "",
+            code: b.itemNm ? b.itemCode : undefined,
+          };
+        }),
     [boxes, selectedBoxCodes],
   );
 
@@ -495,10 +500,11 @@ export function FoodLotManagePage() {
         </div>
       </Panel>
 
-      <LabelPrintModal
+      <QrLabelPrintModal
         isOpen={isLabelModalOpen}
         onClose={handleCloseLabelModal}
         items={labelItems}
+        modalTitle={`LOT 박스 라벨 인쇄 미리보기 (${labelItems.length}건)`}
         onPrinted={handleLabelPrinted}
         isBusy={isPrintSubmitting}
       />
