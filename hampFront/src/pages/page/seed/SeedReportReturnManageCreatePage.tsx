@@ -139,11 +139,7 @@ export function SeedReportReturnManageCreatePage() {
 
       <Panel
         title="신고 대상 선택"
-        action={
-          <span className="hullPanelSubtext">
-            완료됐지만 아직 신고 안 된 전처리 배치만 표시됩니다
-          </span>
-        }
+        action={<span className="hullPanelSubtext">미신고 배치</span>}
       >
         <div className="relative min-h-[220px]">
           {isLoading ? (
@@ -151,7 +147,7 @@ export function SeedReportReturnManageCreatePage() {
               <Spinner />
             </div>
           ) : candidates.length === 0 ? (
-            <div className="seedEmptyState">신고 가능한 완료 전처리 배치가 없습니다.</div>
+            <div className="seedEmptyState">신고 대상 배치가 없습니다.</div>
           ) : (
             <div className="hullCandidateTableWrap">
               <table className="hullCandidateTable">
@@ -219,20 +215,14 @@ export function SeedReportReturnManageCreatePage() {
             선택 {selectedWorkIds.length}건 · 합계 {selectedTotalQty.toLocaleString()} kg
           </span>
 
-          {selectedWorkIds.length > 0 ? (
-            <button
-              type="button"
-              className="hullPrimaryBtn"
-              onClick={handleSubmit}
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? "등록 중..." : "신고 등록"}
-            </button>
-          ) : (
-            <button type="button" className="hullDisabledBtn" disabled>
-              신고할 배치를 선택해 주세요
-            </button>
-          )}
+          <button
+            type="button"
+            className={selectedWorkIds.length > 0 ? "hullPrimaryBtn" : "hullDisabledBtn"}
+            onClick={handleSubmit}
+            disabled={selectedWorkIds.length === 0 || isSubmitting}
+          >
+            {isSubmitting ? "등록 중..." : "신고 등록"}
+          </button>
         </div>
       </Panel>
 
@@ -245,7 +235,7 @@ export function SeedReportReturnManageCreatePage() {
           className="hullTextarea"
           rows={3}
           maxLength={NOTE_MAX_LENGTH}
-          placeholder="예: 상자 2개로 나눠서 보관"
+          placeholder="비고를 입력하세요"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
