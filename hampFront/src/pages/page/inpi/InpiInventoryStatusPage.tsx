@@ -5,7 +5,6 @@ import {
   Squares2X2Icon,
   ArrowUpIcon,
   ArrowDownIcon,
-  CheckIcon,
 } from "@heroicons/react/24/solid";
 import { Panel } from "@components/card/Panel";
 import { formatDateTime } from "@/utils/common";
@@ -68,8 +67,7 @@ const TREND_PERIOD_MAP: Record<TrendTab, FiberStockTrendPeriod> = {
 };
 
 // 인피 수량은 소수 둘째 자리까지 사용
-const formatQty = (n: number | null | undefined) =>
-  (n ?? 0).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+const formatQty = (n: number | null | undefined) => (n ?? 0).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 
 /* =========================================================================
    Y축 스케일 계산
@@ -130,17 +128,19 @@ interface StockKpiCardProps {
 function StockKpiCard({ tone, icon: Icon, label, value, meta }: StockKpiCardProps) {
   return (
     <article className="inpiKpiCard">
-      <div className={`inpiKpiCard__icon ${tone}`} aria-hidden="true">
-        <Icon width={22} height={22} />
-      </div>
-      <div className="inpiKpiCard__body">
-        <div className="inpiKpiCard__label">{label}</div>
-        <div className="inpiKpiCard__value">
-          <span>{value}</span>
-          <small>kg</small>
+      <div className="inpiKpiCard__head">
+        <div className={`inpiKpiCard__icon ${tone}`} aria-hidden="true">
+          <Icon width={16} height={16} />
         </div>
-        <div className="inpiKpiCard__meta">{meta}</div>
+        <div className="inpiKpiCard__label">{label}</div>
       </div>
+
+      <div className="inpiKpiCard__value">
+        <span>{value}</span>
+        <small>kg</small>
+      </div>
+
+      <div className="inpiKpiCard__meta">{meta}</div>
     </article>
   );
 }

@@ -65,7 +65,7 @@
 ══════════════════════════════════════════ */
 .eqHead {
   display: flex;
-  align-items: center;
+  align-items: end;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 20px 32px;
@@ -77,8 +77,6 @@
 }
 .eqHead__title h2 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 500;
   letter-spacing: -0.02em;
   color: var(--eq-text);
 }
@@ -397,12 +395,12 @@
   margin-bottom: 26px;
   padding: 10px 14px;
 
-  background: rgba(37, 42, 53, 0.88);
+  background: #fff;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 
-  border: 1px solid rgba(57, 65, 80, 0.9);
-  border-radius: 16px;
+  border: 1px solid rgba(205, 205, 205, 0.9);
+  border-radius: 12px;
 }
 
 [data-theme="dark"] .eqLegend {

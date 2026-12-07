@@ -27,14 +27,18 @@ const SELECTABLE_CATEGORIES: ItemCategory[] = [0, 2];
 /** 등록 중인 새 행 식별용 ID */
 const NEW_ROW_ID = -999999;
 
+/** 검색 조건 초기값 */
+const EMPTY_FILTERS = {
+    category: '',
+    itemCode: '',
+    itemNm: '',
+    ioType: '',
+};
+
 export function SeedInventoryManagePage() {
     const [historyList, setHistoryList] = useState<StockHistoryResponse[]>([]);
     // 등록/수정 행에서 쓰는 품목 옵션 (원료 + 완제품 전체)
     const [itemOptions, setItemOptions] = useState<ItemOptionResponse[]>([]);
-    // 검색바 "품목명" 셀렉트 전용 옵션. 검색바의 "구분" 선택값에 따라 다시 조회
-    const [searchItemOptions, setSearchItemOptions] = useState<ItemOptionResponse[]>([]);
-    // 검색바에서 현재 선택 중인 구분 ('' = 전체, '0' = 원료, '2' = 완제품)
-    const [searchCategory, setSearchCategory] = useState('');
     const [totalElements, setTotalElements] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
     const [isLoading, setIsLoading] = useState(false);
@@ -57,11 +61,7 @@ export function SeedInventoryManagePage() {
         [itemOptions]
     );
 
-    const [searchFilters, setSearchFilters] = useState({
-        category: '',
-        itemCode: '',
-        ioType: '',
-    });
+    const [searchFilters, setSearchFilters] = useState(EMPTY_FILTERS);
 
     const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -94,8 +94,10 @@ export function SeedInventoryManagePage() {
     const [isUpdating, setIsUpdating] = useState(false);
     const [isDeletingId, setIsDeletingId] = useState<number | null>(null);
 
+    // 검색 refs: input 2개는 상단 통합 검색, select 2개는 필터 패널
+    const itemCodeRef = useRef<HTMLInputElement>(null);
+    const itemNmRef = useRef<HTMLInputElement>(null);
     const categoryRef = useRef<HTMLSelectElement>(null);
-    const itemCodeRef = useRef<HTMLSelectElement>(null);
     const ioTypeRef = useRef<HTMLSelectElement>(null);
 
     const fetchItemOptions = useCallback(async () => {
@@ -115,37 +117,13 @@ export function SeedInventoryManagePage() {
         fetchItemOptions();
     }, [fetchItemOptions]);
 
-    // 검색바 "구분"이 바뀔 때마다 품목명 옵션을 구분에 맞게 다시 조회한다.
-    // - cancelled 플래그: 구분을 빠르게 연속 변경했을 때 늦게 도착한 이전 응답이 덮어쓰지 않도록 방지
-    useEffect(() => {
-        let cancelled = false;
-
-        const fetchSearchItemOptions = async () => {
-            try {
-                const category: ItemCategory[] =
-                    searchCategory === ''
-                        ? SELECTABLE_CATEGORIES
-                        : [Number(searchCategory) as ItemCategory];
-
-                const res = await ItemApi.getOptions({
-                    productType: 0,
-                    category,
-                });
-                if (!cancelled) setSearchItemOptions(res.data ?? []);
-            } catch (error) {
-                console.error('검색용 품목 옵션 조회 실패:', error);
-            }
-        };
-
-        fetchSearchItemOptions();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [searchCategory]);
-
+    // 검색 필드 정의
+    // - input: [검색 조건 select + 검색어 input] 통합 검색으로 상단에 노출
+    // - select: 필터 버튼을 누르면 열리는 패널에 노출
     const searchFields: SearchField[] = useMemo(
         () => [
+            { type: 'input', label: '품목코드', ref: itemCodeRef, name: 'itemCode' },
+            { type: 'input', label: '품목명', ref: itemNmRef, name: 'itemNm' },
             {
                 type: 'select',
                 label: '구분',
@@ -155,21 +133,6 @@ export function SeedInventoryManagePage() {
                     { label: '전체', value: '' },
                     { label: '원료', value: '0' },
                     { label: '완제품', value: '2' },
-                ],
-                // 이전에 고른 품목이 새 옵션에 없으면 SearchBand 쪽에서 자동으로 '전체'로 되돌린다.
-                onChange: (value: string) => setSearchCategory(value),
-            },
-            {
-                type: 'select',
-                label: '품목명',
-                ref: itemCodeRef,
-                name: 'itemCode',
-                options: [
-                    { label: '전체', value: '' },
-                    ...searchItemOptions.map((opt) => ({
-                        label: `${opt.itemNm} (${opt.itemCode ?? '-'})`,
-                        value: opt.itemCode,
-                    })),
                 ],
             },
             {
@@ -185,7 +148,7 @@ export function SeedInventoryManagePage() {
                 ],
             },
         ],
-        [searchItemOptions]
+        []
     );
 
     const loadHistories = useCallback(async () => {
@@ -198,6 +161,7 @@ export function SeedInventoryManagePage() {
             };
             if (searchFilters.category !== '') params.category = Number(searchFilters.category);
             if (searchFilters.itemCode) params.itemCode = searchFilters.itemCode;
+            if (searchFilters.itemNm) params.itemNm = searchFilters.itemNm;
             if (searchFilters.ioType) params.ioType = searchFilters.ioType;
 
             if (sortParams.length > 0) {
@@ -226,13 +190,11 @@ export function SeedInventoryManagePage() {
     const handleSearch = () => {
         setPage(0);
 
-        const itemCode = itemCodeRef.current?.value.trim() || '';
-        const ioType = ioTypeRef.current?.value.trim() || '';
-
         setSearchFilters({
             category: categoryRef.current?.value || '',
-            itemCode,
-            ioType,
+            itemCode: itemCodeRef.current?.value.trim() || '',
+            itemNm: itemNmRef.current?.value.trim() || '',
+            ioType: ioTypeRef.current?.value.trim() || '',
         });
 
         setEditingId(null);
@@ -242,11 +204,11 @@ export function SeedInventoryManagePage() {
     const handleReset = () => {
         if (categoryRef.current) categoryRef.current.value = '';
         if (itemCodeRef.current) itemCodeRef.current.value = '';
+        if (itemNmRef.current) itemNmRef.current.value = '';
         if (ioTypeRef.current) ioTypeRef.current.value = '';
 
-        setSearchCategory('');
         setPage(0);
-        setSearchFilters({ category: '', itemCode: '', ioType: '' });
+        setSearchFilters(EMPTY_FILTERS);
         setSorting([]);
         setEditingId(null);
         setIsCreatingNewRow(false);
