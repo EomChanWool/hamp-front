@@ -2161,10 +2161,6 @@
   font-weight: 600;
 }
 
-.woc-usage__msg.muted {
-  color: var(--woc-muted-2);
-}
-
 .woc-usage__empty {
   margin: 0;
   font-size: 13px;
