@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Panel } from "@components/card/Panel";
@@ -12,6 +12,25 @@ import "@pages/page/seed/Seed.css";
 import "@/App.css";
 
 type StatusFilter = "ALL" | HullReportStatus;
+
+const LIST_PATH = "/seed/report-return-manage";
+const VALID_STATUSES: readonly HullReportStatus[] = ["PENDING", "APPROVED", "REJECTED"];
+
+function parseStatusFilter(value: string | null): StatusFilter {
+  if (value && (VALID_STATUSES as readonly string[]).includes(value)) {
+    return value as HullReportStatus;
+  }
+  return "ALL";
+}
+
+function calcKpiCounts(list: HullReportResponse[]): KpiCounts {
+  return {
+    total: list.length,
+    pending: list.filter((item) => item.status === "PENDING").length,
+    approved: list.filter((item) => item.status === "APPROVED").length,
+    rejected: list.filter((item) => item.status === "REJECTED").length,
+  };
+}
 
 const STATUS_LABEL: Record<HullReportStatus, string> = {
   PENDING: "대기",
@@ -58,6 +77,9 @@ function getServerErrorMessage(error: unknown, fallback: string): string {
 
 export function SeedReportReturnManagePage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFilter = parseStatusFilter(searchParams.get("status"));
+
   const [reports, setReports] = useState<HullReportResponse[]>([]);
   const [kpiCounts, setKpiCounts] = useState<KpiCounts>({
     total: 0,
@@ -65,27 +87,35 @@ export function SeedReportReturnManagePage() {
     approved: 0,
     rejected: 0,
   });
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [isLoading, setIsLoading] = useState(true);
+  const kpiLoadedRef = useRef(false);
 
   useEffect(() => {
     let active = true;
 
     const params = statusFilter === "ALL" ? undefined : { status: statusFilter };
+    const needsKpiFetch = statusFilter !== "ALL" && !kpiLoadedRef.current;
 
-    HullReportApi.getList(params)
-      .then((response) => {
+    const request = needsKpiFetch
+      ? Promise.all([HullReportApi.getList(params), HullReportApi.getList(undefined)]).then(
+          ([filteredRes, allRes]) => ({
+            list: filteredRes.data ?? [],
+            allList: allRes.data ?? [],
+          }),
+        )
+      : HullReportApi.getList(params).then((response) => ({
+          list: response.data ?? [],
+          allList: statusFilter === "ALL" ? (response.data ?? []) : null,
+        }));
+
+    request
+      .then(({ list, allList }) => {
         if (!active) return;
-        const list = response.data ?? [];
         setReports(list);
 
-        if (statusFilter === "ALL") {
-          setKpiCounts({
-            total: list.length,
-            pending: list.filter((item) => item.status === "PENDING").length,
-            approved: list.filter((item) => item.status === "APPROVED").length,
-            rejected: list.filter((item) => item.status === "REJECTED").length,
-          });
+        if (allList) {
+          setKpiCounts(calcKpiCounts(allList));
+          kpiLoadedRef.current = true;
         }
       })
       .catch((error) => {
@@ -108,11 +138,22 @@ export function SeedReportReturnManagePage() {
   const handleSelectFilter = (next: StatusFilter) => {
     if (next === statusFilter) return;
     setIsLoading(true);
-    setStatusFilter(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === "ALL") {
+      nextParams.delete("status");
+    } else {
+      nextParams.set("status", next);
+    }
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleClickCreate = () => {
-    navigate("/seed/report-return-manage/create");
+    navigate(`${LIST_PATH}/create`);
+  };
+
+  const handleRowClick = (row: HullReportResponse) => {
+    const qs = searchParams.toString();
+    navigate(`${LIST_PATH}/${row.reportId}${qs ? `?${qs}` : ""}`);
   };
 
   const columns: ColumnDef<HullReportResponse>[] = useMemo(
@@ -231,7 +272,7 @@ export function SeedReportReturnManagePage() {
             <CusTable
               data={reports}
               columns={columns}
-              onRowClick={(row) => navigate(`/seed/report-return-manage/${row.reportId}`)}
+              onRowClick={handleRowClick}
               noDataMessage="조회된 껍질 신고가 없습니다."
             />
           )}

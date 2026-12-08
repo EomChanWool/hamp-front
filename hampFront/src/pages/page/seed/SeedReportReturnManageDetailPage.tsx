@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import { ChevronLeftIcon } from "@heroicons/react/24/outline";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -16,6 +16,7 @@ import {
 } from "@/api/seed/HullReport";
 import "@pages/page/seed/Seed.css";
 
+const LIST_PATH = "/seed/report-return-manage";
 const NOTE_MAX_LENGTH = 255;
 
 const STATUS_LABEL: Record<HullReportStatus, string> = {
@@ -47,6 +48,7 @@ export function SeedReportReturnManageDetailPage() {
 
 function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const numericReportId = Number(reportId);
   const isValidId = Number.isInteger(numericReportId) && numericReportId > 0;
 
@@ -129,7 +131,7 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
   );
 
   const handleGoList = () => {
-    navigate("/seed/report-return-manage");
+    navigate({ pathname: LIST_PATH, search: location.search });
   };
 
   const handleDecision = async (action: "approve" | "reject") => {
@@ -234,7 +236,7 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
 
       if (!isMountedRef.current) return;
       window.alert("껍질 신고가 삭제되었습니다.");
-      navigate("/seed/report-return-manage");
+      navigate({ pathname: LIST_PATH, search: location.search });
     } catch (error) {
       console.error("껍질 신고 삭제 실패:", error);
       if (isMountedRef.current) {
