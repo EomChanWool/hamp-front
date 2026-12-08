@@ -211,7 +211,7 @@ export function InpiOutboundManageCreatePage() {
     <section className="screenStack">
       <form className="formPage" onSubmit={handleSubmit} noValidate>
         <div className="formPageHead">
-          <h1 className="formPageTitle">신규 섬유 출고지시서 등록</h1>
+          <h1 className="formPageTitle">인피 출고지시서 등록</h1>
           <span className="formPageMeta">
             <span className="required" aria-hidden="true">
               *

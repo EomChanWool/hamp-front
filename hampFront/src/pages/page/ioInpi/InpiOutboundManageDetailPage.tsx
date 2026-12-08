@@ -826,10 +826,10 @@ export function InpiOutboundManageDetailPage() {
                     onClick={handleSave}
                     disabled={isBusy || isLotLoading}
                   >
-                    수정 저장
+                   저장
                   </button>
                   <button type="button" className="ghostButton" onClick={stopEdit} disabled={isBusy}>
-                    수정 취소
+                   취소
                   </button>
                 </>
               ) : (
