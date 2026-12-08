@@ -722,9 +722,7 @@ export function InpiOutboundManagePage() {
 
       <Panel title="출고 바코드 스캔 (현장 대체 입력)">
         <p className="fwo-hint">
-          섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-shipments/scan</code>)를 호출합니다. 순서는{' '}
-          <b>지시서 바코드(검수 시작) → 포대 라벨 하나씩 → 지시서 바코드 다시(검수 완료)</b>입니다. 지시서에 없는 포대나 이미
-          찍은 포대는 오류로 알려 줍니다. 재고는 PC에서 출고 확인할 때 빠집니다.
+          섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-shipments/scan</code>)를 호출합니다.
         </p>
         <form className="fwo-scan" onSubmit={handleScan}>
           <input
