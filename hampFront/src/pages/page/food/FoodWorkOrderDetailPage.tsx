@@ -9,8 +9,11 @@ import Spinner from "@/components/common/Spinner";
 import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
 import { WorkOrderApi, type WorkOrderRoutingStepResponse, type WorkOrderRoutingStepMaterialResponse } from "@/api/WorkOrder";
 import { UserApi, type UserOptionResponse } from "@/api/User";
+import { SalesOrderApi, type SalesOrderDetailResponse } from "@/api/sales/SalesOrder";
+import { unitText } from "@/utils/workOrderCalc";
 import {
   FoodWorkOrderLineEditor,
+  resolveInputUnit,
   type EditorInitialLine,
   type EditorResult,
 } from "@/pages/page/food/FoodWorkOrderLineEditor";
@@ -35,7 +38,12 @@ interface WorkOrderLine {
   itemNm: string;
   instructQty: number;
   unit: string; // 산출 품목 단위
-  inputUnit: string; // 투입량(=지시수량) 단위 - 백엔드가 안 주면 ""
+  /**
+   * 투입량(=지시수량) 단위
+   * - 백엔드가 안 주는 경우가 많아, 연결 수주의 배분 그룹으로 계산한 값(resolveInputUnit)을 넣는다.
+   *   (수정 모드 편집기와 같은 규칙 → 읽기/수정 모드 단위가 같게 나온다)
+   */
+  inputUnit: string;
 }
 
 interface WorkOrderMaster {
@@ -76,8 +84,8 @@ const formatQty = (v: number | string | null | undefined) => {
   return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 };
 
-// 지시수량(=투입량) 단위: 투입 단위를 우선, 없으면 품목 단위
-const qtyUnitOf = (l: WorkOrderLine) => l.inputUnit || l.unit;
+// 지시수량(=투입량) 단위: 투입 단위를 우선, 없으면 품목 단위 (표기는 unitText 로 통일: KG → kg)
+const qtyUnitOf = (l: WorkOrderLine) => unitText(l.inputUnit || l.unit);
 
 // 자재들의 단위가 전부 같을 때만 그 단위를 반환 (섞여 있으면 빈 문자열)
 const getCommonUnit = (items: WorkOrderRoutingStepMaterialResponse[]) => {
@@ -327,8 +335,26 @@ export function FoodWorkOrderDetailPage() {
         throw Object.assign(new Error(data.message || "조회 실패"), { serverBody: data });
       }
 
+      const rawLines: any[] = data.lines ?? [];
+
+      // 헤더에 orderCode 가 없으면 첫 라인의 수주 코드로 대체
+      const orderCode: string = data.orderCode || rawLines.find((l) => l.orderCode)?.orderCode || "";
+
+      // 투입량 단위를 수정 모드와 같은 규칙으로 정하기 위해 연결 수주를 같이 조회한다.
+      // (실패해도 상세는 보여준다 - 그때는 백엔드 inputUnit → 품목 단위 순으로 대체)
+      let salesOrder: SalesOrderDetailResponse | null = null;
+      if (orderCode) {
+        salesOrder = await SalesOrderApi.getDetail(orderCode)
+          .then((res) => res.data ?? null)
+          .catch((error) => {
+            console.error("연결 수주 조회 실패(투입 단위 계산):", error);
+            return null;
+          });
+        if (isStale()) return;
+      }
+
       const routingMap: Record<string, WorkOrderRoutingStepResponse[]> = {};
-      (data.lines ?? []).forEach((line: any) => {
+      rawLines.forEach((line: any) => {
         routingMap[String(line.workOrderLineId)] = [...(line.routingSteps ?? [])]
           .map((s: any): WorkOrderRoutingStepResponse => ({
             ...s,
@@ -340,20 +366,24 @@ export function FoodWorkOrderDetailPage() {
       setRoutingStepsByLineId(routingMap);
       setExpandedRoutingLineId(null);
 
-      const lines: WorkOrderLine[] = (data.lines || []).map((l: any, idx: number) => ({
-        id: l.workOrderLineId ? String(l.workOrderLineId) : `line-${idx}`,
-        salesOrderLineId: l.salesOrderLineId || 0,
-        orderCode: l.orderCode || "",
-        lineId: `#${l.workOrderLineId}`,
-        bpCode: l.bpCode || "",
-        bpNm: l.bpNm || "",
-        dueDate: l.dueDate || "",
-        itemCode: l.itemCode || "",
-        itemNm: l.itemNm || "",
-        instructQty: Number(l.instructQty || 0),
-        unit: l.unit || "",
-        inputUnit: l.inputUnit || "",
-      }));
+      const lines: WorkOrderLine[] = rawLines.map((l: any, idx: number) => {
+        const salesOrderLineId = l.salesOrderLineId || 0;
+        const unit = l.unit || "";
+        return {
+          id: l.workOrderLineId ? String(l.workOrderLineId) : `line-${idx}`,
+          salesOrderLineId,
+          orderCode: l.orderCode || "",
+          lineId: `#${l.workOrderLineId}`,
+          bpCode: l.bpCode || "",
+          bpNm: l.bpNm || "",
+          dueDate: l.dueDate || "",
+          itemCode: l.itemCode || "",
+          itemNm: l.itemNm || "",
+          instructQty: Number(l.instructQty || 0),
+          unit,
+          inputUnit: resolveInputUnit(salesOrder, { salesOrderLineId, unit, inputUnit: l.inputUnit || "" }),
+        };
+      });
 
       const mapped: WorkOrderMaster = {
         workOrderNo: data.workId || workId,
@@ -362,8 +392,7 @@ export function FoodWorkOrderDetailPage() {
         status: toStatus(data.status),
         managerId: data.managerId || "",
         managerNm: data.managerNm || "",
-        // 헤더에 orderCode 가 없으면 첫 라인의 수주 코드로 대체
-        orderCode: data.orderCode || lines.find((l) => l.orderCode)?.orderCode || "",
+        orderCode,
         lines,
       };
 
@@ -509,12 +538,12 @@ export function FoodWorkOrderDetailPage() {
     return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
   }, [workOrder.lines, routingStepsByLineId]);
 
-  // 단위별 지시수량 합계 (예: 268.7 kg · 30 kg)
+  // 단위별 지시수량 합계 (예: 918.6 kg) - 단위 표기를 통일해서 KG / kg 가 따로 묶이지 않게
   const qtyByUnitText = useMemo(() => {
     const map = new Map<string, number>();
     workOrder.lines.forEach((l) => {
       const u = qtyUnitOf(l);
-      map.set(u, (map.get(u) ?? 0) + (l.instructQty || 0));
+      map.set(u, Math.round(((map.get(u) ?? 0) + (l.instructQty || 0)) * 1000) / 1000);
     });
     return Array.from(map.entries())
       .map(([unit, qty]) => `${formatQty(qty)}${unit ? ` ${unit}` : ""}`)

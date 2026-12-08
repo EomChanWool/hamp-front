@@ -26,8 +26,10 @@ import {
   round1,
   round3,
   sanitizeDecimal,
+  serverParkInfo,
   splitByRatio,
   toNum,
+  unitText,
   type ParkInfo,
 } from "@/utils/workOrderCalc";
 import "./Food.css";
@@ -35,7 +37,7 @@ import "./Food.css";
 /* ───────────── 상수 / 유틸 (등록 페이지와 동일 규칙) ───────────── */
 
 /** PARK 그룹 투입량 단위 (건조헴프박 기준, 항상 kg) */
-const PARK_UNIT = "KG";
+export const PARK_UNIT = "KG";
 
 /** 수주 배분 정보가 없는 기존 라인용 그룹 키 */
 const ETC_GROUP = "ETC";
@@ -49,6 +51,11 @@ const GROUP_LABEL: Record<string, string> = {
 /** 그룹 표시 순서 (나머지는 뒤에 등장 순서대로) */
 const GROUP_ORDER = ["RAW", "PARK"];
 
+const groupRank = (g: string) => {
+  const i = GROUP_ORDER.indexOf(g);
+  return i < 0 ? 99 : i;
+};
+
 /**
  * 수량 표시 (소수 1자리 고정)
  * - 서버가 수량을 null 로 내려주는 경우가 있어 null/undefined/NaN 은 0 으로 표시한다 (화면이 깨지지 않게)
@@ -59,10 +66,6 @@ const fmt = (n: number | null | undefined) =>
     maximumFractionDigits: 1,
   });
 const fmtSigned = (n: number | null | undefined) => `${(n ?? 0) > 0 ? "+" : ""}${fmt(n)}`;
-const unitText = (u?: string | null) => {
-  const s = (u ?? "").trim();
-  return s.toUpperCase() === "L" ? "L" : s.toLowerCase();
-};
 const fmtQty = (n: number | null | undefined, u?: string | null) => `${fmt(n)} ${unitText(u)}`;
 
 /** 서버 수량이 null 일 수 있어, 숫자가 아니면 대체값을 쓴다 */
@@ -72,6 +75,26 @@ const numOr = (v: number | null | undefined, fallback: number): number =>
 /** 헴프박 발생량/공급량 중 하나라도 없으면 null (부산물 수율 미설정 등) */
 const toParkInfo = (byproduct: number | null | undefined, dry: number | null | undefined): ParkInfo | null =>
   byproduct == null || dry == null || !Number.isFinite(byproduct) || !Number.isFinite(dry) ? null : { byproduct, dry };
+
+/**
+ * 작업지시 라인의 투입량(= 지시수량) 단위
+ * - 상세 읽기 모드와 수정 모드가 같은 규칙을 쓰도록 여기 한 곳에서 계산한다.
+ * - 수주 배분 라인: PARK → 건조헴프박 kg / RAW → 수주(원료) 단위
+ * - 배분 정보 없는 수주 라인: 백엔드 inputUnit → 수주 단위
+ * - 수주 조회에 없는 라인(또는 수주 조회 실패): 백엔드 inputUnit → 산출 품목 단위
+ */
+export function resolveInputUnit(
+  detail: SalesOrderDetailResponse | null | undefined,
+  line: { salesOrderLineId: number; unit: string; inputUnit?: string | null },
+): string {
+  const soLine = detail?.lines?.find((l) => l.salesOrderLineId === line.salesOrderLineId);
+  if (!detail || !soLine) return line.inputUnit || line.unit;
+
+  const rawUnit = detail.unit ?? "KG";
+  const allocated = soLine.allocationGroup != null && soLine.allocatedInputQty != null;
+  if (allocated) return soLine.allocationGroup === "PARK" ? PARK_UNIT : rawUnit;
+  return line.inputUnit || rawUnit;
+}
 
 /* ───────────── 타입 ───────────── */
 
@@ -143,8 +166,6 @@ function buildRows(
   pv: InstructQtyPreviewResponse | null,
   initial: EditorInitialLine[],
 ): Row[] {
-  const rawUnit = detail.unit ?? "KG";
-
   const pvMap = new Map<number, InstructQtyPreviewLineResponse>();
   // park / lines 가 null 로 오는 수주도 있어 옵셔널 체이닝으로 막는다
   pv?.raw?.lines?.forEach((l) => pvMap.set(l.salesOrderLineId, l));
@@ -169,7 +190,11 @@ function buildRows(
       group,
       allocationPercent: line.allocationPercent ?? null,
       contractInputQty: line.allocatedInputQty ?? null,
-      inputUnit: group === "PARK" ? PARK_UNIT : allocated ? rawUnit : s?.inputUnit || rawUnit,
+      inputUnit: resolveInputUnit(detail, {
+        salesOrderLineId: line.salesOrderLineId,
+        unit: line.unit,
+        inputUnit: s?.inputUnit,
+      }),
       preview: allocated ? pvMap.get(line.salesOrderLineId) ?? null : null,
       savedQty: s ? s.instructQty : null,
       locked: !!s?.locked,
@@ -189,7 +214,7 @@ function buildRows(
       group: ETC_GROUP,
       allocationPercent: null,
       contractInputQty: null,
-      inputUnit: s.inputUnit || s.unit,
+      inputUnit: resolveInputUnit(detail, s),
       preview: null,
       savedQty: s.instructQty,
       locked: !!s.locked,
@@ -360,10 +385,12 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
     (oilQty: number): ParkInfo | null => {
       if (!preview?.park) return null;
       if (!oilRow) {
-        // 오일 라인을 못 찾으면 서버의 ① 기준 공급량을 그대로 쓴다 (값이 null 이면 헴프박 정보 없음)
-        return preview.park.lines?.length
-          ? toParkInfo(preview.park.ratioKeptByproductQty, preview.park.ratioKeptDryQty)
-          : null;
+        // 오일 라인을 못 찾으면 서버의 ① 기준 공급량을 쓴다 (저장 검증과 맞춘 값 → 없으면 미리보기 원값)
+        if (!preview.park.lines?.length) return null;
+        return (
+          serverParkInfo(preview.park, "A") ??
+          toParkInfo(preview.park.ratioKeptByproductQty, preview.park.ratioKeptDryQty)
+        );
       }
       const pk = calcParkFromOil(oilQty, oilRow.preview, preview.park);
       return pk ? toParkInfo(pk.byproduct, pk.dry) : null;
@@ -398,11 +425,7 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
   const lineGroups = useMemo(() => {
     const map = new Map<string, Row[]>();
     rows.forEach((r) => map.set(r.group, [...(map.get(r.group) ?? []), r]));
-    return Array.from(map.entries()).sort(([a], [b]) => {
-      const ia = GROUP_ORDER.indexOf(a);
-      const ib = GROUP_ORDER.indexOf(b);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    });
+    return Array.from(map.entries()).sort(([a], [b]) => groupRank(a) - groupRank(b));
   }, [rows]);
 
   const activeRows = rows.filter((r) => included[r.id]);
@@ -411,12 +434,13 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
     const gRows = activeRows.filter((r) => r.group === group);
     const total = round3(gRows.reduce((s, r) => s + qtyOf(r), 0));
     const pool = poolOf(group);
+    const over = pool != null && isOverPool(total, pool);
     return {
       total,
       pool,
       count: gRows.length,
-      over: pool != null && isOverPool(total, pool),
-      full: pool != null && isFullyUsed(total, pool),
+      over,
+      full: pool != null && !over && isFullyUsed(total, pool),
       unit: gRows[0]?.inputUnit ?? rows.find((r) => r.group === group)?.inputUnit ?? "",
     };
   };
@@ -516,23 +540,31 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
         groups.set(r.group, [...(groups.get(r.group) ?? []), r]);
       });
 
-    groups.forEach((gRows, key) => {
-      const server = gRows.map(pick);
-      const parkDry = p === "A" ? preview.park?.ratioKeptDryQty : preview.park?.targetYieldKeptDryQty;
-      const pool =
-        key === "RAW"
-          ? rawPool
-          : key === "PARK"
-            ? parkDry != null && Number.isFinite(parkDry)
-              ? round1(parkDry)
-              : null // 헴프박 공급량을 모르면 풀 보정 없이 서버 값 그대로
-            : null;
+    // RAW 를 먼저 채워야 오일 투입량이 정해지고, 그 값으로 PARK 풀을 계산할 수 있다
+    const orderedKeys = Array.from(groups.keys()).sort((a, b) => groupRank(a) - groupRank(b));
 
-      // 서버 반올림 때문에 합계가 풀과 0.1 어긋나면 풀에 맞춰 다시 나눈다 (등록 페이지와 동일)
+    orderedKeys.forEach((key) => {
+      const gRows = groups.get(key)!;
+      const server = gRows.map(pick);
+
+      // 풀은 화면(배정 n / 풀)·저장 검증과 같은 계산으로 잡는다.
+      // 예전에는 PARK 풀로 미리보기 원값(ratioKeptDryQty, 예: 268.7)을 그대로 써서
+      // 화면 풀(268.6, 저장 검증 기준)과 달라졌고, 라인 값을 268.7 로 키워 저장이 거부됐다.
+      let pool: number | null = null;
+      if (key === "RAW") {
+        pool = rawPool;
+      } else if (key === "PARK") {
+        const pk = parkFor(next, inc) ?? serverParkInfo(preview.park, p);
+        pool = pk?.dry != null && Number.isFinite(pk.dry) ? round1(pk.dry) : null; // 모르면 서버 값 그대로
+      }
+
+      // 서버 반올림 때문에 라인 합계가 풀을 0.1 "넘을 때만" 풀에 맞춰 줄인다 (등록 페이지 alignedQtyMap 과 동일)
+      // - 합계가 풀보다 작을 때 키워서 맞추면(204.1 → 204.2) 서버 저장 검증에서 초과로 거절된다
+      // - 차이가 크면 서버가 의도한 값이므로 건드리지 않는다 (초과면 화면에서 저장 차단)
       let out = server;
       if (pool != null) {
         const gap = round3(pool - round3(server.reduce((s, v) => s + v, 0)));
-        if (gap !== 0 && Math.abs(gap) <= EPS) out = splitByRatio(pool, server);
+        if (gap < 0 && Math.abs(gap) <= EPS) out = splitByRatio(pool, server);
       }
       gRows.forEach((r, i) => {
         next[r.id] = String(round1(out[i]));
@@ -841,7 +873,7 @@ export function FoodWorkOrderLineEditor({ orderCode, initialLines, disabled = fa
                     </span>
                     <span>
                       {usage.over
-                        ? "사용 가능량을 초과했습니다"
+                        ? `사용 가능량을 ${fmtQty(round3(usage.total - usage.pool), usage.unit)} 초과했습니다`
                         : usage.full
                           ? "전량이 라인에 배정됐습니다"
                           : `${fmtQty(round3(usage.pool - usage.total), usage.unit)} 남음`}
