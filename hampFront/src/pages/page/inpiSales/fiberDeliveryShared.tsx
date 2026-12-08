@@ -93,9 +93,13 @@ export function CodeBadge({ map, code }: { map: Record<string, [string, StatusTo
  * - 본문이 표/폼이라 RowDetailModal(필드 목록 전용) 대신 껍데기만 재사용
  * - body 로 포털하고, 포털로 빠지며 끊긴 [data-theme] 을 래퍼에 다시 붙임
  * - 위에 다른 모달이 겹쳐 열려 있으면 isBusy 로 막아 Esc 가 아래 모달까지 닫지 않게 함
+ * - 배지는 title 안에 넣지 말고 badges 로 넘김
+ *   (App.css 의 `.detailModalHeader span` 부제목 스타일이 title 안 span·Badge 에도 걸려
+ *    제목이 회색 작은 글씨가 되고 배지가 세로로 쌓이던 문제)
  */
 export function FdModal({
     title,
+    badges,
     subtitle,
     onClose,
     isBusy = false,
@@ -103,7 +107,10 @@ export function FdModal({
     children,
     footer,
 }: {
+    /** 제목 텍스트 (span 으로 감싸지 말 것) */
     title: ReactNode;
+    /** 제목 오른쪽에 한 줄로 붙는 배지 */
+    badges?: ReactNode;
     subtitle?: ReactNode;
     onClose: () => void;
     isBusy?: boolean;
@@ -133,8 +140,11 @@ export function FdModal({
             <div className="modalOverlay" onClick={handleClose} />
             <div className={`detailModal${size === 'narrow' ? ' fdModal--narrow' : ''}`} role="dialog" aria-modal="true">
                 <div className="detailModalHeader">
-                    <div>
-                        <h3>{title}</h3>
+                    <div className="fdModalHead">
+                        <div className="fdModalTitleRow">
+                            <h3>{title}</h3>
+                            {badges && <div className="fdModalBadges">{badges}</div>}
+                        </div>
                         {subtitle && <span>{subtitle}</span>}
                     </div>
                     <button type="button" className="detailModalClose" onClick={handleClose} disabled={isBusy} aria-label="닫기">

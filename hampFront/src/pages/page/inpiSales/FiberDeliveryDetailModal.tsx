@@ -228,12 +228,14 @@ export function FiberDeliveryDetailModal({ deliCode, isBlocked = false, onClose,
 
     return (
         <FdModal
-            title={
-                <span className="fdTitleWithBadge">
-                    납품 상세
-                    {delivery && <CodeBadge map={DELIVERY_STATUS_LABEL} code={delivery.status} />}
-                    {delivery && <CodeBadge map={DELIVERY_TYPE_LABEL} code={delivery.deliveryType} />}
-                </span>
+            title="납품 상세"
+            badges={
+                delivery && (
+                    <>
+                        <CodeBadge map={DELIVERY_STATUS_LABEL} code={delivery.status} />
+                        <CodeBadge map={DELIVERY_TYPE_LABEL} code={delivery.deliveryType} />
+                    </>
+                )
             }
             subtitle={deliCode}
             onClose={onClose}

@@ -657,10 +657,38 @@
   gap: 16px;
 }
 
-.fdTitleWithBadge {
-  display: inline-flex;
+/*
+ * 본문이 모달 높이보다 길면 flex 자식이 줄어드는데,
+ * overflow 가 있는 .fdTableWrap 은 min-height 가 0 이라 표가 높이 0 으로 사라졌음
+ * (상세 모달의 납품품목 / 출고지시서 표). 자식은 줄어들지 않고 본문이 스크롤되게.
+ */
+.detailModalBody.fdModalBody > * {
+  flex-shrink: 0;
+}
+
+/* 모달 헤더 — 제목 + 배지 한 줄 */
+.fdModalTitleRow {
+  display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.fdModalBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* App.css `.detailModalHeader span`(부제목용 block) 이 Badge 에도 걸리는 것 해제 */
+.detailModalHeader .fdModalBadges > * {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: auto;
+  margin: 0;
 }
 
 .fdSumBox {
