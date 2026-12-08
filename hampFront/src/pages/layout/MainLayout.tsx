@@ -4,9 +4,19 @@ import { AppShell } from '@pages/layout/AppShell'
 import { useAuth } from '@/context/AuthContext'
 import './Layout.css';
 
+const THEME_STORAGE_KEY = 'theme'
+
+function readInitialTheme(): 'dark' | 'light' {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
 export function MainLayout() {
   const { isAuthenticated } = useAuth()
-  const [theme, setTheme] = useState<'dark' | 'light'>('light')
+  const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme)
   
   // 테마(Theme) 상태 반영
   useEffect(() => {
@@ -21,7 +31,15 @@ export function MainLayout() {
 
   // 테마 토글 및 로그아웃 핸들러
   const handleToggleTheme = () => {
-    setTheme((t) => (t === 'light' ? 'dark' : 'light'))
+    setTheme((t) => {
+      const next = t === 'light' ? 'dark' : 'light'
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next)
+      } catch {
+        // 스토리지 접근 불가 환경에서는 메모리 상태만 유지
+      }
+      return next
+    })
   }
 
   return (

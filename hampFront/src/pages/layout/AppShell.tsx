@@ -4,6 +4,16 @@ import { menuRoutes } from "@/router";
 import { Header } from "./Header";
 import { SideMenu } from "./SideMenu";
 
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "sidebar_collapsed";
+
+function readInitialCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 type AppShellProps = {
   theme: "dark" | "light";
   onToggleTheme: () => void;
@@ -17,13 +27,21 @@ export function AppShell({
 }: AppShellProps) {
 
   // 좌측 메뉴 접고 펴기 상태 관리
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(readInitialCollapsed);
 
   const location = useLocation();
   const navigate = useNavigate();
 
   const handleToggleCollapsed = () => {
-    setCollapsed((prev) => !prev);
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+      } catch {
+        // 스토리지 접근 불가 환경에서는 메모리 상태만 유지
+      }
+      return next;
+    });
   };
 
   const handleLogoClick = () => {
