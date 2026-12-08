@@ -376,7 +376,7 @@ export function FiberDeliveryDetailModal({ deliCode, isBlocked = false, onClose,
                                     <th scope="col">실제 출고일시</th>
                                     <th scope="col">인도 장소</th>
                                     <th scope="col" className="isNum">포장 수</th>
-                                    <th scope="col" className="isNum">출고 중량 (kg)</th>
+                                    <th scope="col" className="isNum">출고 중량 (KG)</th>
                                 </tr>
                             </thead>
                             <tbody>
