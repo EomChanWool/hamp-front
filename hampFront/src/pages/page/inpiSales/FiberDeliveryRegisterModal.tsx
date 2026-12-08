@@ -61,12 +61,8 @@ export function FiberDeliveryRegisterModal({ target, onClose, onRegistered }: Pr
 
     return (
         <FdModal
-            title={
-                <span className="fdTitleWithBadge">
-                    {actionLabel}
-                    <Badge tone={forced ? 'warn' : 'muted'}>{forced ? 'FORCED' : 'NORMAL'}</Badge>
-                </span>
-            }
+            title={actionLabel}
+            badges={<Badge tone={forced ? 'warn' : 'muted'}>{forced ? '강제 마감' : '전량 출고'}</Badge>}
             subtitle={`${target.orderCode} · ${target.bpNm}`}
             onClose={onClose}
             isBusy={isSaving}

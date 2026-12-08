@@ -35,12 +35,8 @@ export function FiberDeliveryCancelModal({ delivery, onClose, onCancelled }: Pro
 
     return (
         <FdModal
-            title={
-                <span className="fdTitleWithBadge">
-                    {delivery.deliCode} 취소
-                    <CodeBadge map={DELIVERY_STATUS_LABEL} code={delivery.status} />
-                </span>
-            }
+            title={`${delivery.deliCode} 취소`}
+            badges={<CodeBadge map={DELIVERY_STATUS_LABEL} code={delivery.status} />}
             subtitle={`${delivery.orderCode} · ${delivery.bpNm}`}
             onClose={onClose}
             isBusy={isSaving}

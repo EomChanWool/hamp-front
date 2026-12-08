@@ -38,12 +38,8 @@ export function FiberDeliveryRejectModal({ delivery, onClose, onRejected }: Prop
 
     return (
         <FdModal
-            title={
-                <span className="fdTitleWithBadge">
-                    {delivery.deliCode} 반려
-                    <CodeBadge map={DELIVERY_STATUS_LABEL} code={delivery.status} />
-                </span>
-            }
+            title={`${delivery.deliCode} 반려`}
+            badges={<CodeBadge map={DELIVERY_STATUS_LABEL} code={delivery.status} />}
             subtitle={`${delivery.orderCode} · ${delivery.bpNm}`}
             onClose={onClose}
             isBusy={isSaving}
