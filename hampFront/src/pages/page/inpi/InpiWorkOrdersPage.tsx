@@ -408,9 +408,7 @@ export function InpiWorkOrdersPage() {
 
       <Panel title="작업지시서 바코드 스캔 (작업 시작)">
         <p className="fwo-hint">
-          섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-work-orders/scan</code>)를 호출합니다. 대기
-          중인 작업지시서를 찍으면 작업 중으로 바뀌고, 작업 중에 다시 찍으면 안내만 표시됩니다. 실제 사용한 원물 LOT은 실적
-          화면에서 선택합니다.
+          섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-work-orders/scan</code>)를 호출합니다.
         </p>
         <form className="fwo-scan" onSubmit={handleScan}>
           <input
