@@ -7,6 +7,7 @@ import {
     ExclamationTriangleIcon,
     InboxArrowDownIcon,
 } from "@heroicons/react/24/outline";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { Panel } from "@components/card/Panel";
 import { SearchBand, type SearchField } from "@components/search/SearchBand";
 import Spinner from "@/components/common/Spinner";
@@ -28,7 +29,7 @@ const STATUS_META = [
     { key: "CANCELLED", label: "취소", color: "var(--fos-s-off)" },
 ] as const;
 
-/** 진행 중 수주 단계 (작업지시 상태 기준) */
+/** 진행 중 수주 단계 (작업지시 상태 기준) - 순서 = 진행 순서 */
 const STAGE_META = [
     { key: "RECEIVED", label: "접수", desc: "작업지시 없음" },
     { key: "WORK_WAITING", label: "작업 대기", desc: "작업지시만 걸림" },
@@ -46,8 +47,6 @@ const DUE_META = [
 
 type DueKey = (typeof DUE_META)[number]["key"];
 type DueFilter = DueKey | "ALL";
-
-const STAGE_LABEL: Record<string, string> = Object.fromEntries(STAGE_META.map((m) => [m.key, m.label]));
 
 /* ══════════════════════════════════════════
    유틸
@@ -117,30 +116,7 @@ function StatCard({
 }
 
 /* ══════════════════════════════════════════
-   진행 단계 (4칸 세그먼트)
-══════════════════════════════════════════ */
-
-// function StageStepper({ data }: { data: FiberSalesOrderOverviewResponse }) {
-//     return (
-//         <ol className="fosSteps" aria-label="진행 단계별 수주 건수">
-//             {STAGE_META.map((m) => {
-//                 const count = data.byStage.find((s) => s.stage === m.key)?.count ?? 0;
-//                 return (
-//                     <li key={m.key} className={`fosStep${count > 0 ? " is-active" : ""}`} title={m.desc}>
-//                         <span className="fosStep__label">{m.label}</span>
-//                         <span className="fosStep__count">
-//                             {count}
-//                             <small>건</small>
-//                         </span>
-//                     </li>
-//                 );
-//             })}
-//         </ol>
-//     );
-// }
-
-/* ══════════════════════════════════════════
-   납기 필터 + 수주 목록
+   ③ 진행 중 수주 : 거래처(수주)별 단계 표시 + 납기 필터 + 목록
 ══════════════════════════════════════════ */
 
 function OrderBoard({ data }: { data: FiberSalesOrderOverviewResponse }) {
@@ -191,37 +167,60 @@ function OrderBoard({ data }: { data: FiberSalesOrderOverviewResponse }) {
                     <div className="fosOrders__row fosOrders__row--head" role="row">
                         <span role="columnheader">수주번호</span>
                         <span role="columnheader">거래처</span>
-                        <span role="columnheader">단계</span>
+                        <span role="columnheader" className="fosFlow fosFlow--head">
+                            {STAGE_META.map((m, i) => (
+                                <em key={m.key}>
+                                    {i + 1}. {m.label}
+                                </em>
+                            ))}
+                        </span>
                         <span role="columnheader" className="num">
                             납기
                         </span>
                     </div>
-                    {visible.map((o) => (
-                        <div key={o.orderCode} className="fosOrders__row" role="row">
-                            <span className="fosOrders__code" role="cell">
-                                {o.orderCode}
-                            </span>
-                            <span className="fosOrders__name" role="cell" title={o.bpNm}>
-                                {o.bpNm}
-                            </span>
-                            <span className="fosOrders__stage" role="cell">
-                                {STAGE_LABEL[o.stage] ?? o.stage}
-                            </span>
-                            <span className="num" role="cell">
-                                <span
-                                    className={`fosBadge ${
-                                        o.due === "OVERDUE"
-                                            ? "fosBadge--crit"
-                                            : o.due === "THIS_WEEK"
-                                              ? "fosBadge--warn"
-                                              : "fosBadge--muted"
-                                    }`}
-                                >
-                                    {formatDaysToDue(o.daysToDue)}
+                    {visible.map((o) => {
+                        const stageIdx = STAGE_META.findIndex((m) => m.key === o.stage);
+                        const stage = STAGE_META[stageIdx];
+                        return (
+                            <div key={o.orderCode} className="fosOrders__row" role="row">
+                                <span className="fosOrders__code" role="cell">
+                                    {o.orderCode}
                                 </span>
-                            </span>
-                        </div>
-                    ))}
+                                <span className="fosOrders__name" role="cell" title={o.bpNm}>
+                                    {o.bpNm}
+                                </span>
+                                {/* 이 거래처(수주)가 접수 → 납품 대기 중 어느 단계인지 */}
+                                <span
+                                    className={`fosFlow${o.due === "OVERDUE" ? " fosFlow--crit" : ""}`}
+                                    role="cell"
+                                    aria-label={`현재 단계: ${stage?.label ?? o.stage}`}
+                                    title={stage ? `${stage.label} · ${stage.desc}` : o.stage}
+                                >
+                                    {STAGE_META.map((m, i) => (
+                                        <i
+                                            key={m.key}
+                                            className={i < stageIdx ? "is-done" : i === stageIdx ? "is-now" : undefined}
+                                        >
+                                            <b>{i + 1}</b>
+                                        </i>
+                                    ))}
+                                </span>
+                                <span className="num" role="cell">
+                                    <span
+                                        className={`fosBadge ${
+                                            o.due === "OVERDUE"
+                                                ? "fosBadge--crit"
+                                                : o.due === "THIS_WEEK"
+                                                  ? "fosBadge--warn"
+                                                  : "fosBadge--muted"
+                                        }`}
+                                    >
+                                        {formatDaysToDue(o.daysToDue)}
+                                    </span>
+                                </span>
+                            </div>
+                        );
+                    })}
                 </div>
             )}
         </>
@@ -229,8 +228,29 @@ function OrderBoard({ data }: { data: FiberSalesOrderOverviewResponse }) {
 }
 
 /* ══════════════════════════════════════════
-   수주 상태 (얇은 누적 막대 + 리스트)
+   ① 수주 상태 : 도넛 차트 + 리스트
 ══════════════════════════════════════════ */
+
+function StatusTooltip({
+    active,
+    payload,
+    total,
+}: {
+    active?: boolean;
+    payload?: { payload: { label: string; count: number } }[];
+    total: number;
+}) {
+    if (!active || !payload?.length) return null;
+    const d = payload[0].payload;
+    return (
+        <div className="fosTip">
+            <b>{d.label}</b>
+            <span>
+                {d.count}건 · {Math.round((d.count / total) * 100)}%
+            </span>
+        </div>
+    );
+}
 
 function StatusSummary({ data }: { data: FiberSalesOrderOverviewResponse }) {
     const counts = STATUS_META.map((m) => ({
@@ -241,18 +261,41 @@ function StatusSummary({ data }: { data: FiberSalesOrderOverviewResponse }) {
 
     if (total === 0) return <p className="fosEmpty">조건에 맞는 수주가 없습니다</p>;
 
+    const chartData = counts.filter((c) => c.count > 0);
+
     return (
-        <>
+        <div className="fosStatus">
             <div
-                className="fosStatus__bar"
+                className="fosDonut"
                 role="img"
                 aria-label={`수주 상태별 건수 - ${counts.map((c) => `${c.label} ${c.count}건`).join(", ")}`}
             >
-                {counts
-                    .filter((c) => c.count > 0)
-                    .map((c) => (
-                        <div key={c.key} className="fosStatus__seg" style={{ flexGrow: c.count, background: c.color }} />
-                    ))}
+                <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                        <Pie
+                            data={chartData}
+                            dataKey="count"
+                            nameKey="label"
+                            innerRadius="74%"
+                            outerRadius="100%"
+                            startAngle={90}
+                            endAngle={-270}
+                            paddingAngle={chartData.length > 1 ? 3 : 0}
+                            cornerRadius={8}
+                            stroke="none"
+                            isAnimationActive={false}
+                        >
+                            {chartData.map((c) => (
+                                <Cell key={c.key} fill={c.color} />
+                            ))}
+                        </Pie>
+                        <Tooltip content={<StatusTooltip total={total} />} wrapperStyle={{ zIndex: 10 }} />
+                    </PieChart>
+                </ResponsiveContainer>
+                <div className="fosDonut__center">
+                    <b>{total}건</b>
+                    <span>전체 수주</span>
+                </div>
             </div>
 
             <ul className="fosStatus__list">
@@ -268,43 +311,62 @@ function StatusSummary({ data }: { data: FiberSalesOrderOverviewResponse }) {
                     </li>
                 ))}
             </ul>
-        </>
+        </div>
     );
 }
 
 /* ══════════════════════════════════════════
-   거래처별 진행 중 수주
+   ② 거래처별 진행 중 수주 : 가로 누적 막대 (정상 + 납기 지남)
 ══════════════════════════════════════════ */
 
 function PartnerList({ data }: { data: FiberSalesOrderOverviewResponse }) {
-    const partners = data.byPartner;
+    const partners = useMemo(() => [...data.byPartner].sort((a, b) => b.openCount - a.openCount), [data.byPartner]);
     const max = Math.max(...partners.map((p) => p.openCount), 1);
 
     if (partners.length === 0) return <p className="fosEmpty">진행 중 수주가 없습니다</p>;
 
     return (
-        <ul className="fosPartners">
-            {partners.map((p) => {
-                const ok = Math.max(p.openCount - p.overdueCount, 0);
-                return (
-                    <li key={p.bpCode}>
-                        <div className="fosPartners__top">
-                            <span className="fosPartners__name" title={p.bpNm}>
-                                {p.bpNm}
-                            </span>
-                            <span className="fosPartners__num">
-                                {p.overdueCount > 0 && <span className="fosBadge fosBadge--crit">납기 지남 {p.overdueCount}</span>}
-                                <b>{p.openCount}</b>건
-                            </span>
-                        </div>
-                        <div className="fosBar" aria-hidden>
-                            <i style={{ width: `${(ok / max) * 100}%` }} />
-                            <i className="is-crit" style={{ width: `${(p.overdueCount / max) * 100}%` }} />
-                        </div>
-                    </li>
-                );
-            })}
-        </ul>
+        <>
+            <div className="fosLegend" aria-hidden>
+                <span>
+                    <i /> 정상
+                </span>
+                <span>
+                    <i className="is-crit" /> 납기 지남
+                </span>
+            </div>
+
+            <ul className="fosPartners">
+                {partners.map((p) => {
+                    const ok = Math.max(p.openCount - p.overdueCount, 0);
+                    return (
+                        <li key={p.bpCode}>
+                            <div className="fosPartners__top">
+                                <span className="fosPartners__name" title={p.bpNm}>
+                                    {p.bpNm}
+                                </span>
+                                <span className="fosPartners__num">
+                                    {p.overdueCount > 0 && (
+                                        <span className="fosBadge fosBadge--crit">납기 지남 {p.overdueCount}</span>
+                                    )}
+                                    <b>{p.openCount}</b>건
+                                </span>
+                            </div>
+                            <div
+                                className="fosBar"
+                                role="img"
+                                aria-label={`${p.bpNm} 진행 중 ${p.openCount}건 중 납기 지남 ${p.overdueCount}건`}
+                            >
+                                {ok > 0 && <i style={{ width: `${(ok / max) * 100}%` }} />}
+                                {p.overdueCount > 0 && (
+                                    <i className="is-crit" style={{ width: `${(p.overdueCount / max) * 100}%` }} />
+                                )}
+                            </div>
+                        </li>
+                    );
+                })}
+            </ul>
+        </>
     );
 }
 
@@ -423,16 +485,18 @@ export function InpiOrderStatusPage() {
 
     return (
         <section className={`screenStack fosPage${isLoading && overview ? " screenStack--loading" : ""}`}>
-            <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
+            <div className="fosPage__header">
+                <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
 
-            {asOf && (
-                <p className="fosAsOf">
-                    <span className="fosAsOf__dot" aria-hidden />
-                    기준 {asOf} 현재
-                    <span className="fosAsOf__sep" aria-hidden />
-                    금액은 수주실적현황에서 확인
-                </p>
-            )}
+                {asOf && (
+                    <p className="fosAsOf">
+                        <span className="fosAsOf__dot" aria-hidden />
+                        기준 {asOf} 현재
+                        <span className="fosAsOf__sep" aria-hidden />
+                        금액은 수주실적현황에서 확인
+                    </p>
+                )}
+            </div>
 
             {!overview ? (
                 <Panel title="수주현황">
@@ -454,7 +518,7 @@ export function InpiOrderStatusPage() {
                             label="진행 중 수주"
                             value={overview.openCount.toLocaleString()}
                             unit="건"
-                            sub="취소 아니고 아직 납품 전"
+                            sub="취소 · 납품완료 제외"
                         />
                         <StatCard
                             Icon={ExclamationTriangleIcon}
@@ -462,14 +526,14 @@ export function InpiOrderStatusPage() {
                             label="납기 지남"
                             value={overdue.toLocaleString()}
                             unit="건"
-                            sub={overdue > 0 ? "납기가 지났는데 납품 전인 수주" : "납기 지난 수주 없음"}
+                            sub={overdue > 0 ? "납기 초과 · 납품 전" : "납기 지난 수주 없음"}
                         />
                         <StatCard
                             Icon={CalendarDaysIcon}
                             label="7일 안에 납기"
                             value={overview.dueThisWeekCount.toLocaleString()}
                             unit="건"
-                            sub={`오늘~${addDaysMmDd(asOf, 6)} 납기`}
+                            sub={`오늘 ~ ${addDaysMmDd(asOf, 6)}`}
                         />
                         <StatCard
                             Icon={InboxArrowDownIcon}
@@ -489,31 +553,43 @@ export function InpiOrderStatusPage() {
                     </div>
 
                     <div className="fosMain">
-                        <Panel
-                            title={
-                                <div className="fosTitleRow">
-                                    <span>진행 중 수주</span>
-                                    <span className="fosTitleNote">납기 임박 순</span>
-                                </div>
-                            }
-                        >
-                            <OrderBoard data={overview} />
-                        </Panel>
-
+                        {/* 좌: ① 수주 상태(도넛) → ② 거래처별 진행 중 수주(단계별 건수) */}
                         <div className="fosSide">
                             <Panel
                                 title={
                                     <div className="fosTitleRow">
                                         <span>수주 상태</span>
-                                        <span className="fosTitleNote">전체 기간</span>
+                                        <span className="fosTitleNote">전체 기간 · 상태별 비율</span>
                                     </div>
                                 }
                             >
                                 <StatusSummary data={overview} />
                             </Panel>
-                            <Panel title="거래처별 진행 중 수주">
+
+                            <Panel
+                                title={
+                                    <div className="fosTitleRow">
+                                        <span>거래처별 진행 중 수주</span>
+                                        <span className="fosTitleNote">물량 · 납기 위험</span>
+                                    </div>
+                                }
+                            >
                                 <PartnerList data={overview} />
                             </Panel>
+                        </div>
+
+                        {/* 우: ③ 진행 중 수주 - 수주별 단계 (높이는 좌측 fosSide 에 맞춤, 넘치면 내부 스크롤) */}
+                        <div className="fosOrdersCol">
+                        <Panel
+                            title={
+                                <div className="fosTitleRow">
+                                    <span>진행 중 수주</span>
+                                    <span className="fosTitleNote">수주별 단계 · 납기 임박 순</span>
+                                </div>
+                            }
+                        >
+                            <OrderBoard data={overview} />
+                        </Panel>
                         </div>
                     </div>
                 </>

@@ -12,6 +12,10 @@
   align-content: start;
 }
 
+.fdScope .panelTitleRow h2 {
+  font-size: 18px;
+}
+
 /* ── 헤더 바: 제목 + 기간 ── */
 .fopHead {
   display: flex;

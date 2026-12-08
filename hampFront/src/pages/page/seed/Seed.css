@@ -1327,6 +1327,7 @@
   background: #f3f4f6;
   color: #6b7280;
   font-size: 14px;
+  font-family: 'montserrat', sans-serif;
 }
 
 .seedQuantityInput {
@@ -1494,8 +1495,9 @@
 }
 
 .hullKpiValue {
-  font-size: 26px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 700;
+  font-family: 'montserrat', sans-serif;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   color: #1e2420;

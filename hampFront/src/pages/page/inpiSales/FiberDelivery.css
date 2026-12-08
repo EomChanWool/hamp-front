@@ -2,42 +2,50 @@
    인피 납품현황 / 납품관리 전용 (fd*)
    - 버튼 · 배지 · 모달 껍데기 · 토글 · 입력은 App.css 공용 클래스를 그대로 쓰고,
      여기에는 이 화면에만 있는 것(차트, 수익 KPI, 수량 셀, 모달 내부 요약)만 둔다.
+
+   데이터 색 규칙 (블랙 모노톤)
+   - 잉크 한 색(--primary)만 쓴다. 실현 = 실선 채움, 남은 예정 = 사선 채움.
+   - 색은 의미가 있을 때만: 납기 지남(빨강), 경고/양호 노트.
 ══════════════════════════════════════════ */
 .fdScope {
-  --fd-real: #257de0;
-  --fd-plan: #f47230;
-  --fd-grid: #e7e7e7;
-  --fd-axis: #c2c2c2;
-  --fd-cursor: rgba(15, 23, 42, 0.05);
-  --fd-track: #e3e6ea;
-  --fd-warn-bg: #fcf3e0;
+  /* 데이터 색: 잉크 한 색 (라이트 #111827, 다크 밝은 뉴트럴은 --primary 가 반전) */
+  --fd-ink: var(--primary);
+  --fd-real: var(--fd-ink);
+  --fd-plan: var(--fd-ink); /* 사선으로 구분 (아래 --fd-hatch) */
+  --fd-ordered: color-mix(in srgb, var(--fd-ink) 22%, var(--bg-card));
+  --fd-plan-base: color-mix(in srgb, var(--fd-ink) 8%, var(--bg-card));
+  --fd-hatch: repeating-linear-gradient(135deg, var(--fd-ink) 0 2px, transparent 2px 6px);
+
+  /* 경고·양호 글자색 (테마별 값) */
   --fd-warn-fg: #9a6410;
-  --fd-info-bg: #e9f0fa;
-  --fd-info-fg: #2a5da8;
-  --fd-ordered: #a9c9f2;
-  --fd-over: #d9475a;
-  --fd-good-bg: #e8f6ef;
   --fd-good-fg: #1b7a52;
-  --fd-danger-bg: var(--dl-danger-soft, #fbe9eb);
-  --fd-danger-fg: var(--dl-danger, #c0293d);
+
+  /* 전역 토큰에서 파생 (다크 자동 대응) */
+  --fd-grid: var(--chart-grid);
+  --fd-axis: var(--chart-axis);
+  --fd-cursor: color-mix(in srgb, var(--text-heading) 5%, transparent);
+  --fd-track: color-mix(in srgb, var(--text-muted) 20%, var(--bg-card));
+  --fd-over: var(--dl-danger);
+  --fd-danger-bg: var(--dl-danger-soft);
+  --fd-danger-fg: var(--dl-danger);
+
+  /* 안내 노트: 정보는 뉴트럴, 경고·양호는 base 색 틴트 */
+  --fd-info-bg: color-mix(in srgb, var(--fd-ink) 8%, transparent);
+  --fd-info-fg: var(--text-body);
+  --fd-warn-bg: color-mix(in srgb, #e0a028 16%, transparent);
+  --fd-good-bg: color-mix(in srgb, #34c787 14%, transparent);
+
+  /* KPI 카드 색은 기존 그대로 유지 */
+  --fd-kpi-blue: #257de0;
+  --fd-kpi-orange: #f47230;
 }
 
 [data-theme="dark"] .fdScope,
 .fdScope[data-theme="dark"] {
-  --fd-real: #338ced;
-  --fd-plan: #e76624;
-  --fd-grid: #303030;
-  --fd-axis: #474747;
-  --fd-cursor: rgba(255, 255, 255, 0.05);
-  --fd-track: #2e3340;
-  --fd-warn-bg: rgba(224, 160, 40, 0.14);
   --fd-warn-fg: #e9b95b;
-  --fd-info-bg: rgba(74, 134, 217, 0.14);
-  --fd-info-fg: #7fadea;
-  --fd-ordered: #2c4a73;
-  --fd-over: #f06a7a;
-  --fd-good-bg: rgba(52, 199, 135, 0.15);
   --fd-good-fg: #6ee7b7;
+  --fd-kpi-blue: #338ced;
+  --fd-kpi-orange: #e76624;
 }
 
 /* ---------- 공통 ---------- */
@@ -91,7 +99,7 @@
 .fdLegend span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fdLegend i {
@@ -100,6 +108,20 @@
   height: 10px;
   border-radius: 3px;
 }
+
+/* 범례 · 툴팁 스와치 (실선 = 실현, 사선 = 남은 예정) */
+.fdSw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  vertical-align: baseline;
+}
+
+.fdSw--real { background: var(--fd-real); }
+.fdSw--ordered { background: var(--fd-ordered); }
+.fdSw--plan { background: var(--fd-hatch), var(--fd-plan-base); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fd-ink) 30%, transparent); }
+.fdSw--over { background: var(--fd-over); }
 
 .fdErrorBox {
   padding: 10px 14px;
@@ -111,10 +133,8 @@
 }
 
 .fdCode {
-  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  font-size: 13px;
-  font-weight: 600;
   color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
 }
 
 .fdSub {
@@ -157,13 +177,13 @@
 }
 
 .fdFilterDesc strong {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-heading);
   font-variant-numeric: tabular-nums;
 }
 
 /* ══════════════════════════════════════════
-   KPI 카드 (수주실적 opKpi 와 같은 뼈대)
+   KPI 카드 (수주실적 opKpi 와 같은 뼈대) — 기존 그대로
 ══════════════════════════════════════════ */
 .fdKpis {
   display: grid;
@@ -189,8 +209,8 @@
   border-color: color-mix(in srgb, var(--k) 45%, var(--border));
 }
 
-.fdKpi--blue { --k: var(--fd-real); }
-.fdKpi--orange { --k: var(--fd-plan); }
+.fdKpi--blue { --k: var(--fd-kpi-blue); }
+.fdKpi--orange { --k: var(--fd-kpi-orange); }
 .fdKpi--green { --k: #10b981; }
 .fdKpi--amber { --k: #f59e0b; }
 
@@ -225,7 +245,7 @@
 
 .fdKpi__value {
   font-family: 'montserrat', sans-serif;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -249,19 +269,73 @@
 }
 
 /* ══════════════════════════════════════════
-   수익 구성 막대
+   수익 구성 (실선 = 실현, 사선 = 남은 예정)
 ══════════════════════════════════════════ */
 .fdComp {
   display: grid;
-  gap: 10px;
+  gap: 16px;
+}
+
+.fdCompFigures {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.fdCompFigures > div {
+  display: grid;
+  gap: 4px;
+}
+
+.fdCompFigures .isRight {
+  text-align: right;
+}
+
+.fdCompFigures__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.fdCompFigures .isRight .fdCompFigures__label {
+  justify-content: flex-end;
+}
+
+.fdCompFigures__value {
+  font-family: 'montserrat', sans-serif;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fdCompFigures__value small {
+  margin-left: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.fdCompFigures__meta {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .fdCompBar {
   display: flex;
   gap: 2px;
-  height: 30px;
+  height: 32px;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--fd-track);
 }
 
@@ -269,12 +343,12 @@
   display: block;
   height: 100%;
   min-width: 2px;
-  transition: width 0.25s ease;
 }
 
 .fdCompSeg.isReal { background: var(--fd-real); }
-.fdCompSeg.isPlan { background: var(--fd-plan); }
+.fdCompSeg.isPlan { background: var(--fd-hatch), var(--fd-plan-base); }
 
+/* 구버전 범례 (다른 화면에서 쓰는 경우 유지) */
 .fdCompLegend {
   display: flex;
   justify-content: space-between;
@@ -311,7 +385,7 @@
 .fdRateHead__big {
   font-family: 'montserrat', sans-serif;
   font-size: 36px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
   color: var(--text-heading);
@@ -325,13 +399,13 @@
 
 .fdMeter {
   display: grid;
-  gap: 18px;
+  gap: 20px;
   padding-top: 4px;
 }
 
 .fdMeter__item {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fdMeter__head {
@@ -358,7 +432,6 @@
   height: 100%;
   background: var(--fd-real);
   border-radius: 0 6px 6px 0;
-  transition: width 0.25s ease;
 }
 
 .fdMeter__desc {
@@ -393,7 +466,7 @@
 .fdDataLabel {
   fill: var(--text-heading);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -412,9 +485,9 @@
 
 .fdTooltip {
   min-width: 170px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--bg-card, #fff);
   box-shadow: var(--shadow);
   font-size: 12.5px;
@@ -429,7 +502,7 @@
 .fdTooltip__row {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -441,8 +514,143 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: 6px;
+  margin-right: 8px;
   border-radius: 2px;
+}
+
+/* ══════════════════════════════════════════
+   랭크 리스트 (단계별 · 거래처별) — 얇은 막대 + 숫자
+══════════════════════════════════════════ */
+.fdRank {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fdRank > li {
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.fdRank > li:last-child {
+  border-bottom: 0;
+}
+
+.fdRank__row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 160px;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  font-size: 13.5px;
+}
+
+.fdRank__name {
+  overflow: hidden;
+  color: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+
+.fdRank__bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--fd-track);
+}
+
+.fdRank__bar i {
+  display: block;
+  flex: none;
+  height: 100%;
+}
+
+.fdRank__bar i.isPlan {
+  background: var(--fd-hatch), var(--fd-plan-base);
+}
+
+.fdRank__bar i.isOver {
+  background: var(--fd-over);
+}
+
+.fdRank__num {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fdRank__num small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.fdRank__num small.isOver {
+  color: var(--fd-over);
+}
+
+/* 단계 행: 누르면 해당 수주 펼침 (details) */
+.fdRank__item > summary {
+  list-style: none;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.fdRank__item > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fdRank__item > summary:hover {
+  background: var(--bg-subtle);
+}
+
+.fdRank__item > summary:focus-visible {
+  outline: 2px solid var(--text-heading);
+  outline-offset: 2px;
+}
+
+.fdRank__item[open] > summary .fdRank__name {
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+.fdRank__orders {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 12px;
+  padding: 4px 0;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  list-style: none;
+}
+
+.fdRank__orders li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 88px;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.fdRank__orders li > :last-child {
+  text-align: right;
+}
+
+.fdRank__orders li.isMore {
+  display: block;
+  color: var(--text-muted);
 }
 
 /* ══════════════════════════════════════════
@@ -450,7 +658,7 @@
 ══════════════════════════════════════════ */
 .fdQtyStack {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 220px;
 }
 
@@ -489,7 +697,6 @@
 .fdQtyUnit {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
   white-space: nowrap;
 }
@@ -501,7 +708,7 @@
 
 .fdQtyUnit__label {
   width: 20px;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 13px;
 }
 
@@ -538,7 +745,7 @@
 }
 
 .fdProdCell em {
-  margin-left: 6px;
+  margin-left: 8px;
   font-style: normal;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -551,7 +758,7 @@
 
 .fdStatusTabs {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -586,7 +793,7 @@
 .fdRowActs {
   display: inline-flex;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .miniButton.fdRejectMini {
@@ -616,12 +823,6 @@
   line-height: 1.4;
   white-space: normal;
   color: var(--fd-danger-fg);
-}
-
-.fdQtyCell {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
 }
 
 .fdWarnText {
@@ -694,15 +895,15 @@
 .fdSumBox {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .fdSumBox > div {
   display: grid;
   gap: 4px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--bg-subtle);
 }
 
@@ -722,8 +923,8 @@
 }
 
 .fdNote {
-  padding: 10px 14px;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border-radius: 8px;
   font-size: 13px;
   line-height: 1.55;
 }
@@ -828,7 +1029,7 @@ fieldset.fdEditBox:disabled {
 .fdSubTable td {
   height: auto; /* Custable.css 전역 td 65px / th 46px 해제 */
   min-width: 0;
-  padding: 10px;
+  padding: 12px;
   border-bottom: 1px solid var(--border);
   font-size: 13.5px;
   text-align: left;
@@ -850,8 +1051,9 @@ fieldset.fdEditBox:disabled {
   text-align: left;
 }
 
+/* 행 hover: 한 단계 밝은 면 */
 .fdSubTable tbody tr:hover td {
-  background: transparent;
+  background: var(--bg-subtle);
 }
 
 /* 숫자 칸: 위 last-child 규칙보다 뒤에 둬야 오른쪽 정렬이 이김 */
@@ -885,6 +1087,19 @@ fieldset.fdEditBox:disabled {
   .fdKpis {
     grid-template-columns: 1fr;
   }
+
+  .fdRank__row {
+    grid-template-columns: 88px minmax(0, 1fr) 112px;
+    gap: 12px;
+  }
+
+  .fdRank__num small.isOver {
+    display: none;
+  }
+
+  .fdCompFigures__value {
+    font-size: 24px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -894,9 +1109,65 @@ fieldset.fdEditBox:disabled {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fdCompSeg,
-  .fdMeter__fill {
-    transition: none;
-  }
+/* ══════════════════════════════════════════
+   InpiDeliveryManagePage 추가분
+   - 탭/필터 모양은 앱 공용 toggleGroup/toggleButton 그대로 사용 (추가 스타일 없음)
+══════════════════════════════════════════ */
+
+/* ── 표 영역: 로딩 중에도 높이 유지, 스피너만 덮기 ── */
+.fdScope .fdTableArea {
+  position: relative;
+  min-height: 300px;
+}
+
+.fdScope .fdTableArea.isLoading > :not(.fdTableArea__spinner) {
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.fdScope .fdTableArea__spinner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── 셀: 행 높이가 흔들리지 않게 ───────────────── */
+.fdScope .fdBadgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 반려/취소 사유는 한 줄 말줄임 (전체 사유는 title, 상세 모달에서 확인) */
+.fdScope .fdRejectLine,
+.fdScope .fdCancelLine {
+  display: block;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 한글이 어절 중간에서 끊기지 않게 */
+.fdScope .fdStackCell,
+.fdScope .fdProdCell,
+.fdScope .fdBlockReason {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 숫자 자릿수 정렬 */
+.fdScope .fdNum,
+.fdScope .fdCode,
+.fdScope .fdQtyUnit__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.fdScope .fdPanelDesc b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }

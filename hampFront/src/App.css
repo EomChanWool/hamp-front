@@ -32,6 +32,15 @@
   --dl-panel: #ffffff;
   --dl-danger: #c0293d;
   --dl-danger-soft: #fbe9eb;
+
+  --chart-1: #3b6fd8; 
+  --chart-2: #1fb59a;
+  --chart-3: #f2a93b; 
+  --chart-4: #e5617a; 
+  --chart-5: #8b6fe0; 
+  --chart-6: #a3b1c6;
+  --chart-grid: #ebecee;
+  --chart-axis: #8b959e;
 }
 
 [data-theme="dark"] {
@@ -58,6 +67,15 @@
   --dl-panel: var(--bg-card);
   --dl-danger: #f87171;
   --dl-danger-soft: rgba(248, 113, 113, 0.15);
+
+  --chart-1: #e2e8f0;
+  --chart-2: #7f9fd6;
+  --chart-3: #4fb5a5;
+  --chart-4: #e3b55c;
+  --chart-5: #e08a93;
+  --chart-6: #64748b;
+  --chart-grid: #2e3138;
+  --chart-axis: #64748b;
 }
 
 [data-theme="dark"] .appShell {
@@ -751,8 +769,8 @@ textarea.tableInput {
 
 /* 하단: value */
 .metricCard strong {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 700;
   color: var(--text-heading);
   letter-spacing: -0.5px;
   line-height: 1;
@@ -2525,7 +2543,8 @@ textarea.tableInput {
 
 /* ---------- Count ---------- */
 
-.toggleCount {
+.toggleCount,
+.toggleButton b {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2538,9 +2557,11 @@ textarea.tableInput {
   transition:
     background 0.18s ease,
     color 0.18s ease;
+  margin-top: 1px;
 }
 
-.toggleButton.isActive .toggleCount {
+.toggleButton.isActive .toggleCount,
+.toggleButton.isActive b {
   color: #0f172a; /* #57d3a1 위 흰 글씨는 대비 부족 */
 }
 
