@@ -1,21 +1,17 @@
 /* ==========================================================================
    WORK TABLET SCALE (태블릿 화면 확대 오버라이드)
-   - 기존 WorkTabletHome.css / WorkSeedReportScanPage.css / WorkOrderScanPage.css /
-     WorkTabletLoginPage.css 는 건드리지 않고, 여기서 .workTabletPage 접두사로 한 단계
-     더 높은 우선순위를 줘서 import 순서와 상관없이 덮어쓴다.
-   - 전부 min-width: 768px 안에서만 적용 -> 폰 화면(기존 480px 이하 규칙)은 그대로 유지
    ========================================================================== */
 
 @media (min-width: 768px) {
 
   /* ── 패널/컨테이너 크기 ─────────────────────────── */
   .workTabletPage .workTabletPanel,
-  .workTabletPage .workScanPanel {
+.workTabletPage .workScanPanel {
     max-width: 1200px;
   }
 
   .workTabletPage .workTabletContainer,
-  .workTabletPage .workScanContainer {
+.workTabletPage .workScanContainer {
     padding: 48px;
   }
 
@@ -69,16 +65,6 @@
     font-size: 16px;
   }
 
-  .workTabletPage .workScanStatus {
-    font-size: 16px;
-    gap: 10px;
-  }
-
-  .workTabletPage .workScanStatusDot {
-    width: 12px;
-    height: 12px;
-  }
-
   /* ── 생산동 선택 / 메뉴 ───────────────────────── */
   .workTabletPage .workTabletMain {
     gap: 72px;
@@ -89,7 +75,7 @@
   }
 
   .workTabletPage .workTabletHeader h1,
-  .workTabletPage .workTabletScanHeader h1 {
+.workTabletPage .workTabletScanHeader h1 {
     font-size: 40px;
   }
 
@@ -111,7 +97,7 @@
   /* ── 메뉴 버튼 ─────────────────────────────────── */
 
   .workTabletPage .workTabletMenuButtons,
-  .workTabletPage .workTabletTypeButtons {
+.workTabletPage .workTabletTypeButtons {
     gap: 24px;
   }
 
@@ -130,7 +116,7 @@
 
   /* 아이콘 영역 고정 */
   .workTabletPage .workTabletBtnIcon,
-  .workTabletPage .workTabletBtn>svg {
+.workTabletPage .workTabletBtn>svg {
     width: 56px;
     height: 56px;
     flex: 0 0 56px;
@@ -187,7 +173,7 @@
   }
 
   .workTabletPage .workTabletScanZoneBadge,
-  .workTabletPage .workTabletScanProcessBadge {
+.workTabletPage .workTabletScanProcessBadge {
     min-height: 44px;
     padding: 0 18px;
     border-radius: 22px;
@@ -231,11 +217,6 @@
     height: 68px;
   }
 
-  .workTabletPage .workScanFailure .workScanWaitingIconSvg {
-    width: 76px;
-    height: 76px;
-  }
-
   .workTabletPage .workScanWaiting h1 {
     font-size: 36px;
   }
@@ -244,30 +225,21 @@
     font-size: 19px;
   }
 
-  .workTabletPage .workScanFailure .workScanCancelBtn {
-    width: 280px;
-  }
-
   /* ── 카드(품목 정보) ──────────────────────────── */
-  .workTabletPage .workScanItemCard,
-  .workTabletPage .workOrderItemCard,
-  .workTabletPage .workOrderRoutingSection {
+  .workTabletPage .workOrderItemCard {
     padding: 28px;
     border-radius: 18px;
   }
 
-  .workTabletPage .workScanBarcode,
   .workTabletPage .workOrderId {
     font-size: 19px;
   }
 
-  .workTabletPage .workScanStatusChip,
   .workTabletPage .workOrderStatusChip {
     padding: 5px 14px;
     font-size: 15px;
   }
 
-  .workTabletPage .workScanItemCard h2,
   .workTabletPage .workOrderItemCard h2 {
     margin-bottom: 18px;
     font-size: 30px;
@@ -285,34 +257,18 @@
     font-size: 21px;
   }
 
-  .workTabletPage .workScanRemainingBanner {
-    margin-top: 20px;
-    padding: 16px;
-    font-size: 20px;
-  }
-
-  .workTabletPage .workOrderQtyRow {
-    padding-top: 18px;
-    font-size: 17px;
-  }
-
-  .workTabletPage .workOrderQtyRow strong {
-    font-size: 26px;
-  }
-
   .workTabletPage .workOrderResult {
     gap: 24px;
   }
 
   /* ── 키패드 / 수량 입력 / 버튼 ─────────────────── */
-  .workTabletPage .workScanForm,
   .workTabletPage .workOrderPerformanceForm,
-  .workTabletPage .workOrderFinishForm {
+.workTabletPage .workOrderFinishForm {
     gap: 18px;
   }
 
   .workTabletPage .workOrderPerformanceForm,
-  .workTabletPage .workOrderFinishForm {
+.workTabletPage .workOrderFinishForm {
     padding: 22px;
     margin-top: 16px;
   }
@@ -337,16 +293,6 @@
     border-radius: 16px;
   }
 
-  .workTabletPage .workScanDueDateRow label {
-    font-size: 18px;
-  }
-
-  .workTabletPage .workScanDueDateRow input[type='date'] {
-    max-width: 280px;
-    padding: 14px 16px;
-    font-size: 18px;
-  }
-
   .workTabletPage .workScanErrorMsg {
     padding: 14px 16px;
     font-size: 17px;
@@ -357,14 +303,14 @@
   }
 
   .workTabletPage .workScanCancelBtn,
-  .workTabletPage .workScanSubmitBtn {
+.workTabletPage .workScanSubmitBtn {
     height: 76px;
     border-radius: 16px;
     font-size: 22px;
   }
 
   .workTabletPage .workScanSuccessToast,
-  .workTabletPage .workOrderWarnToast {
+.workTabletPage .workOrderWarnToast {
     bottom: 32px;
     padding: 16px 28px;
     font-size: 18px;
@@ -382,11 +328,6 @@
     border-radius: 14px;
   }
 
-  .workTabletPage .workOrderNextStepBannerIcon {
-    width: 34px;
-    height: 34px;
-  }
-
   /* ── 작업지시: 공정순서도 타임라인 ─────────────── */
   .workTabletPage .workOrderRoutingLabel {
     margin-bottom: 22px;
@@ -395,74 +336,6 @@
 
   .workTabletPage .workOrderRoutingEmpty {
     font-size: 16px;
-  }
-
-  .workTabletPage .workOrderRoutingList {
-    padding-left: 52px;
-  }
-
-  .workTabletPage .workOrderRoutingList::before {
-    left: 19px;
-    top: 20px;
-    bottom: 20px;
-  }
-
-  .workTabletPage .workOrderRoutingStep {
-    padding-bottom: 44px;
-  }
-
-  .workTabletPage .workOrderRoutingMarker {
-    left: -52px;
-    width: 40px;
-    height: 40px;
-    font-size: 19px;
-  }
-
-  .workTabletPage .workOrderRoutingOperNm {
-    font-size: 23px;
-  }
-
-  .workTabletPage .workOrderRoutingOperCode {
-    font-size: 16px;
-  }
-
-  .workTabletPage .workOrderRoutingNextTag,
-  .workTabletPage .workOrderRoutingProgressTag,
-  .workTabletPage .workOrderRoutingFinalTag {
-    padding: 4px 14px;
-    font-size: 15px;
-  }
-
-  .workTabletPage .workOrderRoutingChevronBtn {
-    padding: 8px;
-    margin: -8px -8px -8px 0;
-  }
-
-  .workTabletPage .workOrderRoutingChevron {
-    width: 28px;
-    height: 28px;
-  }
-
-  .workTabletPage .workOrderRoutingPerformance {
-    margin-top: 14px;
-    border-radius: 10px;
-  }
-
-  .workTabletPage .workOrderRoutingPerformanceCell {
-    padding: 10px 6px;
-  }
-
-  .workTabletPage .workOrderRoutingPerformanceLabel {
-    margin-bottom: 6px;
-    font-size: 13px;
-  }
-
-  .workTabletPage .workOrderRoutingPerformanceValue {
-    font-size: 18px;
-  }
-
-  .workTabletPage .workOrderRoutingPerformanceYield {
-    font-size: 19px;
   }
 
   /* ── 작업지시: 공정 종료(양품/불량) 폼 ─────────── */
@@ -600,8 +473,8 @@
 @media (min-width: 768px) and (min-height: 601px) {
 
   .workTabletPage .workTabletContainer,
-  .workTabletPage .workScanContainer,
-  .workTabletPage .workTabletLoginContainer {
+.workTabletPage .workScanContainer,
+.workTabletPage .workTabletLoginContainer {
     min-height: calc(100dvh - 48px);
   }
 }

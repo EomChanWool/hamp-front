@@ -1,5 +1,7 @@
 /* ================================
-   WORK SEED REPORT SCAN (신고처리 스캔 화면)
+   WORK TABLET SCAN (태블릿 공통 화면 틀 / 스캔 UI)
+   - 화면 틀(패널/컨테이너/상단바), 키패드, 하단 버튼, 오류/토스트,
+     스캔 대기 프레임, 라벨 스캔 입력칸, QR 카메라 버튼
 ================================ */
 .workScanPanel {
   display: flex;
@@ -55,97 +57,6 @@
   font-size: 14px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-}
-
-.workScanStatus {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #94a3b8;
-}
-
-.workScanStatusDot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #f59e0b;
-}
-
-.workScanStatus--open .workScanStatusDot {
-  background: #22c55e;
-}
-
-.workScanStatus--closed .workScanStatusDot {
-  background: #ef4444;
-}
-
-/* "연결 중" 옆에 점이 1개→2개→3개로 쌓였다가 한번에 리셋되는 걸 반복하는 로딩 표시.
-   (SSE 연결 상태 표시는 제거됐지만 다른 화면에서 재사용할 수 있어 남겨둠)
-   steps(1)로 중간값 없이 뚝뚝 끊어서 바뀌게 하고, 각 점마다 등장 타이밍만 다르게 준다 */
-.workScanConnectingDots span {
-  opacity: 0;
-  animation-duration: 1.2s;
-  animation-timing-function: steps(1);
-  animation-iteration-count: infinite;
-}
-
-.workScanConnectingDots span:nth-child(1) {
-  animation-name: workScanDot1;
-}
-
-.workScanConnectingDots span:nth-child(2) {
-  animation-name: workScanDot2;
-}
-
-.workScanConnectingDots span:nth-child(3) {
-  animation-name: workScanDot3;
-}
-
-@keyframes workScanDot1 {
-
-  0%,
-  24% {
-    opacity: 0;
-  }
-
-  25%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes workScanDot2 {
-
-  0%,
-  49% {
-    opacity: 0;
-  }
-
-  50%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes workScanDot3 {
-
-  0%,
-  74% {
-    opacity: 0;
-  }
-
-  75%,
-  100% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .workScanConnectingDots span {
-    animation: none;
-    opacity: 1;
-  }
 }
 
 /* ── 대기 화면 ─────────────────────────────────── */
@@ -221,14 +132,6 @@
   height: 46px;
   color: #fff;
   stroke-width: 1.5;
-}
-
-/* 실패 화면 아이콘은 뷰파인더 프레임 없이 혼자 있어서 원래 이모지 크기(56px)에 맞춰 좀 더 크게,
-   색도 다른 실패 화면 텍스트(h1/p)랑 같은 빨간 톤으로 통일 */
-.workScanFailure .workScanWaitingIconSvg {
-  width: 56px;
-  height: 56px;
-  color: #f87171;
 }
 
 .workScanTargetCorner {
@@ -361,83 +264,6 @@
   font-size: 15px;
 }
 
-/* ── 스캔 실패(잘못된 바코드 등) 화면 ───────────────── */
-.workScanFailure h1 {
-  color: #f87171;
-}
-
-.workScanFailure p {
-  color: #fca5a5;
-  word-break: keep-all;
-}
-
-.workScanFailure .workScanCancelBtn {
-  flex: none;
-  width: 220px;
-  margin-top: 8px;
-}
-
-/* ── 신고수량 입력 화면 ─────────────────────────── */
-.workScanEntry {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.workScanItemCard {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  padding: 20px;
-  margin-top: 12px;
-}
-
-.workScanCardHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.workScanBarcode {
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-weight: 700;
-  font-size: 15px;
-  color: var(--primary-light, #93c5fd);
-  word-break: break-all;
-}
-
-.workScanStatusChip {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  background: rgba(148, 163, 184, 0.18);
-  color: #cbd5e1;
-}
-
-.workScanStatusChip--partial {
-  background: rgba(59, 130, 246, 0.18);
-  color: #93c5fd;
-}
-
-.workScanStatusChip--done {
-  background: rgba(34, 197, 94, 0.18);
-  color: #4ade80;
-}
-
-.workScanItemCard h2 {
-  margin: 0 0 14px;
-  color: #f0f0f0;
-  font-size: 22px;
-  font-weight: 700;
-  word-break: keep-all;
-}
-
 .workScanInfoGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -459,54 +285,6 @@
   color: #f0f0f0;
   font-size: 17px;
   font-weight: 600;
-}
-
-.workScanRemainingBanner {
-  margin-top: 16px;
-  padding: 12px;
-  border-radius: 10px;
-  background: rgba(34, 197, 94, 0.15);
-  border: 1px solid rgba(34, 197, 94, 0.4);
-  color: #4ade80;
-  font-size: 16px;
-  font-weight: 700;
-  text-align: center;
-}
-
-.workScanForm {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* ── 신고수량 / 껍질수량 입력 모드 선택 ───────────── */
-
-.workScanInputMode {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.workScanInputModeBtn {
-  min-height: 72px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.08);
-  color: #cbd5e1;
-  font-size: 20px;
-  font-weight: 700;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.workScanInputModeBtn.is-active {
-  background: rgba(71, 85, 105, 0.75);
-  border-color: rgba(147, 197, 253, 0.7);
-  color: #ffffff;
 }
 
 .workScanQtyDisplay {
@@ -549,7 +327,7 @@
   background: var(--primary);
 }
 
-/* ── 신고수량 / 껍질수량 / 합계 ───────────────── */
+/* ── 수량 요약 (전처리 계량 결과: 탈각씨드 / 껍질 / 합계) ───────────────── */
 
 .workScanQtySummary {
   display: grid;
@@ -581,29 +359,6 @@
 
 .workScanQtySummaryItem--total {
   border-color: rgba(245, 158, 11, 0.45);
-}
-
-.workScanDueDateRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.workScanDueDateRow label {
-  color: #94a3b8;
-  font-size: 14px;
-}
-
-.workScanDueDateRow input[type='date'] {
-  flex: 1;
-  max-width: 220px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.25);
-  color: #fff;
-  font-size: 15px;
 }
 
 .workScanErrorMsg {
@@ -683,11 +438,6 @@
     font-size: 20px;
   }
 
-  .workScanInputModeBtn {
-    min-height: 60px;
-    font-size: 17px;
-  }
-
   .workScanQtySummaryItem {
     padding: 10px 6px;
   }
@@ -712,9 +462,7 @@
   }
 }
 
-/* ── 생산동별 컨테이너 테두리 (식품동: 주황 / 섬유동: 초록) ───────
-   기본 .workScanContainer가 border를 shorthand로 잡고 있어서
-   base 정의보다 "뒤"에 둬야 덮어써진다 (그래서 파일 맨 아래에 추가) */
+/* ── 생산동별 컨테이너 테두리 (식품동: 주황 / 섬유동: 초록) ─────── */
 .workScanContainer--food {
   border-color: rgba(245, 158, 11, 0.55);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4), 0 0 24px rgba(245, 158, 11, 0.12);
@@ -726,17 +474,8 @@
 }
 
 /* ================================
-   WORK PRETREATMENT (전처리 신고 화면)
+   라벨 스캔 / 계량 입력 공통 (전처리 · 출고처리 화면)
 ================================ */
-
-.workPtTitle {
-  margin: 14px 0 0;
-  color: #f0f0f0;
-  font-size: 26px;
-  font-weight: 700;
-  text-align: center;
-  word-break: keep-all;
-}
 
 .workPtBody {
   display: flex;
@@ -758,199 +497,6 @@
   font-size: 14px;
   line-height: 1.5;
   word-break: keep-all;
-}
-
-.workPtEmpty {
-  padding: 18px 0;
-  color: #94a3b8;
-  font-size: 14px;
-  text-align: center;
-}
-
-.workPtLoadError {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #f87171;
-  font-size: 14px;
-  text-align: center;
-}
-
-/* ── 재고 패널 (홈 상단) ─────────────────────────── */
-.workPtStock {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.workPtStockCell {
-  padding: 12px 8px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(0, 0, 0, 0.2);
-  text-align: center;
-}
-
-.workPtStockCell span {
-  display: block;
-  margin-bottom: 4px;
-  color: #94a3b8;
-  font-size: 12px;
-}
-
-.workPtStockCell strong {
-  display: block;
-  color: #f8fafc;
-  font-size: 20px;
-  font-weight: 700;
-}
-
-/* 재고가 반영된 직후 한 번 반짝 (목업의 flash 효과) */
-.workPtStockCell.is-flash {
-  animation: workPtFlash 1.2s ease;
-}
-
-@keyframes workPtFlash {
-  0% {
-    background: rgba(34, 197, 94, 0.35);
-    border-color: rgba(34, 197, 94, 0.8);
-  }
-
-  100% {
-    background: rgba(0, 0, 0, 0.2);
-    border-color: rgba(255, 255, 255, 0.15);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .workPtStockCell.is-flash {
-    animation: none;
-  }
-}
-
-/* ── 큰 버튼 (새 배치 시작 / 처리 / 취소 / 병합 ...) ───────── */
-.workPtBtn {
-  width: 100%;
-  min-height: 60px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-  color: #f0f0f0;
-  font-size: 18px;
-  font-weight: 700;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s ease;
-}
-
-.workPtBtn:active {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.workPtBtn--primary {
-  background: var(--primary);
-  border-color: var(--primary-light);
-  color: #fff;
-}
-
-.workPtBtn--danger {
-  background: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.55);
-  color: #f87171;
-}
-
-.workPtBtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-/* 목업(개발) 전용 가상 스캔 버튼 — PRETREATMENT_USE_MOCK = false 면 렌더되지 않음 */
-.workPtDevBtn {
-  align-self: center;
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.35);
-  background: transparent;
-  color: #94a3b8;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-/* ── 상태 칩 (진행중 / 탈피완료 / 완료) ─────────────── */
-.workPtChip {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.workPtChip--progress {
-  background: rgba(59, 130, 246, 0.18);
-  color: #93c5fd;
-}
-
-.workPtChip--dehulled {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
-}
-
-.workPtChip--done {
-  background: rgba(34, 197, 94, 0.18);
-  color: #4ade80;
-}
-
-/* ── 배치 카드 (홈 목록) ─────────────────────────── */
-.workPtCard {
-  width: 100%;
-  padding: 16px 18px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #f0f0f0;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.workPtCard:active {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.workPtCardTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.workPtCardTitle {
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.workPtCardSub {
-  color: #94a3b8;
-  font-size: 13px;
-  word-break: keep-all;
-}
-
-/* ── 상세 / 계량 결과 행 ─────────────────────────── */
-.workPtDetailHead {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.workPtDetailHead strong {
-  color: #f0f0f0;
-  font-size: 22px;
-  font-weight: 800;
 }
 
 .workPtKv {
@@ -1045,91 +591,6 @@
   cursor: not-allowed;
 }
 
-/* ── 새 배치: 스캔된 입고건 라인 ───────────────────── */
-.workPtLineCard {
-  display: flex;
-  align-items: stretch;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.05);
-  overflow: hidden;
-}
-
-.workPtLineCard.is-active {
-  border-color: rgba(147, 197, 253, 0.8);
-  background: rgba(71, 85, 105, 0.55);
-}
-
-.workPtLineCard.is-over {
-  border-color: rgba(239, 68, 68, 0.7);
-}
-
-.workPtLineMain {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  background: none;
-  border: none;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.workPtLineInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.workPtLineInfo b {
-  color: var(--primary-light, #93c5fd);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 15px;
-  word-break: break-all;
-}
-
-.workPtLineInfo span {
-  color: #94a3b8;
-  font-size: 13px;
-}
-
-.workPtLineInfo .is-error {
-  color: #f87171;
-}
-
-.workPtLineQty {
-  flex-shrink: 0;
-  min-width: 80px;
-  color: #f0f0f0;
-  font-size: 18px;
-  font-weight: 800;
-  text-align: right;
-}
-
-.workPtLineQty.is-empty {
-  color: #94a3b8;
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.workPtLineRemove {
-  flex-shrink: 0;
-  width: 52px;
-  background: rgba(255, 255, 255, 0.04);
-  border: none;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
-  font-size: 18px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
 /* 스캔 실패 배너 (새 배치 화면 안에서만. 기존 전체화면 실패 카드 대신 목록을 유지하려고 인라인으로 처리) */
 .workPtScanFail {
   display: flex;
@@ -1163,95 +624,17 @@
   word-break: keep-all;
 }
 
-.workPtGuard--ok {
-  background: rgba(34, 197, 94, 0.15);
-  border: 1px solid rgba(34, 197, 94, 0.4);
-  color: #4ade80;
-}
-
-.workPtGuard--warn {
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fbbf24;
-}
-
 .workPtGuard--bad {
   background: rgba(239, 68, 68, 0.15);
   border: 1px solid rgba(239, 68, 68, 0.4);
   color: #f87171;
 }
 
-/* ── 취소 사유 입력 ─────────────────────────────── */
-.workPtTextarea {
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.25);
-  color: #fff;
-  font-family: inherit;
-  font-size: 15px;
-  box-sizing: border-box;
-  resize: none;
-}
-
-/* ── 병합 대상 선택 ─────────────────────────────── */
-.workPtMergePick {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.workPtMergePick b {
-  display: block;
-  color: #f0f0f0;
-  font-size: 16px;
-}
-
-.workPtMergePick span {
-  color: #94a3b8;
-  font-size: 13px;
-}
-
-.workPtMergePick button {
-  flex-shrink: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--primary-light);
-  background: var(--primary);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.workPtMergePick button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* ── 모바일/저해상도 ─────────────────────────────── */
 @media (max-width: 480px) {
-  .workPtTitle {
-    font-size: 22px;
-  }
-
-  .workPtStockCell strong {
-    font-size: 17px;
-  }
-
-  .workPtLineQty {
-    min-width: 64px;
-    font-size: 16px;
-  }
 
   .workPtScanInput input,
-  .workPtScanInput button {
+.workPtScanInput button {
     height: 48px;
   }
 }

@@ -22,8 +22,8 @@ import {
 import { isValidWorkZone } from '@/utils/common';
 import { useNativeQrScan } from '@/hooks/useNativeQrScan';
 import '@/pages/work/WorkTabletHome.css';
-import '@/pages/work/WorkSeedReportScanPage.css';
-import '@/pages/work/WorkOrderScanPage.css';
+import '@/pages/work/WorkTabletScan.css';
+import '@/pages/work/WorkOrderEntry.css';
 import '@/pages/work/WorkOrderListPage.css';
 import '@/pages/work/WorkShipmentOrderListPage.css';
 
