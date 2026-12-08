@@ -6,6 +6,8 @@ import { FoodIcon, PlantIcon } from '@/components/icons/CustomIcons';
 import { isValidWorkZone } from '@/utils/common';
 import { setLastWorkZone } from '@/pages/work/WorkZoneStorage';
 import '@/pages/work/WorkTabletHome.css';
+// 상단 "← 생산동 변경" 버튼(workScanHomeBtn) 스타일
+import '@/pages/work/WorkTabletScan.css';
 
 export function WorkTabletHome() {
   const navigate = useNavigate();

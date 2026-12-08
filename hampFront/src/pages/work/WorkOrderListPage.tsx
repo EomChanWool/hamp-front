@@ -30,8 +30,8 @@ import { DefectApi, type DefectOptionResponse } from '@/api/master/Defect';
 import { isValidWorkZone } from '@/utils/common';
 import { useNativeQrScan } from '@/hooks/useNativeQrScan';
 import '@/pages/work/WorkTabletHome.css';
-import '@/pages/work/WorkSeedReportScanPage.css';
-import '@/pages/work/WorkOrderScanPage.css';
+import '@/pages/work/WorkTabletScan.css';
+import '@/pages/work/WorkOrderEntry.css';
 import '@/pages/work/WorkOrderListPage.css';
 
 /* ================================================================
@@ -1207,7 +1207,7 @@ function PerformanceEntryView({
                → 성공하면 상세로 돌아가 생산라인 현황을 다시 불러온다
      DONE    : 결과만 표시
    - 스캔은 한 건씩 독립 호출. 실패(중복/형식오류/수주불일치 등)는 알림만 띄우고 화면 상태는 유지
-   - 스캔 UX 는 전처리 신고 화면(WorkSeedReportScanPage)과 같은 구성/클래스를 쓴다
+   - 스캔 UX 는 공통 스캔 스타일(WorkTabletScan.css)의 구성/클래스를 쓴다
      (키보드형 스캐너 입력칸 + 앱 카메라 스캔 + 스캔 대기 프레임)
 ================================================================ */
 

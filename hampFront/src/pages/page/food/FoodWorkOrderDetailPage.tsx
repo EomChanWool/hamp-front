@@ -759,7 +759,7 @@ export function FoodWorkOrderDetailPage() {
                   <h2 className="formCardTitle">작업지시 라인</h2>
                   <p className="formCardDesc">
                     {isEditing
-                      ? "수주에 배분된 라인 기준으로 투입량(= 지시수량)을 고칩니다. 라인은 ‘포함 / 제외’로 추가·삭제하며, 저장을 눌러야 반영됩니다."
+                      ? "수주에 배분된 라인 기준으로 투입량(= 지시수량)을 고칩니다."
                       : "행을 누르면 해당 품목의 공정순서도(투입·산출 실적, 자재)가 펼쳐집니다."}
                   </p>
                 </div>

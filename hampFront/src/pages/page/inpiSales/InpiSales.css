@@ -901,12 +901,6 @@
 
 
 /* ---- 배분 섹션 공통 ---- */
-.fsoAllocDesc {
-  margin: 0 0 16px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-muted, #64748b);
-}
 
 /* 배분 막대 (수정 모드 / 상세 읽기 모드 공용) */
 .fsoAllocBar {
@@ -1066,35 +1060,11 @@
   cursor: not-allowed;
 }
 
-/* 입력 예시 안내 */
-.fsoHint {
-  margin: 14px 0 0;
-  padding: 12px 14px;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--text-body, #1e293b);
-  background: var(--primary-light, #dff7ec);
-  border-radius: 10px;
-}
-
-.fsoHint b {
-  color: var(--text-heading, #0f172a);
-}
-
-
 /* ---- 상세(읽기) 모드 ---- */
 /* 읽기 모드도 수정 모드와 같은 .fsoAllocBar 를 쓰므로 막대 전용 규칙이 따로 없다 */
 .fsoViewBar {
   margin-bottom: 16px;
 }
-
-.fsoViewHint {
-  margin: 10px 0 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text-muted, #64748b);
-}
-
 
 /* ---- 목록 미니 막대 (한 줄) ---- */
 .fsoMiniBarWrap {
