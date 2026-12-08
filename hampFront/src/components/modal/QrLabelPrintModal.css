@@ -15,6 +15,7 @@
    - 빈 라벨이 1장 더 나옴   → 카드 높이 보정값(0.5mm)을 1mm 로
    - QR 이 안 읽힘           → --qr-label-qr-size 키움(최소 25mm 권장), QR 값이 너무 길면 짧게
    - 이름이 너무 많이 잘림   → .qr-label-card__name 의 line-clamp 를 2 로 (높이 약 5.5mm 추가 필요)
+   - 제목이 2줄도 넘침       → 제목 문자열을 줄이거나 --qr-label-font-title 을 14pt 로
    - 머리글/바닥글이 나옴    → 크롬 인쇄창에서 체크 해제 (CSS 로 완전 차단 불가)
    ========================================================================== */
 
@@ -401,13 +402,18 @@
   .qr-label-card .qr-label-card__title {
     font-size: var(--qr-label-font-title) !important;
     line-height: 1.2 !important;
-    margin-bottom: 1mm !important;
+    margin-bottom: 1.5mm !important;
     color: #000000 !important;
-    /* 제목은 1줄 고정 (넘치면 …) */
-    white-space: nowrap !important;
+    /* 제목은 최대 2줄 (짧은 제목은 그대로 1줄, 긴 LOT번호 등은 줄바꿈)
+       2줄이 돼도 약 6.4mm 늘어나는 정도라 100mm 안에 여유 있게 들어감 */
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    word-break: normal !important;
+    white-space: normal !important;
+    word-break: break-all !important;
+    overflow-wrap: anywhere !important;
   }
 
   /* 이름(좌) + 수량(우) 한 줄 */

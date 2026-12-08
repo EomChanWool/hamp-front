@@ -274,23 +274,23 @@ export function FoodLotManagePage() {
   // ── 라벨 인쇄 (QR) ────────────────────────────────────────────────────────
 
   // 모달에 넘길 QR 라벨 목록 (선택된 박스만, 박스마다 라벨 1장)
-  //  - 첫 줄(굵게): LOT번호 · 박스순번 · 생산일자
-  //  - 둘째 줄    : 품목명 (품목코드)
+  //  - 첫 줄(굵게): LOT번호만 (한 줄에 다 넣으면 말줄임(…)으로 잘려서 분리)
+  //  - 둘째 줄    : 품목명 · 박스 순번 · 생산일자
   //  - QR 값      : 박스코드 (스캔 시 박스 식별)
+  // 품목코드는 LOT번호에 이미 들어 있어(LOT-HEMP_POWDER-...) 라벨에서는 생략한다
   // 박스 응답에 수량이 없어 라벨에도 수량은 찍지 않는다 (qty 미지정 → 수량 숨김)
   const labelItems: QrLabelItem[] = useMemo(
     () =>
       boxes
         .filter((b) => selectedBoxCodes.includes(b.boxCode))
         .map((b) => {
-          const titleParts = [b.lotCode || "-", formatBoxSeq(b)];
-          if (b.productionDate) titleParts.push(b.productionDate);
+          const subParts = [b.itemNm || b.itemCode || "-", `박스 ${formatBoxSeq(b)}`];
+          if (b.productionDate) subParts.push(b.productionDate);
           return {
             id: b.boxCode,
             qrValue: b.boxCode,
-            title: titleParts.join(" · "),
-            name: b.itemNm || b.itemCode || "",
-            code: b.itemNm ? b.itemCode : undefined,
+            title: b.lotCode || "-",
+            name: subParts.join(" · "),
           };
         }),
     [boxes, selectedBoxCodes],
