@@ -193,6 +193,10 @@ export function InpiDeliveryManagePage() {
         fetchList();
     }, [fetchList]);
 
+    // 미등록 탭 요약 (처리 가능 / 불가)
+    const pendingReadyCount = useMemo(() => pendingList.filter((p) => p.completable).length, [pendingList]);
+    const pendingBlockedCount = pendingList.length - pendingReadyCount;
+
     // ── 검색 (납품 목록 탭) ───────────────────────────────────────────────────
     // value / startValue / endValue 로 URL 값을 넘기면 SearchBand 가 입력 UI 를 알아서 복원함
     const searchFields: SearchField[] = useMemo(
@@ -345,33 +349,23 @@ export function InpiDeliveryManagePage() {
     })();
 
     // ── 컬럼 ──────────────────────────────────────────────────────────────────
+    // 읽는 순서: 언제 → 무엇(코드·수주) → 누구 → 무슨 품목 → 얼마 → 상태 → 누가 처리 → 처리 버튼
     const listColumns: ColumnDef<FiberDeliveryResponse>[] = useMemo(
         () => [
             {
-                accessorKey: 'status',
-                header: '상태',
-                enableSorting: false,
-                cell: ({ row }) => (
-                    <div className="fdStackCell">
-                        <CodeBadge map={DELIVERY_STATUS_LABEL} code={row.original.status} />
-                        {row.original.status === 'REJECTED' && row.original.rejectReason && (
-                            <span className="fdRejectLine">{row.original.rejectReason}</span>
-                        )}
-                        {row.original.status === 'CANCELLED' && row.original.cancelReason && (
-                            <span className="fdCancelLine">{row.original.cancelReason}</span>
-                        )}
-                    </div>
-                ),
+                accessorKey: 'deliveryDate',
+                header: '납품일',
+                cell: ({ row }) => <span className="fdNum">{row.original.deliveryDate}</span>,
             },
             {
                 accessorKey: 'deliCode',
-                header: '납품코드',
-                cell: ({ row }) => <span className="fdCode">{row.original.deliCode}</span>,
-            },
-            {
-                accessorKey: 'orderCode',
-                header: '수주번호',
-                cell: ({ row }) => <span className="fdCode">{row.original.orderCode}</span>,
+                header: '납품코드 · 수주번호',
+                cell: ({ row }) => (
+                    <div className="fdStackCell">
+                        <span className="fdCode">{row.original.deliCode}</span>
+                        <span className="fdSub">{row.original.orderCode}</span>
+                    </div>
+                ),
             },
             {
                 accessorKey: 'bpNm',
@@ -414,11 +408,34 @@ export function InpiDeliveryManagePage() {
                     </div>
                 ),
             },
-            { accessorKey: 'deliveryDate', header: '납품일' },
             {
-                accessorKey: 'deliveryType',
-                header: '방식',
-                cell: ({ row }) => <CodeBadge map={DELIVERY_TYPE_LABEL} code={row.original.deliveryType} />,
+                accessorKey: 'status',
+                header: '상태',
+                enableSorting: false,
+                cell: ({ row }) => {
+                    const d = row.original;
+                    const reason =
+                        d.status === 'REJECTED' ? d.rejectReason : d.status === 'CANCELLED' ? d.cancelReason : null;
+                    return (
+                        <div className="fdStackCell">
+                            <div className="fdBadgeRow">
+                                <CodeBadge map={DELIVERY_STATUS_LABEL} code={d.status} />
+                                {/* 강제 마감만 예외로 표시 (대부분 전량 출고라 별도 컬럼 불필요) */}
+                                {d.deliveryType === 'FORCED' && (
+                                    <CodeBadge map={DELIVERY_TYPE_LABEL} code={d.deliveryType} />
+                                )}
+                            </div>
+                            {reason && (
+                                <span
+                                    className={d.status === 'REJECTED' ? 'fdRejectLine' : 'fdCancelLine'}
+                                    title={reason}
+                                >
+                                    {reason}
+                                </span>
+                            )}
+                        </div>
+                    );
+                },
             },
             {
                 id: 'people',
@@ -500,12 +517,17 @@ export function InpiDeliveryManagePage() {
             {
                 accessorKey: 'workStatus',
                 header: '작업지시',
-                cell: ({ row }) => (
-                    <div className="fdStackCell">
-                        <CodeBadge map={WORK_STATUS_LABEL} code={row.original.workStatus} />
-                        {row.original.workId && <span className="fdSub">{row.original.workId}</span>}
-                    </div>
-                ),
+                cell: ({ row }) => {
+                    const p = row.original;
+                    return (
+                        <div className="fdStackCell">
+                            <CodeBadge map={WORK_STATUS_LABEL} code={p.workStatus} />
+                            {p.workId && <span className="fdSub">{p.workId}</span>}
+                            {/* 등록 불가 사유는 처리 컬럼이 아니라 여기에 둬서 버튼 위치가 행마다 흔들리지 않게 */}
+                            {!p.completable && p.blockReason && <span className="fdBlockReason">{p.blockReason}</span>}
+                        </div>
+                    );
+                },
             },
             {
                 id: 'qty',
@@ -534,29 +556,30 @@ export function InpiDeliveryManagePage() {
                 },
             },
             {
-                accessorKey: 'openShipId',
-                header: '진행 중 출고지시서',
-                cell: ({ row }) =>
-                    row.original.openShipId ? (
-                        <span className="fdCode">{row.original.openShipId}</span>
-                    ) : (
-                        <span className="fdDash">없음</span>
-                    ),
-            },
-            {
-                accessorKey: 'lastShippedAt',
-                header: '마지막 출고',
-                cell: ({ row }) => (
-                    <div className="fdStackCell">
-                        <span className="fdNum">{formatDateTime(row.original.lastShippedAt)}</span>
-                        {row.original.lastShipDest && <span className="fdSub">{row.original.lastShipDest}</span>}
-                    </div>
-                ),
+                id: 'shipInfo',
+                header: '출고 현황',
+                cell: ({ row }) => {
+                    const p = row.original;
+                    return (
+                        <div className="fdStackCell">
+                            {p.openShipId ? (
+                                <span className="fdCode">{p.openShipId}</span>
+                            ) : (
+                                <span className="fdDash">진행 중 출고지시서 없음</span>
+                            )}
+                            <span className="fdSub">
+                                {p.lastShippedAt
+                                    ? `마지막 출고 ${formatDateTime(p.lastShippedAt)}${p.lastShipDest ? ` · ${p.lastShipDest}` : ''}`
+                                    : '출고 이력 없음'}
+                            </span>
+                        </div>
+                    );
+                },
             },
             {
                 id: 'actions',
                 header: '처리',
-                meta: { width: '200px' },
+                meta: { width: '160px' },
                 cell: ({ row }) => {
                     const p = row.original;
                     if (!p.completable) {
@@ -565,7 +588,6 @@ export function InpiDeliveryManagePage() {
                                 <button type="button" className="miniButton primary compact" disabled>
                                     납품 등록
                                 </button>
-                                {p.blockReason && <p className="fdBlockReason">{p.blockReason}</p>}
                             </div>
                         );
                     }
@@ -599,11 +621,7 @@ export function InpiDeliveryManagePage() {
                     className={`toggleButton${tab === 'list' ? ' isActive' : ''}`}
                     onClick={() => handleTabChange('list')}
                 >
-                    납품 목록{' '}
-                    <span className="toggleCount">
-                        {statusCounts.ALL}
-                        {statusCounts.UNCONFIRMED > 0 && ` · 미확인 ${statusCounts.UNCONFIRMED}`}
-                    </span>
+                    납품 목록 <span className="toggleCount">{statusCounts.ALL}</span>
                 </button>
                 <button
                     type="button"
@@ -619,21 +637,19 @@ export function InpiDeliveryManagePage() {
             {tab === 'list' ? (
                 <>
                     <Panel
-                      title="납품 목록"
-                      toolbar={
-                        <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />
-                      }
+                        title="납품 목록"
+                        toolbar={<SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />}
                     >
                         <div className="fdPanelHead fdPanelHead--top">
                             <span className="fdPanelDesc">
                                 총 {totalElements.toLocaleString('ko-KR')}건 · 납품일 최근 순
                             </span>
-                            <div className="fdStatusTabs" role="group" aria-label="상태 필터">
+                            <div className="toggleGroup" role="group" aria-label="상태 필터">
                                 {STATUS_TABS.map((t) => (
                                     <button
                                         key={t.key || 'ALL'}
                                         type="button"
-                                        className="fdStatusTab"
+                                        className={`toggleButton${qStatus === t.key ? ' isActive' : ''}`}
                                         aria-pressed={qStatus === t.key}
                                         onClick={() => handleStatusChange(t.key)}
                                     >
@@ -643,45 +659,50 @@ export function InpiDeliveryManagePage() {
                                 ))}
                             </div>
                         </div>
-                        <div className="relative min-h-[300px]">
-                            {isListLoading ? (
-                                <div className="absolute inset-0 flex items-center justify-center">
+
+                        {/* 로딩 중에도 표를 유지하고 위에 스피너만 덮어 높이가 접히지 않게 */}
+                        <div className={`fdTableArea${isListLoading ? ' isLoading' : ''}`} aria-busy={isListLoading}>
+                            <CusTable
+                                data={deliveryList}
+                                columns={listColumns}
+                                sorting={sorting}
+                                onSortingChange={handleSortingChange}
+                                onRowClick={(row: FiberDeliveryResponse) => setDetailDeliCode(row.deliCode)}
+                                noDataMessage="조건에 맞는 납품이 없습니다."
+                            />
+                            <CusPagination
+                                page={currentPage}
+                                totalPages={totalPages}
+                                totalCount={totalElements}
+                                onPageChange={handlePageChange}
+                            />
+                            {isListLoading && (
+                                <div className="fdTableArea__spinner">
                                     <Spinner />
                                 </div>
-                            ) : (
-                                <>
-                                    <CusTable
-                                        data={deliveryList}
-                                        columns={listColumns}
-                                        sorting={sorting}
-                                        onSortingChange={handleSortingChange}
-                                        onRowClick={(row: FiberDeliveryResponse) => setDetailDeliCode(row.deliCode)}
-                                        noDataMessage="조건에 맞는 납품이 없습니다."
-                                    />
-                                    <CusPagination
-                                        page={currentPage}
-                                        totalPages={totalPages}
-                                        totalCount={totalElements}
-                                        onPageChange={handlePageChange}
-                                    />
-                                </>
                             )}
                         </div>
                     </Panel>
                 </>
             ) : (
                 <Panel title="납품 미등록 수주">
-                    <div className="relative min-h-[300px]">
-                        {isPendingLoading ? (
-                            <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="fdPanelHead fdPanelHead--top">
+                        <span className="fdPanelDesc">
+                            납품 등록 가능 <b>{pendingReadyCount}</b>건
+                            {pendingBlockedCount > 0 && <> · 등록 불가 {pendingBlockedCount}건</>}
+                        </span>
+                    </div>
+
+                    <div className={`fdTableArea${isPendingLoading ? ' isLoading' : ''}`} aria-busy={isPendingLoading}>
+                        <CusTable
+                            data={pendingList}
+                            columns={pendingColumns}
+                            noDataMessage="납품을 등록할 수주가 없습니다."
+                        />
+                        {isPendingLoading && (
+                            <div className="fdTableArea__spinner">
                                 <Spinner />
                             </div>
-                        ) : (
-                            <CusTable
-                                data={pendingList}
-                                columns={pendingColumns}
-                                noDataMessage="납품을 등록할 수주가 없습니다."
-                            />
                         )}
                     </div>
                 </Panel>
