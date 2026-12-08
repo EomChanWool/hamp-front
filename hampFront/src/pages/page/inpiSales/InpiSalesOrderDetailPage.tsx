@@ -548,9 +548,6 @@ export function InpiSalesOrderDetailPage() {
                 </tbody>
               </table>
             </div>
-            <p className="fsoViewHint">
-              배분 비율은 투입원료 총량 대비 표시용 계산값입니다. 배분 원물 합계는 투입원료 수량과 같아야 합니다.
-            </p>
           </div>
         )}
       </DetailLayout>

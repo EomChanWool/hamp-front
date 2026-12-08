@@ -255,11 +255,6 @@ export function FiberSalesOrderAllocationSection({
           남은 원물을 마지막 제품에 채우기
         </button>
       </div>
-
-      <p className="fsoHint">
-        예) 원물 <b>100kg</b> 중 <b>60kg은 솜</b>, <b>40kg은 슬라이버</b>로 만들어 달라는 요청이면 투입원료 수량 100,
-        배분 솜 60 · 슬라이버 40으로 입력합니다.
-      </p>
     </>
   );
 
@@ -270,9 +265,6 @@ export function FiberSalesOrderAllocationSection({
         <h3 className="detailSectionTitle">
           제품별 원물 배분 <span className="required" aria-hidden="true">*</span>
         </h3>
-        <p className="fsoAllocDesc">
-          원물 중 몇 kg을 어떤 제품으로 만들지 나눕니다. 합계가 투입원료 수량과 같아야 저장됩니다.
-        </p>
         {body}
       </div>
     );
@@ -286,10 +278,6 @@ export function FiberSalesOrderAllocationSection({
           <h2 className="formCardTitle" id="fso-alloc-title">
             제품별 원물 배분 <span className="required" aria-hidden="true">*</span>
           </h2>
-          <p className="formCardDesc">
-            원물 중 몇 kg을 어떤 제품으로 만들지 나눕니다. 수율 계산 없이 원물 중량 그대로 배분하고,
-            합계가 투입원료 수량과 같아야 저장됩니다.
-          </p>
         </div>
       </div>
       {body}
