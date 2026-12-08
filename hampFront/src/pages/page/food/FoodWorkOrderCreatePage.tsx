@@ -35,6 +35,7 @@ import {
   serverParkInfo,
   splitByRatio,
   toNum,
+  unitText,
   type ParkInfo,
 } from "@/utils/workOrderCalc";
 
@@ -73,13 +74,7 @@ const fmt = (n: number | null | undefined) =>
 /** 증감 표시 (+12.0 / -12.0) */
 const fmtSigned = (n: number | null | undefined) => `${(n ?? 0) > 0 ? "+" : ""}${fmt(n)}`;
 
-/** 단위 표기 통일
- *  - 규칙: 리터는 대문자 L, 나머지는 소문자 (kg, g ...)
- */
-const unitText = (u?: string | null) => {
-  const s = (u ?? "").trim();
-  return s.toUpperCase() === "L" ? "L" : s.toLowerCase();
-};
+/* 단위 표기 통일(unitText)은 상세/수정 화면과 같이 쓰도록 @/utils/workOrderCalc 로 옮겼다 */
 
 /** 수량 + 단위 (숫자와 단위 사이 한 칸 띄움) */
 const fmtQty = (n: number | null | undefined, u?: string | null) => `${fmt(n)} ${unitText(u)}`;
@@ -571,7 +566,8 @@ export function FoodWorkOrderCreatePage() {
     if (!newPark || parkLines.length === 0) return;
 
     const shares = parkLines.map((l) => parkRatioRef.current[l.salesOrderLineId] ?? 0);
-    const values = splitByRatio(newPark.dry, shares); // 마지막 라인이 나머지를 가져가서 합계 = 풀
+    // 풀은 화면 표시(poolOf)와 같은 소수 1자리 값으로 나눈다 → 합계가 표시된 풀과 정확히 같다
+    const values = splitByRatio(round1(newPark.dry), shares); // 마지막 라인이 나머지를 가져가서 합계 = 풀
     parkLines.forEach((l, i) => {
       next[l.salesOrderLineId] = String(values[i]);
     });
@@ -695,11 +691,17 @@ export function FoodWorkOrderCreatePage() {
     return Array.from(map.entries());
   }, [lines]);
 
-  /** ③ 직접입력에서 풀(총량)을 넘긴 그룹이 있으면 저장을 막는다 */
-  const directError = (() => {
-    if (!isDirect) return "";
+  /**
+   * 풀(총량)을 넘긴 그룹이 있으면 저장을 막는다 (①②③ 모든 방식)
+   * - 서버 저장 검증이 0.1 초과도 거절하므로(WORK_ORDER_GROUP_INSTRUCT_QTY_EXCEEDS_POOL)
+   *   예전처럼 ③ 에서만 막으면 ①/② 값이 그대로 서버로 가서 거절된다.
+   * - ①/② 는 직접 고칠 수 없으니 ③ 으로 조정하도록 안내한다.
+   */
+  const poolError = (() => {
     const over = groupUsages.find((g) => g.pool != null && isOverPool(g.total, g.pool));
-    return over ? `${over.label} 투입량 합계(${fmt(over.total)})가 사용 가능량(${fmt(over.pool!)})을 초과했습니다.` : "";
+    if (!over) return "";
+    const base = `${over.label} 투입량 합계(${fmt(over.total)})가 사용 가능량(${fmt(over.pool!)})을 초과했습니다.`;
+    return !isDirect && showMethodPanel && rawPool != null ? `${base} ③ 직접 입력으로 조정해 주세요.` : base;
   })();
 
   const managerOptions = useMemo<SelectOption[]>(
@@ -976,7 +978,7 @@ export function FoodWorkOrderCreatePage() {
   const hasError =
     Object.values(fieldErrors).some(Boolean) ||
     lines.length === 0 || // 배분된 산출 라인이 하나도 없으면 저장할 수 없다
-    !!directError; // ③ 직접입력에서 풀 초과
+    !!poolError; // 그룹 풀 초과 (서버 저장 검증과 같은 기준)
 
   const showError = (msg: string) => (submitted ? msg : "");
 
@@ -989,7 +991,7 @@ export function FoodWorkOrderCreatePage() {
     fieldErrors.workDate ||
     fieldErrors.managerId ||
     (noLines ? "배분된 산출 라인이 없어 저장할 수 없습니다." : "") ||
-    directError ||
+    poolError ||
     "";
 
   const handleSubmit = async (e: SyntheticEvent) => {
@@ -1324,7 +1326,7 @@ export function FoodWorkOrderCreatePage() {
                     <span className="woc-infocard__label">계약 투입원료 · {orderDetail.itemNm ?? "-"}</span>
                     <strong className="woc-infocard__value">
                       {orderDetail.orderQty != null ? orderDetail.orderQty.toLocaleString() : "-"}
-                      <em>{orderDetail.unit ?? ""}</em>
+                      <em>{unitText(orderDetail.unit)}</em>
                     </strong>
                   </div>
                 </li>
@@ -1339,12 +1341,12 @@ export function FoodWorkOrderCreatePage() {
                       <span className="woc-infocard__label">실제 누적 입고수량</span>
                       <strong className="woc-infocard__value">
                         {receivedQty.toLocaleString()}
-                        <em>{orderDetail.unit ?? ""}</em>
+                        <em>{unitText(orderDetail.unit)}</em>
                       </strong>
                       {receivedDiff !== 0 && (
                         <span className="woc-infocard__subtag">
                           {receivedDiff < 0 ? "미만입고" : "초과입고"} {fmtSigned(receivedDiff).replace(/\.0$/, "")}
-                          {orderDetail.unit ?? ""}
+                          {unitText(orderDetail.unit)}
                           {preview?.raw.withinTolerance ? " (오차범위 이내)" : ""}
                         </span>
                       )}
@@ -1397,8 +1399,8 @@ export function FoodWorkOrderCreatePage() {
                   </h2>
                   <p className="woc-panel__desc">
                     계약 원료({contractQty?.toLocaleString() ?? "-"}
-                    {orderDetail?.unit})와 실제 입고({receivedQty?.toLocaleString() ?? "-"}
-                    {orderDetail?.unit})가 오차범위를 벗어났습니다. 라인에 어떻게 나눠줄지 선택하세요 — 아래 작업지시
+                    {unitText(orderDetail?.unit)})와 실제 입고({receivedQty?.toLocaleString() ?? "-"}
+                    {unitText(orderDetail?.unit)})가 오차범위를 벗어났습니다. 라인에 어떻게 나눠줄지 선택하세요 — 아래 작업지시
                     라인의 지시수량이 그대로 바뀝니다.
                   </p>
                 </div>
@@ -1573,7 +1575,7 @@ export function FoodWorkOrderCreatePage() {
 
             {groupUsages.map((group) => {
               const over = group.pool != null && isOverPool(group.total, group.pool);
-              const full = group.pool != null && isFullyUsed(group.total, group.pool);
+              const full = group.pool != null && !over && isFullyUsed(group.total, group.pool);
               const pct = group.pool ? (full ? 100 : Math.min(100, (group.total / group.pool) * 100)) : 0;
               const isPark = group.key === "PARK";
               const groupLines = lines.filter((l) => l.allocationGroup === group.key);
@@ -1599,7 +1601,7 @@ export function FoodWorkOrderCreatePage() {
                       </div>
                       <p className="woc-usage__status" style={over ? { color: "var(--woc-error-dark)" } : undefined}>
                         {over
-                          ? "사용 가능량을 초과했습니다"
+                          ? `사용 가능량을 ${fmtQty(round3(group.total - group.pool), group.unit)} 초과했습니다`
                           : full
                             ? "전량이 라인에 배정됐습니다"
                             : `${fmtQty(round3(group.pool - group.total), group.unit)} 남음`}

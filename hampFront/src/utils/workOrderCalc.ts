@@ -6,7 +6,12 @@ import type {
 
 /* ───────────── 반올림 / 비교 ───────────── */
 
-/** 풀(총량) 비교 시 허용하는 오차 (서버가 라인별로 소수 1자리 반올림하므로 합계가 0.1 어긋날 수 있다) */
+/**
+ * 서버 미리보기 값 보정용 허용 오차
+ * - 서버가 라인별로 소수 1자리 반올림하므로 미리보기 라인 합계가 풀과 0.1 어긋날 수 있다.
+ * - 이 값은 "빠른 채우기"로 서버 값을 풀에 맞춰 다시 나눌 때만 쓴다.
+ * - 초과 판정(isOverPool)에는 쓰지 않는다. 서버 저장 검증은 오차 없이 비교하기 때문.
+ */
 export const EPS = 0.1;
 
 /** 소수점 부동소수점 오차 방지용 반올림 (수량 계산용 - 소수 3자리) */
@@ -24,10 +29,15 @@ export const toNum = (s?: string) => {
   return Number.isNaN(n) || n < 0 ? 0 : n;
 };
 
-/** 그룹 합계가 풀을 (오차 이상) 초과했는지 */
-export const isOverPool = (total: number, pool: number) => round3(total - pool) > EPS;
+/**
+ * 그룹 합계가 풀을 초과했는지
+ * - 서버 저장 검증은 "합계 > 배분 가능량" 을 오차 없이 비교한다.
+ * - 예전에는 EPS(0.1)까지 허용해서, 화면은 "268.7 / 268.6 · 전량 배정"으로 정상인데
+ *   저장하면 서버가 초과로 거부하는 문제가 있었다. → 0.1 이라도 넘으면 초과로 본다.
+ */
+export const isOverPool = (total: number, pool: number) => round3(total - pool) > 0;
 
-/** 그룹 합계가 풀을 (오차 범위 안에서) 전부 사용했는지 */
+/** 그룹 합계가 풀을 (오차 범위 안에서) 전부 사용했는지 (초과 여부는 isOverPool 로 먼저 판단) */
 export const isFullyUsed = (total: number, pool: number) => round3(pool - total) <= EPS;
 
 /**
@@ -41,6 +51,17 @@ export const sanitizeDecimal = (text: string) => {
   const [intPart, ...rest] = cleaned.split(".");
   if (rest.length === 0) return intPart;
   return `${intPart}.${rest.join("").slice(0, 1)}`;
+};
+
+/* ───────────── 단위 표시 ───────────── */
+
+/**
+ * 단위 표시 통일 - 리터(L)만 대문자, 나머지는 소문자 (KG / kg → kg)
+ * 상세 읽기 모드 / 수정 모드 / 등록 화면이 같은 표기를 쓰도록 한 곳에서 관리한다.
+ */
+export const unitText = (u?: string | null) => {
+  const s = (u ?? "").trim();
+  return s.toUpperCase() === "L" ? "L" : s.toLowerCase();
 };
 
 /* ───────────── 서버 값 재사용 (② → ③ 소수점 불일치 해결의 핵심) ───────────── */
