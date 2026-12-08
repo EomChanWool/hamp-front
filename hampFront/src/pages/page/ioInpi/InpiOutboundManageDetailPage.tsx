@@ -17,7 +17,6 @@ import {
   buildPackageIds,
   canCancelShip,
   canConfirmShip,
-  canDeleteShip,
   canEditShip,
   canPrintShip,
   canRevertScan,
@@ -355,14 +354,7 @@ export function InpiOutboundManageDetailPage() {
   };
 
   // ── 상태 액션 ──
-  const handleDelete = () =>
-    runAction(
-      `${s.shipId} 출고지시서를 삭제할까요?\n출고 전이라 재고 변동 없이 기록이 지워집니다.`,
-      () => FiberShipmentApi.remove(s.shipId),
-      "삭제되었습니다.",
-      goList,
-    );
-
+  // 출고지시서는 삭제하지 않고 취소로만 관리한다 (기록 보존)
   const handleCancel = () =>
     runAction(
       `${s.shipId} 출고지시서를 취소할까요?\n기록은 남고, 이 지시서에 들어 있던 포장 ${pkgTotal}개는 다른 지시서에 다시 넣을 수 있게 풀립니다.`,
@@ -803,7 +795,7 @@ export function InpiOutboundManageDetailPage() {
                   {pkgChecked} / {pkgTotal}
                 </b>{" "}
                 확인. 남은 포대를 찍고 지시서 바코드를 다시 찍으면 검수 완료(출고 확인 대기)가 됩니다. 검수 중에는
-                수정·삭제·취소가 안 되고, 고치려면 먼저 스캔 취소합니다.
+                수정·취소가 안 되고, 고치려면 먼저 스캔 취소합니다.
               </div>
             )}
             {!editing && status === "SCANNED" && (
@@ -834,10 +826,10 @@ export function InpiOutboundManageDetailPage() {
                     onClick={handleSave}
                     disabled={isBusy || isLotLoading}
                   >
-                    수정 저장
+                   저장
                   </button>
                   <button type="button" className="ghostButton" onClick={stopEdit} disabled={isBusy}>
-                    수정 취소
+                   취소
                   </button>
                 </>
               ) : (
@@ -873,13 +865,8 @@ export function InpiOutboundManageDetailPage() {
                     </button>
                   )}
                   {canCancelShip(status) && (
-                    <button type="button" className="ghostButton" onClick={handleCancel} disabled={isBusy}>
+                    <button type="button" className="btnDanger" onClick={handleCancel} disabled={isBusy}>
                       지시서 취소
-                    </button>
-                  )}
-                  {canDeleteShip(status) && (
-                    <button type="button" className="btnDanger" onClick={handleDelete} disabled={isBusy}>
-                      삭제
                     </button>
                   )}
                   <button type="button" className="ghostButton" onClick={goList} disabled={isBusy}>
