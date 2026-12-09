@@ -223,7 +223,7 @@ export function FiberWorkOrderCompleteModal({
               <dd>{workOrder.performanceCount ?? 0}줄</dd>
             </div>
             <div>
-              <dt>투입 합계</dt>
+              <dt>투입 합계 (실투입 / 지시량)</dt>
               <dd>
                 {formatKg(workOrder.inputQty)} / {formatKg(workOrder.requestInputQty)}
               </dd>

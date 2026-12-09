@@ -449,7 +449,9 @@ export function InpiProductionResultsPage() {
         cell: ({ row }) => (
           <>
             {row.original.bpNm || '-'}
-            <span className="inpiPerfSub inpiPerfCode">{row.original.workId}</span>
+            <span className="inpiPerfSub inpiPerfCode">
+              {[row.original.workId, row.original.orderCode].filter(Boolean).join(' · ')}
+            </span>
           </>
         ),
       },
@@ -468,7 +470,7 @@ export function InpiProductionResultsPage() {
             <div className="inpiPerfChipWrap">
               {row.original.inputs.map((inp) => (
                 <span key={inp.receiptId} className="inpiPerfLotChip">
-                  {inp.receiptLotCode} · {formatNum(inp.inputQty, 1)}
+                  {inp.receiptLotCode} · {formatNum(inp.inputQty, 1)} kg
                 </span>
               ))}
             </div>

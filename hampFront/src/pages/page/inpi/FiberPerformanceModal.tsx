@@ -947,6 +947,7 @@ export function FiberPerformanceModal({
   const statusTone: StatusTone = FIBER_WO_STATUS_TONE[workStatus] ?? 'muted'
   const isLocked = workStatus !== 'IN_PROGRESS'
   const products = workOrderDetail?.products ?? []
+  const orderCode = workOrderDetail?.workOrder.orderCode ?? performance?.orderCode ?? ''
 
   // 상세 보기 중량 구성 계산
   const viewInputQty = performance ? Number(performance.inputQty ?? 0) : 0
@@ -1008,8 +1009,11 @@ export function FiberPerformanceModal({
               <dd>{bpNm}</dd>
             </div>
             <div>
-              <dt>작업지시</dt>
-              <dd className="inpiPerfCode">{workId}</dd>
+              <dt>작업지시{orderCode ? ' · 수주' : ''}</dt>
+              <dd className="inpiPerfCode">
+                {workId}
+                {orderCode && <span className="inpiPerfSub">{orderCode}</span>}
+              </dd>
             </div>
             <div>
               <dt>상태{startAt ? ' · 시작' : ''}</dt>
@@ -1103,7 +1107,7 @@ export function FiberPerformanceModal({
                     <div className="inpiPerfChipWrap">
                       {viewPackages.map((pkg) => (
                         <span key={pkg.packageId} className="inpiPerfLotChip">
-                          {pkg.packageCode} · {formatNum(pkg.packageQty)}
+                          {pkg.packageCode} · {formatNum(pkg.packageQty)} kg
                         </span>
                       ))}
                     </div>
