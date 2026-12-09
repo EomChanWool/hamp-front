@@ -17,6 +17,8 @@ import {
     type FiberSalesOrderResponse,
 } from "@/api/sales/FiberSalesOrder";
 import { FiberAllocationMiniBar } from "@/components/common/FiberSalesOrderAllocationSection";
+import { Badge } from "@/components/common/Badge";
+import type { StatusTone } from "@/types";
 import {
     FIBER_QTY_UNIT,
     FIBER_RAW_ITEM_CATEGORY,
@@ -40,19 +42,35 @@ type FiberOrderRow = FiberSalesOrderResponse & {
 const LIST_PATH = "/inpi-sales/sales-order";
 
 /**
- * 완료 상태 코드
- * - 상태는 서버에서 자동으로 완료 처리되며, 화면은 표시만 한다.
- * - FIBER_STATUS_OPTIONS 의 실제 완료 값과 다르면 이 값만 바꾸면 된다.
- * - 가능하면 utils/fiberSalesOrderAllocation 으로 옮겨서 공용 상수로 쓰는 것을 권장.
+ * 상태 → 뱃지 톤 (접수 muted / 진행중 warn / 취소 danger / 완료 good)
+ * - 상태 코드 값과 상관없이 동작하도록 라벨 글자로 판단한다.
  */
-const FIBER_STATUS_COMPLETED = "COMPLETED";
+const getFiberStatusTone = (status?: string | null): StatusTone => {
+    const label = (status && FIBER_STATUS_LABEL[status]) ?? status ?? "";
+    if (label.includes("취소")) return "danger";
+    if (label.includes("완료")) return "good";
+    if (label.includes("진행")) return "warn";
+    return "muted";
+};
 
-/* ── 아이콘 ─────────────────────────────────────────────── */
+/* 완료 뱃지 체크 아이콘 */
 const CheckIcon = ({ size = 12 }: { size?: number }) => (
     <svg viewBox="0 0 16 16" width={size} height={size} fill="none" aria-hidden="true">
         <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
 );
+
+/* 상태 뱃지 (공용 Badge 사용, 완료만 체크 아이콘) */
+const renderStatusBadge = (status?: string | null) => {
+    if (!status) return "-";
+    const tone = getFiberStatusTone(status);
+    return (
+        <Badge tone={tone}>
+            {tone === "good" && <CheckIcon />}
+            {FIBER_STATUS_LABEL[status] ?? status}
+        </Badge>
+    );
+};
 
 export function InpiSalesOrderPage() {
     const navigate = useNavigate();
@@ -338,24 +356,10 @@ export function InpiSalesOrderPage() {
                 cell: ({ getValue }) => getValue<string>() || "-",
             },
             {
-                // 상태: 완료(자동 처리)면 체크 뱃지, 그 외는 라벨 텍스트
+                // 상태: 접수(muted) / 진행중(warn) / 취소(danger) / 완료(good) 뱃지
                 accessorKey: "status",
                 header: "상태",
-                cell: ({ getValue }) => {
-                    const status = getValue<string>();
-                    const label = FIBER_STATUS_LABEL[status] ?? (status || "-");
-
-                    if (status === FIBER_STATUS_COMPLETED) {
-                        return (
-                            <span className="fsoDoneBadge">
-                                <CheckIcon />
-                                {label}
-                            </span>
-                        );
-                    }
-
-                    return label;
-                },
+                cell: ({ getValue }) => renderStatusBadge(getValue<string>()),
             },
         ],
         []
