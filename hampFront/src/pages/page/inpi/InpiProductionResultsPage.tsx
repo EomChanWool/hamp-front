@@ -852,10 +852,11 @@ export function InpiProductionResultsPage() {
           onScansChanged={() => {
             scansChangedRef.current = true
           }}
-          onSaved={() => {
+          onSaved={(saved, _action, options) => {
             scansChangedRef.current = false
             setViewingPerf(null)
             triggerRefresh()
+            if (options?.openLabels && saved) setLabelPerf(saved)
           }}
           onPrintLabels={(perf) => {
             setViewingPerf(null)
@@ -890,6 +891,14 @@ export function InpiProductionResultsPage() {
           onCompleted={() => {
             setCompletingWorkOrder(null)
             triggerRefresh()
+          }}
+          onOpenPerformanceCreate={() => {
+            const targetDetail = runningItems.find(
+              (item) => item.detail.workOrder.workId === completingWorkOrder.workId,
+            )?.detail ?? { workOrder: completingWorkOrder, products: [] }
+            setCompletingWorkOrder(null)
+            detailRequestRef.current += 1
+            setCreatingWorkDetail(targetDetail)
           }}
         />
       )}

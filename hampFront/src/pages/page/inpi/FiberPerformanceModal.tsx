@@ -175,7 +175,11 @@ interface FiberPerformanceModalProps {
    * 저장/삭제 후 호출. 등록·수정이면 서버가 돌려준 실적(포장 바코드 포함)을 넘긴다.
    * 삭제면 null
    */
-  onSaved: (saved: FiberWorkPerformanceResponse | null, action: 'create' | 'edit' | 'delete') => void
+  onSaved: (
+    saved: FiberWorkPerformanceResponse | null,
+    action: 'create' | 'edit' | 'delete',
+    options?: { openLabels?: boolean },
+  ) => void
   /** 상세 보기에서 [라벨 출력]을 누르면 호출 (없으면 버튼 숨김) */
   onPrintLabels?: (performance: FiberWorkPerformanceResponse) => void
   /** 현장 스캔을 지우는 등 작업지시 카드에 보이는 스캔 정보가 바뀌었을 때 호출 */
@@ -819,8 +823,31 @@ export function FiberPerformanceModal({
           note: trimmedNote || null,
         })
         if (!mountedRef.current) return
-        window.alert(res.message || '실적 줄을 수정했습니다.')
-        onSaved(res.data ?? null, 'edit')
+        const saved = res.data ?? null
+        const prevPkQtys =
+          (performance.packages?.length ?? 0) > 1
+            ? [...performance.packages]
+                .sort((a, b) => a.packageSeq - b.packageSeq)
+                .map((p) => round2(Number(p.packageQty ?? 0)))
+            : [round2(Number(performance.outputQty ?? 0))]
+        const nextPkQtys = packagesPayload ? packagesPayload.map((p) => p.packageQty) : [round2(outputQty)]
+        const packagesChanged =
+          prevPkQtys.length !== nextPkQtys.length || prevPkQtys.some((q, i) => q !== nextPkQtys[i])
+        const labelChanged =
+          productItemCode !== performance.productItemCode ||
+          effectiveDate !== performance.workDate ||
+          round2(outputQty) !== round2(Number(performance.outputQty ?? 0)) ||
+          packagesChanged
+
+        if (labelChanged && saved) {
+          const reprint = window.confirm(
+            `${res.message || '실적 줄을 수정했습니다.'}\n라벨 내용이 바뀌었습니다. 라벨을 다시 출력할까요?`,
+          )
+          onSaved(saved, 'edit', { openLabels: reprint })
+        } else {
+          window.alert(res.message || '실적 줄을 수정했습니다.')
+          onSaved(saved, 'edit')
+        }
       }
     } catch (error) {
       if (!mountedRef.current) return

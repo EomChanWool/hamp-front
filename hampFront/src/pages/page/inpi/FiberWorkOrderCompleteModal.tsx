@@ -17,12 +17,15 @@ interface FiberWorkOrderCompleteModalProps {
   workOrder: FiberWorkOrderResponse
   onClose: () => void
   onCompleted: () => void
+  /** 미확정 스캔이 남아 있을 때 [실적 줄 추가] 화면으로 바로 이동 */
+  onOpenPerformanceCreate?: () => void
 }
 
 export function FiberWorkOrderCompleteModal({
   workOrder,
   onClose,
   onCompleted,
+  onOpenPerformanceCreate,
 }: FiberWorkOrderCompleteModalProps) {
   const [agingDays, setAgingDays] = useState<number | null>(null)
   const [humidified, setHumidified] = useState<'' | 'true' | 'false'>('')
@@ -245,6 +248,18 @@ export function FiberWorkOrderCompleteModal({
                   미확정 스캔 <b>{pendingScans.length}건</b> (
                   {pendingScans.map((s) => `${s.receiptLotCode} ${formatHm(s.scannedAt)}`).join(', ')})이 남아 있어
                   완료할 수 없습니다. 실적 줄에 넣거나 [실적 줄 추가]에서 삭제하세요.
+                  {onOpenPerformanceCreate && (
+                    <div style={{ marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className="miniButton"
+                        disabled={isSubmitting}
+                        onClick={onOpenPerformanceCreate}
+                      >
+                        실적 줄 추가에서 정리하기
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
               {scanResult?.failed && (
