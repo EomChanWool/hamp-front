@@ -53,20 +53,11 @@ const getFiberStatusTone = (status?: string | null): StatusTone => {
     return "muted";
 };
 
-/* 완료 뱃지 체크 아이콘 */
-const CheckIcon = ({ size = 12 }: { size?: number }) => (
-    <svg viewBox="0 0 16 16" width={size} height={size} fill="none" aria-hidden="true">
-        <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-);
-
-/* 상태 뱃지 (공용 Badge 사용, 완료만 체크 아이콘) */
+/* 상태 뱃지 (공용 Badge 사용) */
 const renderStatusBadge = (status?: string | null) => {
     if (!status) return "-";
-    const tone = getFiberStatusTone(status);
     return (
-        <Badge tone={tone}>
-            {tone === "good" && <CheckIcon />}
+        <Badge tone={getFiberStatusTone(status)}>
             {FIBER_STATUS_LABEL[status] ?? status}
         </Badge>
     );
