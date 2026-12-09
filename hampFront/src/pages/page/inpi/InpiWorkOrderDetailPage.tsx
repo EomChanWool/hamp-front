@@ -19,7 +19,6 @@ import {
   FIBER_WO_STATUS_TONE,
   calcPct,
   canCancelWo,
-  canDeleteWo,
   canEditWo,
   canReopenWo,
   canRevertStartWo,
@@ -272,14 +271,7 @@ export function InpiWorkOrderDetailPage() {
     )
   }
 
-  const handleDelete = () =>
-    runAction(
-      `${wo.workId} 작업지시를 삭제할까요?\n시작 전(대기)이라 기록 없이 삭제됩니다.`,
-      () => FiberWorkOrderApi.delete(wo.workId),
-      '삭제되었습니다.',
-      goList,
-    )
-
+  // 작업지시는 삭제하지 않고 취소로만 관리한다 (기록 보존)
   const handleCancel = () =>
     runAction(
       `${wo.workId} 작업지시를 취소할까요?\n취소하면 같은 수주(${wo.orderCode})로 작업지시를 새로 만들 수 있습니다.`,
@@ -543,7 +535,7 @@ export function InpiWorkOrderDetailPage() {
                   <h2 className="formCardTitle">지시 내용</h2>
                   <p className="formCardDesc">
                     {editable
-                      ? '예정 시작일·담당자·지시사항은 대기와 작업 중일 때 고칠 수 있습니다(작업 내용은 실적 줄에 있어서 현장과 충돌하지 않음).'
+                      ? '대기와 작업 중일 때 고칠 수 있습니다.'
                       : '완료/취소된 작업지시는 고칠 수 없습니다.'}
                   </p>
                 </div>
@@ -597,7 +589,7 @@ export function InpiWorkOrderDetailPage() {
                 <div>
                   <h2 className="formCardTitle">실적 요약</h2>
                   <p className="formCardDesc">
-                    실적 줄 입력과 수정은 현장 PC의 생산실적관리 화면에서 합니다. 여기서는 합계만 확인합니다.
+                    실적 줄 입력과 수정은 현장 PC의 생산실적관리 화면에서 합니다.
                   </p>
                 </div>
               </div>
@@ -682,7 +674,7 @@ export function InpiWorkOrderDetailPage() {
               {(status === 'WAITING' || status === 'IN_PROGRESS') && (
                 <button
                   type="button"
-                  className="ghostButton"
+                  className="btnDanger"
                   onClick={handleCancel}
                   disabled={isBusy || !canCancelWo(status, perfCount)}
                 >
@@ -693,11 +685,6 @@ export function InpiWorkOrderDetailPage() {
                 <p className="fwo-disabledReason">
                   실적 줄이 {perfCount}개 있어 시작 취소/작업지시 취소를 할 수 없습니다. 실적을 먼저 삭제해야 합니다.
                 </p>
-              )}
-              {canDeleteWo(status) && (
-                <button type="button" className="btnDanger" onClick={handleDelete} disabled={isBusy}>
-                  삭제
-                </button>
               )}
               <button type="button" className="ghostButton" onClick={goList} disabled={isBusy}>
                 목록으로

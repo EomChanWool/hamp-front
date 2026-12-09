@@ -182,7 +182,7 @@ export function InpiWorkOrderCreatePage() {
     <section className="screenStack">
       <form className="formPage" onSubmit={handleSubmit} noValidate>
         <div className="formPageHead">
-          <h1 className="formPageTitle">신규 섬유 작업지시 등록</h1>
+          <h1 className="formPageTitle">인피 작업지시 등록</h1>
           <span className="formPageMeta">
             <span className="required" aria-hidden="true">*</span> 표시는 필수 입력 항목입니다
           </span>
@@ -196,9 +196,8 @@ export function InpiWorkOrderCreatePage() {
                 <div>
                   <h2 className="formCardTitle" id="fwo-sec-order">수주</h2>
                   <p className="formCardDesc">
-                    작업할 거래처 수주를 고릅니다. 섬유동은 임가공이라 수주 1건당 작업지시는 1개이며, 아직 작업지시가 없는
-                    미배정 수주만 표시됩니다. 제품·원물 LOT·수량은 여기서 정하지 않고, 작업하면서 현장 PC에서 실적 줄로
-                    남깁니다.
+                    작업할 거래처 수주를 고릅니다. 수주 1건당 작업지시는 1개이며, 아직 작업지시가 없는
+                    미배정 수주만 표시됩니다.
                   </p>
                 </div>
               </div>
