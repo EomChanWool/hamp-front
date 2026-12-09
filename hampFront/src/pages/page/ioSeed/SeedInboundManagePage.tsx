@@ -54,6 +54,12 @@ type InlineEditing =
 
 const EMPTY_FORM: InlineForm = { receivedAt: "", receiptQty: "", note: "", boxQty: "1" };
 
+function nowDateTimeLocal(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
 type ValidatedField = "receivedAt" | "receiptQty" | "boxQty";
 type FormErrors = Partial<Record<ValidatedField, string>>;
 const VALIDATED_FIELDS: ValidatedField[] = ["receivedAt", "receiptQty", "boxQty"];
@@ -190,6 +196,7 @@ export function SeedInboundManagePage() {
 
   const [editing, setEditing] = useState<InlineEditing | null>(null);
   const [form, setForm] = useState<InlineForm>(EMPTY_FORM);
+  const initialFormRef = useRef<InlineForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -282,8 +289,26 @@ export function SeedInboundManagePage() {
   };
 
   useEffect(() => {
-    if (editing) receivedAtInputRef.current?.focus();
+    if (!editing) return;
+    if (editing.mode === "create") receiptQtyInputRef.current?.focus();
+    else receivedAtInputRef.current?.focus();
   }, [editing]);
+
+  const isFormDirty = () => {
+    if (!editing) return false;
+    const initial = initialFormRef.current;
+    return (
+      form.receivedAt !== initial.receivedAt ||
+      form.receiptQty !== initial.receiptQty ||
+      form.boxQty !== initial.boxQty ||
+      form.note !== initial.note
+    );
+  };
+
+  const confirmDiscardEditing = () => {
+    if (!isFormDirty()) return true;
+    return window.confirm("입력 중인 내용이 있습니다. 계속하면 입력한 내용이 사라집니다.\n계속하시겠습니까?");
+  };
 
   const resetViewState = () => {
     setIsLoading(true);
@@ -291,11 +316,14 @@ export function SeedInboundManagePage() {
     setReceiptsByOrder({});
     setEditing(null);
     setForm(EMPTY_FORM);
+    initialFormRef.current = EMPTY_FORM;
     setErrors({});
     setSelectedReceiptIds([]);
   };
 
   const handleSearch = () => {
+    if (editing && isSaving) return;
+    if (!confirmDiscardEditing()) return;
     setSearchFilters({
       orderCode: orderCodeRef.current?.value.trim() || "",
       status: statusRef.current?.value || "",
@@ -304,6 +332,8 @@ export function SeedInboundManagePage() {
   };
 
   const handleReset = () => {
+    if (editing && isSaving) return;
+    if (!confirmDiscardEditing()) return;
     if (orderCodeRef.current) orderCodeRef.current.value = "";
     if (statusRef.current) statusRef.current.value = "";
     setSearchFilters({ orderCode: "", status: "" });
@@ -317,8 +347,10 @@ export function SeedInboundManagePage() {
       if (isEditingHere && isSaving) return;
       // 접힌 수주 안에 입력 행이 숨어 다른 수주 버튼이 잠긴 채 남지 않도록 편집을 취소
       if (isEditingHere) {
+        if (!confirmDiscardEditing()) return;
         setEditing(null);
         setForm(EMPTY_FORM);
+        initialFormRef.current = EMPTY_FORM;
         setErrors({});
       }
       setExpandedOrderCodes((prev) => prev.filter((code) => code !== orderCode));
@@ -328,8 +360,10 @@ export function SeedInboundManagePage() {
     if (editing && isSaving) return;
     // 한 번에 하나만 펼친다: 열려 있던 수주가 닫히며 입력 행이 숨지 않도록 편집을 취소
     if (editing) {
+      if (!confirmDiscardEditing()) return;
       setEditing(null);
       setForm(EMPTY_FORM);
+      initialFormRef.current = EMPTY_FORM;
       setErrors({});
     }
     setExpandedOrderCodes([orderCode]);
@@ -338,19 +372,23 @@ export function SeedInboundManagePage() {
 
   const handleStartCreate = (orderCode: string) => {
     if (editing || isSaving) return;
-    setForm(EMPTY_FORM);
+    const initial: InlineForm = { ...EMPTY_FORM, receivedAt: nowDateTimeLocal() };
+    setForm(initial);
+    initialFormRef.current = initial;
     setErrors({});
     setEditing({ mode: "create", orderCode });
   };
 
   const handleStartEdit = (receipt: SeedGoodsReceiptResponse) => {
     if (editing || isSaving || !receipt.orderCode) return;
-    setForm({
+    const initial: InlineForm = {
       receivedAt: receipt.receivedAt ? receipt.receivedAt.slice(0, 16) : "",
       receiptQty: String(receipt.receiptQty ?? ""),
       note: receipt.note ?? "",
       boxQty: String(receipt.boxQty ?? 1),
-    });
+    };
+    setForm(initial);
+    initialFormRef.current = initial;
     setErrors({});
     setEditing({ mode: "edit", orderCode: receipt.orderCode, receiptId: receipt.receiptId });
   };
@@ -359,6 +397,7 @@ export function SeedInboundManagePage() {
     if (isSaving) return;
     setEditing(null);
     setForm(EMPTY_FORM);
+    initialFormRef.current = EMPTY_FORM;
     setErrors({});
   };
 
@@ -448,6 +487,7 @@ export function SeedInboundManagePage() {
       window.alert(response.message || (editing.mode === "create" ? "등록되었습니다." : "수정되었습니다."));
       setEditing(null);
       setForm(EMPTY_FORM);
+      initialFormRef.current = EMPTY_FORM;
       setErrors({});
       refreshOrders([editing.orderCode]);
     } catch (error) {
@@ -848,6 +888,7 @@ export function SeedInboundManagePage() {
                   <tr>
                     <th className="seedInboundChevronCol" aria-label="펼침" />
                     <th>수주코드</th>
+                    <th>원료 품목</th>
                     <th>계약 원료수량</th>
                     <th>누적 입고수량</th>
                     <th>진행률</th>
@@ -857,7 +898,7 @@ export function SeedInboundManagePage() {
                 <tbody>
                   {summaries.length === 0 ? (
                     <tr>
-                      <td colSpan={6}>조회된 데이터가 없습니다.</td>
+                      <td colSpan={7}>조회된 데이터가 없습니다.</td>
                     </tr>
                   ) : (
                     summaries.map((summary) => {
@@ -891,6 +932,12 @@ export function SeedInboundManagePage() {
                                 <span className="itemCell__code">{summary.bpNm || "-"}</span>
                               </div>
                             </td>
+                            <td>
+                              <div className="itemCell">
+                                <span className="itemCell__name">{summary.itemNm || "-"}</span>
+                                {summary.itemCode && <span className="itemCell__code">{summary.itemCode}</span>}
+                              </div>
+                            </td>
                             <td>{summary.orderQty == null ? "-" : formatQty(summary.orderQty, summary.unit)}</td>
                             <td className={isOver ? "seedInboundOverText" : undefined}>
                               {formatQty(summary.receivedQty, summary.unit)}
@@ -900,7 +947,7 @@ export function SeedInboundManagePage() {
                           </tr>
                           <CollapsibleRow
                             open={isOpen}
-                            colSpan={6}
+                            colSpan={7}
                             className={`seedInboundDetailRow${isClosed ? " is-closed" : ""}`}
                           >
                             {() => renderOrderDetail(summary)}
