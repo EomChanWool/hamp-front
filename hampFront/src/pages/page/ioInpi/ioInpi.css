@@ -200,6 +200,24 @@
   color: var(--text-muted);
 }
 
+.inpiKeepOpenCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-body);
+  cursor: pointer;
+  user-select: none;
+}
+
+.inpiKeepOpenCheck input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
 [data-theme="dark"] .inpiFieldError {
   color: #f87171;
 }

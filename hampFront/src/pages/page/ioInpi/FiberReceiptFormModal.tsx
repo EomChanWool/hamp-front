@@ -54,7 +54,7 @@ type Props = {
   /** 있으면 상세(수정), 없으면 등록 */
   receipt?: FiberReceiptResponse
   onClose: () => void
-  onSaved: (saved?: FiberReceiptResponse) => void
+  onSaved: (saved?: FiberReceiptResponse, options?: { keepOpen?: boolean }) => void
   /** 확인 후 삭제. 삭제했으면 true */
   onDelete?: (receipt: FiberReceiptResponse) => Promise<boolean>
 }
@@ -103,13 +103,14 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
   const receivedAtRef = useRef<HTMLInputElement>(null)
   const noteRef = useRef<HTMLTextAreaElement>(null)
 
-  const [initialState] = useState<FormState>(() => initialForm(receipt))
+  const [initialState, setInitialState] = useState<FormState>(() => initialForm(receipt))
   const [form, setForm] = useState<FormState>(initialState)
   const [errors, setErrors] = useState<Partial<Record<FieldErrorKey, string>>>({})
   const [orderOptions, setOrderOptions] = useState<FiberSalesOrderOptionResponse[]>([])
   const [orderStatus, setOrderStatus] = useState<OrderStatus | null>(() =>
     receipt?.orderCode ? { state: 'loading' } : null,
   )
+  const [keepOpen, setKeepOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
   const optionsRequestRef = useRef(0)
@@ -376,6 +377,24 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
         : await FiberReceiptApi.create(payload)
       window.alert(res.message || (receipt ? '수정되었습니다.' : '등록되었습니다.'))
       setIsSaving(false)
+      if (!receipt && keepOpen) {
+        const nextForm: FormState = {
+          ...form,
+          receiptQty: null,
+          receivedAt: nowLocal(),
+          note: '',
+        }
+        setInitialState(nextForm)
+        setForm(nextForm)
+        setErrors({})
+        if (form.orderCode) {
+          setOrderStatus({ state: 'loading' })
+          loadOrderDetail(form.orderCode)
+        }
+        onSaved(res.data, { keepOpen: true })
+        qtyRef.current?.focus()
+        return
+      }
       onSaved(res.data)
     } catch (error) {
       console.error(receipt ? '인피 입고 수정 실패:' : '인피 입고 등록 실패:', error)
@@ -592,6 +611,17 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
         </div>
 
         <div className="detailModalFooter">
+          {!isEdit && (
+            <label className="inpiKeepOpenCheck">
+              <input
+                type="checkbox"
+                checked={keepOpen}
+                disabled={isSaving}
+                onChange={(e) => setKeepOpen(e.target.checked)}
+              />
+              <span>계속 등록</span>
+            </label>
+          )}
           {receipt && onDelete && (
             <button
               type="button"
