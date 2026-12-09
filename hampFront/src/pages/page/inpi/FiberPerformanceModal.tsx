@@ -50,6 +50,47 @@ function rowsFromPerformance(perf: FiberWorkPerformanceResponse | null): Package
     .map((p) => ({ qty: Number(p.packageQty), edited: false, auto: false }))
 }
 
+const LAST_PACKAGE_UNIT_KEY = 'inpi_perf_last_pkg_unit'
+
+function readLastPackageUnit(): number | null {
+  try {
+    const raw = localStorage.getItem(LAST_PACKAGE_UNIT_KEY)
+    if (!raw) return null
+    const parsed = Number(raw)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function writeLastPackageUnit(unit: number) {
+  try {
+    localStorage.setItem(LAST_PACKAGE_UNIT_KEY, String(unit))
+  } catch {
+    // 스토리지 접근 불가 환경에서는 무시
+  }
+}
+
+function buildPendingPrefill(
+  scans: FiberWorkInputScanResponse[],
+  receipts: FiberInputReceiptResponse[],
+  budgetLimit: number | null,
+): Record<number, number> {
+  const prefill: Record<number, number> = {}
+  let budget = budgetLimit != null ? Math.max(0, budgetLimit) : Number.POSITIVE_INFINITY
+  for (const s of pendingReceiptsOf(scans)) {
+    if (budget <= 0) break
+    const receipt = receipts.find((r) => r.receiptId === s.receiptId)
+    const lotRemain = round2(Number(receipt?.remainingQty ?? s.remainingQty ?? 0))
+    const qty = round2(Math.min(lotRemain, budget))
+    if (qty > 0) {
+      prefill[s.receiptId] = qty
+      budget = round2(budget - qty)
+    }
+  }
+  return prefill
+}
+
 function unitFromPerformance(perf: FiberWorkPerformanceResponse | null): number | null {
   if (!perf || !perf.packages || perf.packages.length <= 1) return null
   const first = [...perf.packages].sort((a, b) => a.packageSeq - b.packageSeq)[0]
@@ -175,7 +216,11 @@ interface FiberPerformanceModalProps {
    * 저장/삭제 후 호출. 등록·수정이면 서버가 돌려준 실적(포장 바코드 포함)을 넘긴다.
    * 삭제면 null
    */
-  onSaved: (saved: FiberWorkPerformanceResponse | null, action: 'create' | 'edit' | 'delete') => void
+  onSaved: (
+    saved: FiberWorkPerformanceResponse | null,
+    action: 'create' | 'edit' | 'delete',
+    options?: { openLabels?: boolean },
+  ) => void
   /** 상세 보기에서 [라벨 출력]을 누르면 호출 (없으면 버튼 숨김) */
   onPrintLabels?: (performance: FiberWorkPerformanceResponse) => void
   /** 현장 스캔을 지우는 등 작업지시 카드에 보이는 스캔 정보가 바뀌었을 때 호출 */
@@ -230,8 +275,9 @@ export function FiberPerformanceModal({
   // 포장 나누기
   const [pkRows, setPkRows] = useState<PackageRow[]>(() => rowsFromPerformance(editPerf))
   const [pkUnit, setPkUnit] = useState<number | null>(() =>
-    unitFromPerformance(editPerf),
+    editPerf ? unitFromPerformance(editPerf) : readLastPackageUnit(),
   )
+  const lotInputsTouchedRef = useRef(false)
 
   const [errors, setErrors] = useState<FormErrors>({})
   const [isSaving, setIsSaving] = useState(false)
@@ -333,18 +379,7 @@ export function FiberPerformanceModal({
         // 새 줄: 현장에서 찍은(미확정) LOT의 남은 양을 kg 기본값으로 미리 채운다 - 실제 쓴 양으로 고치면 된다
         // 제품이 1개뿐이면 그 제품의 배분 남은 양을 넘지 않게 찍은 순서대로 채운다
         if (mode === 'create') {
-          const prefill: Record<number, number> = {}
-          let budget = singleRemain != null ? Math.max(0, singleRemain) : Number.POSITIVE_INFINITY
-          for (const s of pendingReceiptsOf(scans)) {
-            if (budget <= 0) break
-            const receipt = receipts.find((r) => r.receiptId === s.receiptId)
-            const lotRemain = round2(Number(receipt?.remainingQty ?? s.remainingQty ?? 0))
-            const qty = round2(Math.min(lotRemain, budget))
-            if (qty > 0) {
-              prefill[s.receiptId] = qty
-              budget = round2(budget - qty)
-            }
-          }
+          const prefill = buildPendingPrefill(scans, receipts, singleRemain)
           if (Object.keys(prefill).length > 0) {
             setLotInputs((prev) => {
               const next = { ...prev }
@@ -640,6 +675,7 @@ export function FiberPerformanceModal({
     const list = splitPackageQty(outputQty, pkUnit)
     const hasRest = list.length > 1 && list[list.length - 1] !== pkUnit
     setPkRows(list.map((qty, i) => ({ qty, edited: false, auto: hasRest && i === list.length - 1 })))
+    writeLastPackageUnit(pkUnit)
     clearFieldError('packages')
   }
 
@@ -819,8 +855,31 @@ export function FiberPerformanceModal({
           note: trimmedNote || null,
         })
         if (!mountedRef.current) return
-        window.alert(res.message || '실적 줄을 수정했습니다.')
-        onSaved(res.data ?? null, 'edit')
+        const saved = res.data ?? null
+        const prevPkQtys =
+          (performance.packages?.length ?? 0) > 1
+            ? [...performance.packages]
+                .sort((a, b) => a.packageSeq - b.packageSeq)
+                .map((p) => round2(Number(p.packageQty ?? 0)))
+            : [round2(Number(performance.outputQty ?? 0))]
+        const nextPkQtys = packagesPayload ? packagesPayload.map((p) => p.packageQty) : [round2(outputQty)]
+        const packagesChanged =
+          prevPkQtys.length !== nextPkQtys.length || prevPkQtys.some((q, i) => q !== nextPkQtys[i])
+        const labelChanged =
+          productItemCode !== performance.productItemCode ||
+          effectiveDate !== performance.workDate ||
+          round2(outputQty) !== round2(Number(performance.outputQty ?? 0)) ||
+          packagesChanged
+
+        if (labelChanged && saved) {
+          const reprint = window.confirm(
+            `${res.message || '실적 줄을 수정했습니다.'}\n라벨 내용이 바뀌었습니다. 라벨을 다시 출력할까요?`,
+          )
+          onSaved(saved, 'edit', { openLabels: reprint })
+        } else {
+          window.alert(res.message || '실적 줄을 수정했습니다.')
+          onSaved(saved, 'edit')
+        }
       }
     } catch (error) {
       if (!mountedRef.current) return
@@ -947,6 +1006,7 @@ export function FiberPerformanceModal({
   const statusTone: StatusTone = FIBER_WO_STATUS_TONE[workStatus] ?? 'muted'
   const isLocked = workStatus !== 'IN_PROGRESS'
   const products = workOrderDetail?.products ?? []
+  const orderCode = workOrderDetail?.workOrder.orderCode ?? performance?.orderCode ?? ''
 
   // 상세 보기 중량 구성 계산
   const viewInputQty = performance ? Number(performance.inputQty ?? 0) : 0
@@ -1008,8 +1068,11 @@ export function FiberPerformanceModal({
               <dd>{bpNm}</dd>
             </div>
             <div>
-              <dt>작업지시</dt>
-              <dd className="inpiPerfCode">{workId}</dd>
+              <dt>작업지시{orderCode ? ' · 수주' : ''}</dt>
+              <dd className="inpiPerfCode">
+                {workId}
+                {orderCode && <span className="inpiPerfSub">{orderCode}</span>}
+              </dd>
             </div>
             <div>
               <dt>상태{startAt ? ' · 시작' : ''}</dt>
@@ -1103,7 +1166,7 @@ export function FiberPerformanceModal({
                     <div className="inpiPerfChipWrap">
                       {viewPackages.map((pkg) => (
                         <span key={pkg.packageId} className="inpiPerfLotChip">
-                          {pkg.packageCode} · {formatNum(pkg.packageQty)}
+                          {pkg.packageCode} · {formatNum(pkg.packageQty)} kg
                         </span>
                       ))}
                     </div>
@@ -1149,6 +1212,11 @@ export function FiberPerformanceModal({
                         title={isExhausted ? '수주 배분량을 모두 투입해 선택할 수 없습니다' : undefined}
                         onClick={() => {
                           setProductItemCode(prod.productItemCode)
+                          if (mode === 'create' && !lotInputsTouchedRef.current && pendingScans.length > 0) {
+                            const prefill = buildPendingPrefill(pendingScans, inputReceipts, remainAlloc)
+                            setLotInputs(prefill)
+                            setInitialSnapshot((prev) => ({ ...prev, lotInputs: prefill }))
+                          }
                           clearFieldError('productItemCode')
                           clearFieldError('inputs')
                         }}
@@ -1333,6 +1401,7 @@ export function FiberPerformanceModal({
                                       disabled={isDisabled || isBusy}
                                       value={val}
                                       onValueChange={(next) => {
+                                        lotInputsTouchedRef.current = true
                                         setLotInputs((prev) => ({ ...prev, [r.receiptId]: next }))
                                         clearFieldError('inputs')
                                       }}
@@ -1346,6 +1415,7 @@ export function FiberPerformanceModal({
                                     title={limitedByAlloc ? '제품 배분 남은 양만큼 채웁니다' : undefined}
                                     disabled={isDisabled || isBusy || !isAllowed || rowMax <= 0 || val === rowMax}
                                     onClick={() => {
+                                      lotInputsTouchedRef.current = true
                                       setLotInputs((prev) => ({ ...prev, [r.receiptId]: rowMax }))
                                       clearFieldError('inputs')
                                     }}

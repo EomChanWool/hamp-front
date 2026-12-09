@@ -98,6 +98,11 @@ export function SeedReportReturnManageCreatePage() {
   const handleSubmit = async () => {
     if (selectedWorkIds.length === 0 || submittingRef.current) return;
 
+    const confirmed = window.confirm(
+      `선택한 ${selectedWorkIds.length}건(합계 ${selectedTotalQty.toLocaleString()} kg)으로 껍질 신고를 등록하시겠습니까?`,
+    );
+    if (!confirmed) return;
+
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
@@ -209,21 +214,6 @@ export function SeedReportReturnManageCreatePage() {
             </div>
           )}
         </div>
-
-        <div className="hullSelectionBar">
-          <span className="hullSelectionText">
-            선택 {selectedWorkIds.length}건 · 합계 {selectedTotalQty.toLocaleString()} kg
-          </span>
-
-          <button
-            type="button"
-            className={selectedWorkIds.length > 0 ? "hullPrimaryBtn" : "hullDisabledBtn"}
-            onClick={handleSubmit}
-            disabled={selectedWorkIds.length === 0 || isSubmitting}
-          >
-            {isSubmitting ? "등록 중..." : "신고 등록"}
-          </button>
-        </div>
       </Panel>
 
       <div className="hullNoteCard">
@@ -239,6 +229,21 @@ export function SeedReportReturnManageCreatePage() {
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
+      </div>
+
+      <div className="hullSelectionBar">
+        <span className="hullSelectionText">
+          선택 {selectedWorkIds.length}건 · 합계 {selectedTotalQty.toLocaleString()} kg
+        </span>
+
+        <button
+          type="button"
+          className={selectedWorkIds.length > 0 ? "hullPrimaryBtn" : "hullDisabledBtn"}
+          onClick={handleSubmit}
+          disabled={selectedWorkIds.length === 0 || isSubmitting}
+        >
+          {isSubmitting ? "등록 중..." : "신고 등록"}
+        </button>
       </div>
     </section>
   );

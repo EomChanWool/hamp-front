@@ -244,8 +244,8 @@ export function InpiInboundManagePage() {
   const tabCounts = countLoaded ? countResult.counts : null
   const countFailed = countLoaded && countResult.counts === null
 
-  const handleCreated = () => {
-    setIsCreateOpen(false)
+  const handleCreated = (_saved?: FiberReceiptResponse, options?: { keepOpen?: boolean }) => {
+    if (!options?.keepOpen) setIsCreateOpen(false)
     setPage(0)
     setRefreshKey((key) => key + 1)
   }
