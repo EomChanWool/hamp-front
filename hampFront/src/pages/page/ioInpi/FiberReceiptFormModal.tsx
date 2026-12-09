@@ -223,8 +223,13 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
     if (receipt.orderCode) loadOrderDetail(receipt.orderCode)
   }, [receipt, loadOrderOptions, loadOrderDetail])
 
+  const keepSelectableRawItem = (current: string) =>
+    current && (itemOptions.some((item) => item.itemCode === current) || current === receipt?.rawItemCode)
+      ? current
+      : ''
+
   const handleBpChange = (bpCode: string) => {
-    update({ bpCode, orderCode: '', rawItemCode: '' })
+    update({ bpCode, orderCode: '', rawItemCode: keepSelectableRawItem(form.rawItemCode) })
     setOrderOptions([])
     setOrderStatus(null)
     detailRequestRef.current += 1
@@ -237,7 +242,9 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
 
   const handleOrderChange = (orderCode: string) => {
     const order = orderOptions.find((option) => option.orderCode === orderCode)
-    const rawItemCode = order?.rawItemCode ?? (orderCode && orderCode === receipt?.orderCode ? receipt.rawItemCode : '')
+    const rawItemCode = orderCode
+      ? (order?.rawItemCode ?? (orderCode === receipt?.orderCode ? receipt.rawItemCode : ''))
+      : keepSelectableRawItem(form.rawItemCode)
     update({ orderCode, rawItemCode })
     if (!orderCode) {
       detailRequestRef.current += 1
@@ -463,7 +470,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               id={id('order')}
               value={form.orderCode}
               options={orderSelectOptions}
-              placeholder="수주 없음"
+              placeholder={form.bpCode ? '수주 없음' : '거래처를 먼저 선택하세요'}
               clearLabel="수주 없음"
               disabled={!form.bpCode}
               onChange={handleOrderChange}
@@ -486,10 +493,16 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               invalid={Boolean(errors.rawItemCode)}
               onChange={(rawItemCode) => update({ rawItemCode })}
             />
-            {errors.rawItemCode && (
+            {errors.rawItemCode ? (
               <span id={id('item-error')} className="inpiFieldError" role="alert">
                 {errors.rawItemCode}
               </span>
+            ) : (
+              form.orderCode && (
+                <span id={id('item-hint')} className="inpiFieldHint">
+                  선택한 수주의 원료 품목으로 고정됩니다.
+                </span>
+              )
             )}
           </div>
 

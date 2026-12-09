@@ -195,6 +195,11 @@
   color: #dc2626;
 }
 
+.inpiFieldHint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 [data-theme="dark"] .inpiFieldError {
   color: #f87171;
 }
