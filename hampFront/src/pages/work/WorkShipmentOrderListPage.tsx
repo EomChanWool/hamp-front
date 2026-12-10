@@ -36,6 +36,8 @@ import '@/pages/work/WorkShipmentOrderListPage.css';
        · 방금 찍은 라벨(품목 / LOT / 박스 / 수량)을 상단 미리보기 카드로 보여준다
    - 출고 확정: POST /shipment-orders/scan/confirm { shipId, boxCodes }
        · 성공하면 응답(최신 출고지시서)으로 상세를 바로 갱신하고 스캔 대기 목록을 비운다
+       · 전량 스캔이 끝나면 서버가 CONFIRMED(승인대기)로 바꾼다 → 관리자 웹에서 승인해야 DONE
+   - CONFIRMED(승인대기) / DONE(완료) 건은 스캔·확정 불가 (조회만)
    - 스캔 UX 는 작업지시 전처리 화면(WorkOrderListPage > PretreatmentView)과 같은 구성/클래스를 쓴다
      (키보드형 스캐너 입력칸 + 앱 카메라 스캔 + 스캔 대기 프레임 + 연속 스캔 큐)
 ================================================================ */
@@ -87,11 +89,22 @@ const getConfirmedBoxCodes = (detail: ShipmentOrderResponse | null) =>
     (detail?.lines ?? []).flatMap((line) => (line.lots ?? []).map((lot) => lot.boxCode).filter(Boolean)),
   );
 
+/** 스캔/출고 확정이 가능한 상태인지 (승인대기·완료 건은 불가) */
+const isScannable = (status: string) => status !== 'DONE' && status !== 'CONFIRMED';
+
+/** 스캔 불가 상태일 때 안내 문구 */
+const getNotScannableMessage = (status: string) =>
+  status === 'CONFIRMED'
+    ? '전량 스캔이 끝나 관리자 승인 대기 중인 출고지시서입니다.'
+    : '출고가 완료된 출고지시서입니다.';
+
 /** 상태별 안내 문구 - 작업지시 화면의 안내 배너와 같은 역할 */
 const getBannerInfo = (status: string): { variant: string; text: string } => {
   switch (status as ShipmentOrderStatus) {
     case 'DONE':
       return { variant: 'done', text: '출고가 완료된 출고지시서입니다' };
+    case 'CONFIRMED':
+      return { variant: 'confirmed', text: '전량 스캔이 완료되었습니다 — 관리자 승인 대기 중입니다' };
     case 'PROGRESS':
       return { variant: 'progress', text: '출고 진행 중입니다 — 남은 품목의 박스 라벨을 스캔해 주세요' };
     case 'DELAY':
@@ -269,6 +282,20 @@ export function WorkShipmentOrderListPage() {
     setLastPreview((prev) => (prev && confirmed.has(prev.boxCode) ? null : prev));
   }, [detail]);
 
+  /* ── 승인대기/완료로 바뀌면 남은 스캔 대기 박스는 비운다 (다른 태블릿에서 먼저 전량 확정한 경우 등) ──
+     스캔 섹션이 숨겨진 상태로 대기 박스가 남아 있으면 뒤로 가기 시 확인창이 잘못 뜬다 */
+  useEffect(() => {
+    if (!detail || isScannable(detail.status)) return;
+    scanGenRef.current += 1; // 처리 중이던 스캔 결과는 무시
+    scanChain.current = Promise.resolve();
+    acceptedCodesRef.current = new Set();
+    inflightCodesRef.current = new Set();
+    setPendingScans(0);
+    setPendingBoxes([]);
+    setLastPreview(null);
+    setCodeInput('');
+  }, [detail]);
+
   /* ── 자동으로 사라지는 안내 ── */
   useEffect(() => {
     if (!notice) return;
@@ -339,8 +366,8 @@ export function WorkShipmentOrderListPage() {
       const current = detailRef.current;
       if (!shipId || !current) return;
 
-      if (current.status === 'DONE') {
-        setScanFailure('출고가 완료된 출고지시서입니다.');
+      if (!isScannable(current.status)) {
+        setScanFailure(getNotScannableMessage(current.status));
         return;
       }
       if (confirmingRef.current) {
@@ -506,12 +533,17 @@ export function WorkShipmentOrderListPage() {
       acceptedCodesRef.current = new Set();
       setPendingBoxes([]);
       setLastPreview(null);
-      setToast(`박스 ${boxCodes.length}개 출고가 확정되었습니다.`);
 
       if (res.data) {
         detailRequestRef.current += 1; // 진행 중이던 이전 상세 응답이 덮어쓰지 않게
         setDetail(res.data);
+        setToast(
+          res.data.status === 'CONFIRMED'
+            ? `박스 ${boxCodes.length}개 확정 — 전량 스캔 완료, 관리자 승인 대기로 넘어갔습니다.`
+            : `박스 ${boxCodes.length}개 출고가 확정되었습니다.`,
+        );
       } else {
+        setToast(`박스 ${boxCodes.length}개 출고가 확정되었습니다.`);
         await loadDetail(shipId, true);
       }
     } catch (err) {
@@ -917,7 +949,7 @@ export function WorkShipmentOrderListPage() {
     if (!detail) return null;
 
     const banner = getBannerInfo(detail.status);
-    const canScan = detail.status !== 'DONE';
+    const canScan = isScannable(detail.status);
 
     return (
       <div className="workOutboundResult">
@@ -960,7 +992,7 @@ export function WorkShipmentOrderListPage() {
         {/* 상태 안내 배너 */}
         <div className={`workOutboundBanner workOutboundBanner--${banner.variant}`}>{banner.text}</div>
 
-        {/* ② 박스 라벨 스캔 (완료 건은 숨김) */}
+        {/* ② 박스 라벨 스캔 (승인대기·완료 건은 숨김) */}
         {canScan && renderScanSection(detail)}
 
         {/* ③ 출고 품목 (확정 + 스캔 대기 진행률) */}

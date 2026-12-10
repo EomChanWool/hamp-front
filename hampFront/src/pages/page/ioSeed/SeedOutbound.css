@@ -364,3 +364,191 @@
     transition: none;
   }
 }
+
+/* ==========================================================================
+   씨드출고관리 - 목록 상단 "출고 승인대기" 패널 (sod- 접두사)
+   섬유 출고관리의 "출고 확인 대기"(fsh-scanTable / fsh-confirmBar) 형태를 씨드용으로 옮김
+   Layout.css 의 CSS 변수(다크모드 포함)를 그대로 사용
+   ========================================================================== */
+
+/* ── 표 ── */
+.sodPendWrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border, #ebecee);
+  border-radius: 10px;
+}
+
+.sodPendTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.sodPendTable th,
+.sodPendTable td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border, #ebecee);
+  white-space: nowrap;
+}
+
+.sodPendTable th {
+  background: var(--bg-subtle, #f8fafc);
+  color: var(--text-muted, #64748b);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.sodPendTable td {
+  color: var(--text-heading, #0f172a);
+}
+
+.sodPendTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sodPendTable .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 선택된 행 */
+.sodPendTable tbody tr.is-on td {
+  background: var(--info-bg, #e9f0fa);
+}
+
+/* 거래처 아래 수주번호 */
+.sodPendSub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.sodPendTime {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, #64748b);
+}
+
+.sodPendEmpty {
+  padding: 28px 12px !important;
+  text-align: center !important;
+  white-space: normal !important;
+  color: var(--text-muted, #64748b) !important;
+}
+
+.sodPendActions {
+  text-align: right !important;
+}
+
+.sodPendHint {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted, #64748b);
+}
+
+/* 체크박스 */
+.sodCheck {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue, #2563eb);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.sodCheck:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ── 버튼 ── */
+.sodLinkBtn {
+  background: transparent;
+  border: none;
+  color: var(--blue, #2563eb);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 6px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.sodLinkBtn:hover {
+  text-decoration: underline;
+}
+
+.sodLinkBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+/* 행 승인 버튼 */
+.sodApproveBtn {
+  margin-left: 6px;
+  height: 30px;
+  min-width: 64px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--blue, #2563eb);
+  background: var(--blue, #2563eb);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sodApproveBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.sodApproveBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── 하단 선택 승인 바 ── */
+.sodConfirmBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.sodConfirmBar > span {
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 조회 실패 안내 ── */
+.sodPendError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--danger-soft, #fbe9eb);
+  color: var(--danger, #c0293d);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .sodConfirmBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sodConfirmBar .primaryButton {
+    width: 100%;
+  }
+}
