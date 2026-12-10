@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
+import axios from "axios";
 import { Panel } from "@components/card/Panel";
 import { SearchBand, type SearchField } from "@components/search/SearchBand";
 import { CusTable } from "@components/table/CusTable";
@@ -10,9 +11,11 @@ import Spinner from "@/components/common/Spinner";
 import { Badge } from "@components/common/Badge";
 import {
   ShipmentOrderApi,
+  SHIPMENT_STATUS_INVALID,
   type ShipmentOrderListResponse,
 } from "@/api/ShipmentOrder";
 import "@/pages/page/food/Food.css";
+import "./SeedOutbound.css";
 
 /**
  * 출고지시서 상태 정의
@@ -21,9 +24,15 @@ import "@/pages/page/food/Food.css";
 const STATUS_OPTIONS = [
   { label: "대기", value: "WAIT", tone: "muted" },
   { label: "진행중", value: "PROGRESS", tone: "info" },
+  { label: "승인대기", value: "CONFIRMED", tone: "warn" },
   { label: "완료", value: "DONE", tone: "good" },
   { label: "지연", value: "DELAY", tone: "danger" },
 ] as const;
+
+/** 목록 페이지 크기 */
+const PAGE_SIZE = 10;
+/** 출고 승인대기 패널은 한 번에 이만큼만 (승인대기 건은 많지 않음) */
+const PENDING_SIZE = 100;
 
 /** 상태 코드 → { 라벨, 뱃지 톤 } 변환 (한글 값이 내려와도 대응) */
 const getStatusMeta = (status?: string) => {
@@ -31,6 +40,20 @@ const getStatusMeta = (status?: string) => {
   const found = STATUS_OPTIONS.find((o) => o.value === s || o.label === s);
   return found ?? { label: s || "-", value: s ?? "", tone: "muted" as const };
 };
+
+/** 서버 에러 응답에서 code / message 추출 */
+const getErrorInfo = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as { code?: string; message?: string } | undefined;
+    return { code: data?.code, message: data?.message || fallback };
+  }
+  return { code: undefined as string | undefined, message: fallback };
+};
+
+/** 2026-12-10T15:27:37 → 2026-12-10 15:27 */
+const formatDateTime = (value?: string | null) => (value ? value.replace("T", " ").slice(0, 16) : "-");
+
+const formatQty = (value?: number | null) => (Number(value) || 0).toLocaleString();
 
 export function SeedOutboundManagePage() {
   const navigate = useNavigate();
@@ -43,9 +66,26 @@ export function SeedOutboundManagePage() {
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // 새로고침 초기화가 끝난 뒤에 목록 조회를 시작하기 위한 상태
   const [isReady, setIsReady] = useState(false);
+
+  // ------------------------------------------
+  // 출고 승인대기 (담당자가 태블릿에서 전량 스캔 확정한 건, status=CONFIRMED)
+  // ------------------------------------------
+  const [pending, setPending] = useState<ShipmentOrderListResponse[]>([]);
+  const [pendingTotal, setPendingTotal] = useState(0);
+  const [isPendingLoading, setIsPendingLoading] = useState(false);
+  const [pendingError, setPendingError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  /** 승인 처리 중 (한 번에 하나의 승인 작업만) */
+  const [isBusy, setIsBusy] = useState(false);
+  /** 지금 승인 요청을 보내고 있는 출고지시서 */
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+
+  // 늦게 도착한 이전 응답이 최신 목록을 덮어쓰지 않도록
+  const pendingRequestRef = useRef(0);
 
   // 테이블 정렬 (공통 훅)
   const { sorting, sortParams, handleSortingChange } = useTableSorting();
@@ -156,7 +196,7 @@ export function SeedOutboundManagePage() {
       // 값이 있는 조건만 파라미터에 담는다
       const params: Record<string, any> = {
         page: currentPage,
-        size: 10,
+        size: PAGE_SIZE,
       };
       if (queryOrderCode) params.orderCode = queryOrderCode;
       if (queryStatus) params.status = queryStatus;
@@ -190,7 +230,49 @@ export function SeedOutboundManagePage() {
 
   useEffect(() => {
     loadShipments();
-  }, [loadShipments]);
+  }, [loadShipments, refreshKey]);
+
+  // ------------------------------------------
+  // 출고 승인대기 조회 (검색 조건과 무관하게 CONFIRMED 전체, 먼저 올라온 순)
+  // ------------------------------------------
+  const loadPending = useCallback(async (silent = false) => {
+    const requestId = ++pendingRequestRef.current;
+    if (!silent) setIsPendingLoading(true);
+
+    try {
+      const res = await ShipmentOrderApi.getConfirmPendingList({
+        page: 0,
+        size: PENDING_SIZE,
+        sort: "updatedAt,asc",
+      });
+      if (requestId !== pendingRequestRef.current) return;
+
+      const list = res.data?.content ?? [];
+      setPending(list);
+      setPendingTotal(res.data?.totalElements ?? list.length);
+      setPendingError(null);
+      // 승인돼서 빠진 건은 선택에서 뺀다
+      setSelected((prev) => {
+        const ids = new Set(list.map((s) => s.shipId));
+        const next = new Set([...prev].filter((id) => ids.has(id)));
+        return next.size === prev.size ? prev : next;
+      });
+    } catch (error) {
+      if (requestId !== pendingRequestRef.current) return;
+      console.error("출고 승인대기 목록 조회 실패:", error);
+      setPendingError(getErrorInfo(error, "출고 승인대기 목록을 불러오지 못했습니다.").message);
+    } finally {
+      if (requestId === pendingRequestRef.current) setIsPendingLoading(false);
+    }
+  }, []);
+
+  // 1. 마운트 시 1회 조회
+  // 2. SSE 구독 (토큰 불필요)
+  // 3. 변경 신호(전량 스캔 완료 / 승인) 오면 다시 조회
+  useEffect(() => {
+    loadPending();
+    return ShipmentOrderApi.subscribeConfirmPending(() => loadPending(true));
+  }, [loadPending]);
 
   // ------------------------------------------
   // 이벤트 핸들러
@@ -235,13 +317,15 @@ export function SeedOutboundManagePage() {
   };
 
   /** 상세 페이지 이동 (현재 검색조건을 쿼리스트링으로 넘겨 목록 복귀 시 유지) */
-  const handleRowClick = (row: ShipmentOrderListResponse) => {
+  const goDetail = (shipId: string) => {
     const queryString = searchParams.toString();
     navigate(
-      `/io-seed/outbound-manage/${encodeURIComponent(row.shipId)}${queryString ? `?${queryString}` : ""
+      `/io-seed/outbound-manage/${encodeURIComponent(shipId)}${queryString ? `?${queryString}` : ""
       }`
     );
   };
+
+  const handleRowClick = (row: ShipmentOrderListResponse) => goDetail(row.shipId);
 
   /** 등록 페이지 이동 */
   const handleCreate = () => {
@@ -251,6 +335,79 @@ export function SeedOutboundManagePage() {
       }`
     );
   };
+
+  // ------------------------------------------
+  // 출고 승인대기 선택 / 승인
+  // ------------------------------------------
+  const allSelected = pending.length > 0 && selected.size === pending.length;
+  const selectedQty = pending
+    .filter((s) => selected.has(s.shipId))
+    .reduce((sum, s) => sum + (Number(s.totalInstructQty) || 0), 0);
+
+  const toggleOne = (shipId: string, checked: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(shipId);
+      else next.delete(shipId);
+      return next;
+    });
+
+  const toggleAll = (checked: boolean) =>
+    setSelected(checked ? new Set(pending.map((s) => s.shipId)) : new Set());
+
+  /**
+   * 승인 (CONFIRMED → DONE)
+   * - 승인 API 는 단건이라 여러 건은 순서대로 한 건씩 호출한다
+   * - CONFIRMED 가 아니면 400 (SHIPMENT_STATUS_INVALID) → 다른 관리자가 먼저 승인한 경우 등
+   */
+  const approve = async (targets: ShipmentOrderListResponse[]) => {
+    if (targets.length === 0 || isBusy) return;
+
+    const totalQty = targets.reduce((sum, s) => sum + (Number(s.totalInstructQty) || 0), 0);
+    const ok = window.confirm(
+      `${targets.map((s) => s.shipId).join(", ")}\n(${targets.length}건 · 지시수량 ${totalQty.toLocaleString()})를 승인할까요?\n\n` +
+        "승인하면 출고지시서가 완료로 종료됩니다. 재고 차감은 납품 확정 단계에서 처리됩니다."
+    );
+    if (!ok) return;
+
+    setIsBusy(true);
+    const failed: string[] = [];
+    let successCount = 0;
+
+    try {
+      for (const ship of targets) {
+        setApprovingId(ship.shipId);
+        try {
+          await ShipmentOrderApi.approve(ship.shipId);
+          successCount += 1;
+        } catch (error) {
+          console.error("출고지시서 승인 실패:", ship.shipId, error);
+          const { code, message } = getErrorInfo(error, "승인에 실패했습니다.");
+          failed.push(
+            `${ship.shipId}: ${code === SHIPMENT_STATUS_INVALID ? "승인대기 상태가 아닙니다 (이미 승인됐을 수 있음)" : message}`
+          );
+        }
+      }
+    } finally {
+      setApprovingId(null);
+      setIsBusy(false);
+    }
+
+    if (failed.length === 0) {
+      window.alert(`${successCount}건 승인했습니다.`);
+    } else {
+      window.alert(
+        `${successCount}건 승인, ${failed.length}건 실패했습니다.\n\n${failed.join("\n")}`
+      );
+    }
+
+    setSelected(new Set());
+    // SSE 신호로도 다시 불러오지만, 신호가 늦거나 끊겼을 때를 대비해 직접 한 번 더
+    loadPending(true);
+    setRefreshKey((key) => key + 1);
+  };
+
+  const handleApproveSelected = () => approve(pending.filter((s) => selected.has(s.shipId)));
 
   // ------------------------------------------
   // 테이블 컬럼 정의
@@ -318,6 +475,129 @@ export function SeedOutboundManagePage() {
 
   return (
     <section className="screenStack">
+      {/* 출고 승인대기 */}
+      <Panel title={`출고 승인대기 (${pendingTotal.toLocaleString()}건)`}>
+        {pendingError && (
+          <div className="sodPendError" role="alert">
+            <span>{pendingError}</span>
+            <button type="button" className="sodLinkBtn" onClick={() => loadPending()}>
+              다시 불러오기
+            </button>
+          </div>
+        )}
+
+        <div className="sodPendWrap">
+          <table className="sodPendTable">
+            <thead>
+              <tr>
+                <th style={{ width: 44 }}>
+                  <input
+                    type="checkbox"
+                    className="sodCheck"
+                    aria-label="전체 선택"
+                    checked={allSelected}
+                    disabled={pending.length === 0 || isBusy}
+                    onChange={(e) => toggleAll(e.target.checked)}
+                  />
+                </th>
+                <th>출고지시ID</th>
+                <th>거래처 · 수주</th>
+                <th className="is-num">라인 수</th>
+                <th className="is-num">지시수량 합계</th>
+                <th>담당자</th>
+                <th>스캔 완료</th>
+                <th>출고일자</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {isPendingLoading && pending.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="sodPendEmpty">불러오는 중...</td>
+                </tr>
+              ) : pending.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="sodPendEmpty">
+                    승인할 건이 없습니다. 담당자가 태블릿에서 전량 스캔을 확정하면 여기에 올라옵니다.
+                  </td>
+                </tr>
+              ) : (
+                pending.map((s) => {
+                  const on = selected.has(s.shipId);
+                  const isApproving = approvingId === s.shipId;
+                  return (
+                    <tr key={s.shipId} className={on ? "is-on" : undefined}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          className="sodCheck"
+                          aria-label={`${s.shipId} 선택`}
+                          checked={on}
+                          disabled={isBusy}
+                          onChange={(e) => toggleOne(s.shipId, e.target.checked)}
+                        />
+                      </td>
+                      <td>
+                        <span className="food-table-code-cell">{s.shipId}</span>
+                      </td>
+                      <td>
+                        {s.bpNm || "-"}
+                        <span className="sodPendSub">{s.orderCode || "-"}</span>
+                      </td>
+                      <td className="is-num">{s.lineCount ?? 0}건</td>
+                      <td className="is-num">{formatQty(s.totalInstructQty)}</td>
+                      <td>{s.managerNm ? `${s.managerNm} (${s.managerId})` : s.managerId || "-"}</td>
+                      {/* 목록 응답에 스캔 확정 일시가 따로 없어 updatedAt(CONFIRMED 전환 시각)으로 표시 */}
+                      <td className="sodPendTime">{formatDateTime(s.updatedAt)}</td>
+                      <td>{s.shipDate || "-"}</td>
+                      <td className="sodPendActions">
+                        <button type="button" className="sodLinkBtn" onClick={() => goDetail(s.shipId)}>
+                          상세
+                        </button>
+                        <button
+                          type="button"
+                          className="sodApproveBtn"
+                          disabled={isBusy}
+                          onClick={() => approve([s])}
+                        >
+                          {isApproving ? "승인 중..." : "승인"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {pendingTotal > pending.length && (
+          <p className="sodPendHint">
+            승인대기 {pendingTotal.toLocaleString()}건 중 먼저 올라온 {pending.length.toLocaleString()}건만 표시합니다.
+          </p>
+        )}
+
+        <div className="sodConfirmBar">
+          <span>
+            {selected.size > 0
+              ? `${selected.size}건 선택 · 지시수량 ${selectedQty.toLocaleString()}`
+              : "승인할 출고지시서를 체크하거나 행의 승인 버튼을 누르세요."}
+          </span>
+          <button
+            type="button"
+            className="primaryButton"
+            disabled={selected.size === 0 || isBusy}
+            onClick={handleApproveSelected}
+          >
+            {isBusy
+              ? "처리 중..."
+              : selected.size > 0
+                ? `선택 승인 (${selected.size}건)`
+                : "선택 승인"}
+          </button>
+        </div>
+      </Panel>
+
       <Panel
         title="씨드 출고지시서 목록"
         toolbar={
