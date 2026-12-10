@@ -34,6 +34,13 @@ export type FiberDeliveryStatus = 'UNCONFIRMED' | 'CONFIRMED' | 'REJECTED' | 'CA
  */
 export type FiberDeliveryRevenueStage = 'PENDING_DELIVERY' | 'PRODUCING' | 'RECEIVED';
 
+/**
+ * 수익 집계 수주 구분
+ * - REALIZED  : 실현
+ * - REMAINING : 남은 예정
+ */
+export type FiberDeliveryRevenueKind = 'REALIZED' | 'REMAINING';
+
 
 // ── 납품 요청 타입 ────────────────────────────────────────────────────────────
 
@@ -147,7 +154,7 @@ export interface FiberDeliveryResponse {
     rejectedByNm: string | null;
     /** 반려 일시 */
     rejectedAt: string | null;
-    /** 취소 사유 */
+    /** 취소 사유 (선택 입력이라 비어 있을 수 있음) */
     cancelReason: string | null;
     /** 취소자 ID */
     cancelledBy: string | null;
@@ -230,24 +237,16 @@ export interface FiberDeliveryPendingResponse {
 
 // ── 수익 집계 응답 타입 ───────────────────────────────────────────────────────
 
-/** 월별 수주/완료 집계 (수주월 기준) */
+/** 월별 실현 수익 */
 export interface FiberDeliveryRevenueMonthly {
-    /** 수주월 (yyyy-MM) */
+    /** 월 (yyyy-MM) */
     month: string;
-    /** 수주 금액(원, 취소 제외) */
-    orderedAmount: number;
-    /** 수주 수 (취소 제외) */
-    orderedCount: number;
-    /** 그중 완료 금액(원) */
-    completedAmount: number;
-    /** 그중 완료 수 */
-    completedCount: number;
-    /** 그중 강제 마감 수 */
+    /** 실현 수익(원) */
+    amount: number;
+    /** 납품완료 건수 */
+    count: number;
+    /** 그중 강제 마감 건수 */
     forcedCount: number;
-    /** 취소 수 */
-    cancelledCount: number;
-    /** 완료율(%), 수주 금액이 0이면 null */
-    completionRate: number | null;
 }
 
 /** 남은 예정 수익 단계별 */
@@ -260,16 +259,16 @@ export interface FiberDeliveryRevenueStageSummary {
     count: number;
 }
 
-/** 거래처별 진행 중/납기 지난 수주 수 */
+/** 거래처별 실현/남은 예정 수익 */
 export interface FiberDeliveryRevenuePartner {
     /** 거래처 코드 */
     bpCode: string;
     /** 거래처명 */
     bpNm: string;
-    /** 진행 중 수주 수 */
-    openCount: number;
-    /** 그중 납기 지난 수 */
-    overdueCount: number;
+    /** 실현 수익(원) */
+    realized: number;
+    /** 남은 예정 수익(원) */
+    remaining: number;
 }
 
 /** 수주별 목록 아이템 */
@@ -280,16 +279,20 @@ export interface FiberDeliveryRevenueOrder {
     bpCode: string;
     /** 거래처명 */
     bpNm: string;
-    /** 수주일 */
-    orderDate: string;
+    /** 약정 가공비(원, 없으면 0) */
+    processingFee: number;
+    /** 구분 (REALIZED: 실현, REMAINING: 남은 예정) */
+    kind: FiberDeliveryRevenueKind | string;
+    /** 남은 예정 건의 단계 (실현 건은 null) */
+    stage: FiberDeliveryRevenueStage | string | null;
+    /** 납품코드 (실현 건) */
+    deliCode: string | null;
+    /** 납품 등록 방식 (NORMAL/FORCED, 실현 건) */
+    deliveryType: FiberDeliveryType | string | null;
+    /** 납품일 (실현 건) */
+    deliveryDate: string | null;
     /** 납기 */
     dueDate: string | null;
-    /** 단계 */
-    stage: FiberDeliveryRevenueStage | string;
-    /** 납기 구분 */
-    due: string;
-    /** 납기까지 남은 일수 (지났으면 음수, 납기 없으면 null) */
-    daysToDue: number | null;
 }
 
 /** 섬유 납품현황 수익 집계 응답 */
@@ -320,7 +323,7 @@ export interface FiberDeliveryRevenueResponse {
     monthly: FiberDeliveryRevenueMonthly[];
     /** 남은 예정 수익 단계별 (PENDING_DELIVERY, PRODUCING, RECEIVED 순서 고정) */
     remainingByStage: FiberDeliveryRevenueStageSummary[];
-    /** 거래처별 진행 중/납기 지난 수주 (합계 큰 순) */
+    /** 거래처별 실현/남은 예정 (합계 큰 순) */
     byPartner: FiberDeliveryRevenuePartner[];
     /** 수주별 목록 - 남은 예정(납기 순) 다음 실현(납품일 최근 순) */
     orders: FiberDeliveryRevenueOrder[];

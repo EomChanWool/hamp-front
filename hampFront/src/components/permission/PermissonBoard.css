@@ -1,19 +1,19 @@
 /* ================================
-   PERMISSION BOARD
-   - 컬럼 폭은 --check-col 하나로 통일 (헤더/행 픽셀 정렬)
+   PERMISSION BOARD (대메뉴 단위 접근 권한)
+   - .permissionBoard : 권한 목록 화면 루트
+   - .permScope       : 등록 화면 루트 (변수/버튼 스타일만 사용)
    - 색상은 --perm-* 변수로만 사용 (다크모드는 변수만 교체)
 ================================ */
 
-.permissionBoard {
-  --check-col: 140px;
-  --nav-col: 250px;
+.permissionBoard,
+.permScope {
   --radius-lg: 12px;
   --radius-md: 8px;
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 
   --perm-solid: #17875f;          /* 버튼, 토스트 배경 */
   --perm-solid-hover: #146f4d;
-  --perm-accent: #17875f;         /* 텍스트, 포커스 */
+  --perm-accent: #17875f;         /* 텍스트, 포커스, 체크 */
   --perm-accent-soft: rgba(23, 135, 95, 0.1);
   --perm-danger: #d64545;
   --perm-danger-soft: #fdf0f0;
@@ -21,41 +21,23 @@
   --perm-warn: #a5690a;
   --perm-warn-soft: #fdf1de;
   --perm-warn-line: #f0d9ae;
-  --perm-head-bg: #f1f4f8;
-  --perm-row-line: rgba(15, 23, 42, 0.06);
+  --perm-line-strong: #cdd3dc;    /* 체크박스 테두리 */
+  --perm-on-accent: #ffffff;      /* 체크 아이콘 색 */
+}
 
-  /* 토글 전용 (iOS 스타일: 원은 항상 흰색) */
-  --perm-toggle-off: #dfe2e8;     /* OFF 트랙 */
-  --perm-toggle-on: #17875f;      /* ON 트랙 */
-  --perm-toggle-mixed: #8cc9b0;   /* 일부만 ON 트랙 */
-  --perm-toggle-knob: #ffffff;
-
+.permissionBoard {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  /* padding: 24px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); */
 }
 
-.permBoardActions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-/* ── 토스트 ── */
+/* ── 토스트 (화면 우하단 고정) ── */
 
 .permToast {
-  position: absolute;
-  top: -14px;
+  position: fixed;
   right: 24px;
-  z-index: 5;
+  bottom: 24px;
+  z-index: 50;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -65,7 +47,7 @@
   font-weight: 600;
   line-height: 1.4;
   color: #fff;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
   animation: permToastIn 0.2s var(--ease);
 }
 
@@ -86,7 +68,7 @@
 @keyframes permToastIn {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(8px);
   }
 
   to {
@@ -240,31 +222,57 @@
   flex-shrink: 0;
 }
 
-/* ── 권한그룹 설명 ── */
+/* ── 그룹 헤더 (이름 · ID · 설명 / 액션) ── */
 
-.permissionDescRow {
+.permGroupHead {
   display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  background: var(--bg-subtle);
+  border-radius: 10px;
 }
 
-.permissionDesc {
+.permGroupHeadText {
   flex: 1;
-  min-width: 0;
+  min-width: 240px;
+}
+
+.permGroupHeadTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 0;
-  padding: 12px 16px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.permGroupHeadId {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.permGroupHeadDesc {
+  margin: 6px 0 0;
   font-size: 14px;
   line-height: 1.6;
   color: var(--text-muted);
-  background: var(--bg-subtle);
-  border-radius: var(--radius-md);
   word-break: keep-all;
 }
 
-.permissionDescInput {
-  flex: 1;
-  min-width: 0;
-  min-height: 64px;
-  margin: 0;
-  padding: 12px 16px;
+.permGroupDescInput {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  box-sizing: border-box;
   font-family: inherit;
   font-size: 14px;
   line-height: 1.6;
@@ -274,161 +282,211 @@
   border-radius: var(--radius-md);
   outline: none;
   resize: vertical;
-  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
-.permissionDescInput:focus {
+.permGroupDescInput:focus {
   border-color: var(--perm-accent);
   box-shadow: 0 0 0 3px var(--perm-accent-soft);
 }
 
-/* ── 매트릭스 패널 ── */
-
-.permMatrixPanel {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.permMatrixBody {
-  display: flex;
-  min-height: 0;
-}
-
-/* ── 좌측 대메뉴 ── */
-
-.permMenuNav {
-  flex: 0 0 var(--nav-col);
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-subtle);
-  border-right: 1px solid var(--border);
-}
-
-.permNavSearchBox {
-  position: relative;
+.permGroupHeadActions {
   display: flex;
   align-items: center;
-  flex-shrink: 0;
-  padding: 16px 14px;
-  border-bottom: 1px solid var(--border);
+  gap: 8px;
 }
 
-.permNavSearchBox input {
-  width: 100%;
-  height: 40px;
-  padding: 0 34px 0 36px;
-  font-size: 14px;
+/* ── 툴바 ── */
+
+.permToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 16px;
+}
+
+.permToolbarFlush {
+  margin-top: 0;
+}
+
+.permToolbarSpacer {
+  flex: 1;
+}
+
+.permSummaryBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-body);
+  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+  border-radius: 999px;
+}
+
+.permSummaryBadge b {
+  color: var(--perm-accent);
+}
+
+.permSummaryBadge .dim {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.permDirtyBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.permDirtyBadge.active {
+  color: var(--perm-warn);
+  background: var(--perm-warn-soft);
+  border-color: var(--perm-warn-line);
+}
+
+.permSearchBox {
+  position: relative;
+}
+
+.permSearchBox svg {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.permSearchBox input {
+  width: 220px;
+  height: 36px;
+  padding: 0 12px 0 32px;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 13px;
   color: var(--text-body);
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   outline: none;
-  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
-.permNavSearchBox input:focus {
+.permSearchBox input:focus {
   border-color: var(--perm-accent);
   box-shadow: 0 0 0 3px var(--perm-accent-soft);
 }
 
-.permSearchIcon {
-  position: absolute;
-  left: 28px;
-  width: 16px;
-  height: 16px;
+.permSegmented {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.permSegmented button {
+  height: 28px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-muted);
-  pointer-events: none;
-}
-
-.permSearchClear {
-  position: absolute;
-  right: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  color: var(--text-muted);
-  background: none;
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.permSearchClear:hover {
-  background: var(--border);
-}
-
-.permSearchClear:focus-visible {
-  outline: 2px solid var(--perm-accent);
-}
-
-.permSearchClear svg {
-  width: 14px;
-  height: 14px;
-}
-
-.permNavList {
-  flex: 1;
-  min-height: 0;
-  max-height: min(560px, 60vh);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px;
-  overflow-y: auto;
-}
-
-.permMenuNavItem {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px 12px;
-  font-size: 14px;
-  line-height: 1.4;
-  text-align: left;
-  color: var(--text-body);
   background: transparent;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: 6px;
   cursor: pointer;
-  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
-.permMenuNavItem:hover {
-  background: rgba(15, 23, 42, 0.04);
+.permSegmented button.on {
+  color: var(--text-heading);
+  background: var(--bg-card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
-.permMenuNavItem:focus-visible {
+/* ── 대메뉴 아코디언 그리드 ── */
+
+.permMenuGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.permMenuItem {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+/* 초록 카드 강조는 수정 모드에서만 (조회 모드는 상태 아이콘으로만 표시) */
+.permMenuItem.isEdit.isOn,
+.permMenuItem.isEdit.isMixed {
+  border-color: color-mix(in srgb, var(--perm-accent) 45%, var(--border));
+}
+
+.permMenuItem.isEdit.isOn .permMenuRow {
+  background: color-mix(in srgb, var(--perm-accent) 5%, var(--bg-card));
+}
+
+.permMenuItem.isMuted {
+  opacity: 0.72;
+}
+
+.permMenuRow {
+  display: flex;
+  align-items: stretch;
+  min-height: 52px;
+}
+
+/* 왼쪽 영역 — 수정: 체크 / 조회: 펼침 */
+.permMenuPick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 16px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  color: var(--text-heading);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.permMenuPick:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+
+.permMenuPick:disabled {
+  cursor: not-allowed;
+}
+
+.permMenuPick:focus-visible,
+.permMenuToggle:focus-visible {
   outline: 2px solid var(--perm-accent);
   outline-offset: -2px;
 }
 
-.permMenuNavItem.active {
-  font-weight: 700;
-  color: var(--perm-accent);
-  background: var(--bg-card);
-  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(16, 24, 40, 0.05);
-}
-
-.permMenuNavItem.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  background: var(--perm-accent);
-  border-radius: 0 3px 3px 0;
-}
-
-.permMenuNavLabel {
+.permMenuName {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -436,50 +494,187 @@
   white-space: nowrap;
 }
 
-.permMenuNavCount {
-  flex-shrink: 0;
-  padding: 1px 7px;
-  font-size: 12px;
+.permMenuItem:not(.isOn) .permMenuName {
   font-weight: 600;
-  color: var(--text-muted);
-  background: var(--border);
-  border-radius: 999px;
+  color: var(--text-body);
 }
 
-.permMenuNavItem.active .permMenuNavCount {
+.permChangedMark,
+.permPartialMark {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.permChangedMark {
+  color: var(--perm-warn);
+  background: var(--perm-warn-soft);
+}
+
+.permPartialMark {
   color: var(--perm-accent);
   background: var(--perm-accent-soft);
 }
 
-.permMenuNavArrow {
+/* 조회 모드: 메뉴명 앞 세로 막대 (사용자 상세 권한 카드와 같은 형태) */
+.permMenuBar {
+  flex-shrink: 0;
+  width: 3px;
+  height: 14px;
+  margin-right: -2px; /* 막대–메뉴명 간격을 10px 정도로 (gap 12px 보정) */
+  border-radius: 2px;
+  background: var(--perm-accent);
+}
+
+/* 미부여 메뉴(전체 메뉴 보기)는 막대를 회색으로 */
+.permMenuItem.isMuted .permMenuBar {
+  background: var(--perm-line-strong);
+}
+
+/* 수정 모드 체크박스 */
+.permCkBox {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  background: var(--bg-card);
+  border: 1.5px solid var(--perm-line-strong);
+  border-radius: 5px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.permCkBox svg {
   width: 14px;
   height: 14px;
+  color: var(--perm-on-accent);
+}
+
+.permCkBox.checked,
+.permCkBox.mixed {
+  background: var(--perm-accent);
+  border-color: var(--perm-accent);
+}
+
+/* 소메뉴 펼침 버튼 (조회·수정 공통) */
+.permMenuToggle {
   flex-shrink: 0;
-  color: var(--perm-accent);
-  opacity: 0;
-  transition: opacity 0.15s var(--ease);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
 }
 
-.permMenuNavItem.active .permMenuNavArrow {
-  opacity: 1;
+.permMenuToggle:hover {
+  background: var(--bg-subtle);
+  color: var(--text-heading);
 }
 
-.permNavEmpty {
-  padding: 24px 12px;
-  font-size: 14px;
-  text-align: center;
+.permMenuItem.isOpen .permMenuToggle {
+  color: var(--text-heading);
+}
+
+/* 조회 모드: 왼쪽·오른쪽이 모두 펼침이라 행 전체를 한 덩어리로 hover */
+.permMenuItem.isView .permMenuRow:hover .permMenuPick,
+.permMenuItem.isView .permMenuRow:hover .permMenuToggle {
+  background: var(--bg-subtle);
+}
+
+.permMenuItem.isView .permMenuRow:hover .permMenuToggle {
+  color: var(--text-heading);
+}
+
+.permChev {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s;
+}
+
+.permMenuItem.isOpen .permChev {
+  transform: rotate(180deg);
+}
+
+/* 아코디언 본문 (grid-template-rows 0fr → 1fr 애니메이션) */
+.permMenuBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.2s ease;
+}
+
+.permMenuItem.isOpen .permMenuBody {
+  grid-template-rows: 1fr;
+}
+
+.permMenuBodyClip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.permMenuBodyInner {
+  padding: 12px 16px 14px;
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border);
+}
+
+.permSubCaption {
+  margin: 0 0 8px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
-.permNavSkeleton {
+.permSubCaption:last-child {
+  margin-bottom: 0;
+}
+
+.permSubTags {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
-.permNavSkeletonRow {
-  height: 40px;
-  border-radius: var(--radius-md);
+.permSubTag {
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-body);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.permMenuItem:not(.isOn) .permSubTag {
+  color: var(--text-muted);
+  border-style: dashed;
+}
+
+.permMark {
+  color: inherit;
+  background: color-mix(in srgb, #facc15 45%, transparent);
+  border-radius: 2px;
+}
+
+.permEmptyResult {
+  padding: 40px 16px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--text-muted);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.permSkeletonRow {
+  height: 52px;
+  border-radius: 10px;
   background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-subtle) 37%, var(--bg-card) 63%);
   background-size: 400% 100%;
   animation: permShimmer 1.4s ease-in-out infinite;
@@ -495,354 +690,35 @@
   }
 }
 
-/* ── 우측 상세 ──
-   가로/세로 스크롤은 .permMatrixScroll 한 곳에서만 처리
-   (헤더와 목록의 가로 스크롤 위치가 어긋나지 않게 하기 위함) */
+/* ── 등록 화면 요약 칩 ── */
 
-.permMenuDetail {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-card);
-}
-
-.permDetailEmpty {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 16px;
-  font-size: 15px;
+.permAsideSub {
+  margin: 20px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   color: var(--text-muted);
 }
 
-.permDetailHeader {
+.permAsideChips {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  flex-shrink: 0;
-  gap: 12px;
-  min-height: 72px;
-  padding: 16px 24px;
-  background: var(--bg-card);
-  border-bottom: 1px solid var(--border);
+  gap: 6px;
 }
 
-.permDetailHeaderLeft {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.permDetailTitle {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--text-heading);
-  white-space: nowrap;
-}
-
-.permDirtyBadge {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 4px;
-  padding: 4px 10px;
+.permAsideChip {
+  padding: 3px 9px;
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.5;
-  color: var(--text-muted);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.permDirtyBadge svg {
-  width: 12px;
-  height: 12px;
-}
-
-.permDirtyBadge.active {
-  color: var(--perm-warn);
-  background: var(--perm-warn-soft);
-  border-color: var(--perm-warn-line);
-}
-
-.permMatrixScroll {
-  flex: 1;
-  min-height: 0;
-  max-height: min(620px, 65vh);
-  overflow: auto;
-}
-
-.permMatrixScroll::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.permMatrixScroll::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 999px;
-}
-
-.permMatrixHeader {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  min-width: 100%;
-  min-height: 44px;
-  padding: 0 24px;
-  background: var(--perm-head-bg);
-  border-bottom: 1px solid var(--border);
-}
-
-.permMatrixHeaderLabel {
-  flex: 1;
-  min-width: 160px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.permCheckCellHeader {
-  justify-content: center;
-}
-
-.permGroupListScroll {
-  display: contents;
-}
-
-.permEmptyState {
-  padding: 48px 16px;
-  text-align: center;
-  font-size: 15px;
-  color: var(--text-muted);
-}
-
-/* ── 하위 메뉴 트리 ── */
-
-.permSubChildren {
-  display: flex;
-  flex-direction: column;
-  width: fit-content;
-  min-width: 100%;
-}
-
-.permSubChildren .permSubChildren {
-  margin-left: 24px;
-  border-left: 1px solid var(--border);
-}
-
-.permSubRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 52px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--perm-row-line);
-  transition: background 0.15s var(--ease);
-}
-
-.permSubRow:hover {
-  background: var(--bg-subtle);
-}
-
-.permSubLabel {
-  flex: 1;
-  min-width: 160px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-body);
-  cursor: default;
-  user-select: none;
-}
-
-.permSubLabel.clickable {
-  cursor: pointer;
-}
-
-.permSubChildren .permSubChildren .permSubLabel {
-  font-weight: 400;
-}
-
-.permSubToggleIcon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  color: var(--text-muted);
-  transition: transform 0.2s var(--ease);
-}
-
-.permSubToggleIcon.open {
-  transform: rotate(90deg);
-}
-
-/* ── 권한 열 (헤더/행 공용) ── */
-
-.permCheckGroup {
-  display: flex;
-  flex-shrink: 0;
-}
-
-.permCheckCell {
-  width: var(--check-col);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* ── 토글 스위치 (iOS 스타일) ──
-   OFF   : 회색 트랙 + 흰 원 (왼쪽)
-   mixed : 연한 초록 트랙 + 흰 원 (가운데)
-   ON    : 초록 트랙 + 흰 원 (오른쪽)
-   트랙 44×24 / 원 22 / 여백 1 → 이동 거리 20px */
-
-.permToggle {
-  position: relative;
-  flex-shrink: 0;
-  width: 44px;
-  height: 24px;
-  padding: 0;
-  background: var(--perm-toggle-off);
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 0.25s var(--ease), opacity 0.15s var(--ease);
-}
-
-.permToggleKnob {
-  position: absolute;
-  top: 2px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-  background: var(--perm-toggle-knob);
-  border-radius: 999px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.22), 0 0 1px rgba(0, 0, 0, 0.18);
-  transition: transform 0.25s var(--ease), width 0.2s var(--ease);
-}
-
-.permToggle.checked {
-  background: var(--perm-toggle-on);
-}
-
-.permToggle.checked .permToggleKnob {
-  transform: translateX(18px);
-}
-
-.permToggle.mixed {
-  background: var(--perm-toggle-mixed);
-}
-
-.permToggle.mixed .permToggleKnob {
-  transform: translateX(9px);
-}
-
-/* 누르는 동안 원이 살짝 늘어나는 iOS 동작 */
-.permToggle:active:not(:disabled) .permToggleKnob {
-  width: 24px;
-}
-
-.permToggle.checked:active:not(:disabled) .permToggleKnob {
-  transform: translateX(14px);
-}
-
-.permToggle.mixed:active:not(:disabled) .permToggleKnob {
-  transform: translateX(7px);
-}
-
-.permToggle:focus-visible {
-  outline: 2px solid var(--perm-accent);
-  outline-offset: 2px;
-}
-
-/* 읽기 모드: 켜진 값은 선명하게 유지, 꺼진 값만 연하게 */
-.permToggle:disabled {
-  cursor: default;
-}
-
-.permToggle:disabled:not(.checked):not(.mixed) {
-  opacity: 0.6;
-}
-
-/* ── 일괄 선택 (dot + 글자) ── */
-
-.permBulkBtn {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 6px;
-  margin: 0;
-  padding: 4px 8px;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background 0.15s var(--ease), color 0.15s var(--ease);
-}
-
-.permBulkBtn:hover:not(:disabled) {
-  background: var(--perm-accent-soft);
-}
-
-.permBulkBtn:focus-visible {
-  outline: 2px solid var(--perm-accent);
-  outline-offset: 1px;
-}
-
-.permBulkBtn:disabled {
-  cursor: default;
-}
-
-.permBulkMark {
-  width: 10px;
-  height: 10px;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  background: transparent;
-  border: 1.5px solid #b4bcc9;
-  border-radius: 999px;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
-}
-
-.permBulkBtn.checked .permBulkMark {
-  background: var(--perm-accent);
-  border-color: var(--perm-accent);
-}
-
-.permBulkBtn.mixed .permBulkMark {
-  border-color: var(--perm-accent);
-  background: linear-gradient(90deg, var(--perm-accent) 50%, transparent 50%);
-}
-
-.permColHead {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.permColHead.checked,
-.permColHead.mixed {
   color: var(--perm-accent);
+  background: var(--perm-accent-soft);
+  border-radius: 999px;
 }
 
-.permRowDot {
-  margin-right: 2px;
-  padding: 6px;
+.permAsideEmpty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* ── 버튼 ── */
@@ -909,91 +785,30 @@
   opacity: 0.5;
 }
 
+.permSmallBtn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
 /* ── 반응형 ── */
 
-@container content (max-width: 1024px) {
-  .permissionBoard {
-    --nav-col: 220px;
-    --check-col: 112px;
-    padding: 20px;
-  }
-
-  .permDetailHeader,
-  .permMatrixHeader {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-
-  .permSubRow {
-    padding: 0 16px;
-  }
-}
-
-@container content (max-width: 860px) {
-  .permissionBoard {
-    --nav-col: 200px;
-    --check-col: 96px;
-  }
-}
-
 @container content (max-width: 640px) {
-  .permissionBoard {
-    --check-col: 84px;
-    padding: 16px;
+  .permSearchBox {
+    flex: 1;
   }
 
-  .permMatrixBody {
-    flex-direction: column;
-  }
-
-  /* 세로 스택 시 --nav-col이 높이로 해석되지 않도록 flex 초기화 */
-  .permMenuNav {
-    flex: 0 0 auto;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .permNavSearchBox {
-    display: none;
-  }
-
-  .permNavList {
-    flex-direction: row;
-    max-height: none;
-    overflow-x: auto;
-    overflow-y: visible;
-  }
-
-  .permMenuNavItem {
-    flex-shrink: 0;
-    width: auto;
-    padding: 8px 12px;
-    font-size: 13px;
-  }
-
-  .permMenuNavItem.active::before,
-  .permMenuNavArrow {
-    display: none;
-  }
-
-  .permMenuNavCount {
-    font-size: 11px;
-    padding: 1px 6px;
-  }
-
-  .permDetailHeader {
-    align-items: flex-start;
-  }
-
-  .permMatrixHeaderLabel,
-  .permSubLabel {
-    min-width: 120px;
+  .permSearchBox input {
+    width: 100%;
   }
 }
 
 /* ── 다크모드: 변수만 교체 ── */
 
-[data-theme="dark"] .permissionBoard {
+[data-theme="dark"] .permissionBoard,
+[data-theme="dark"] .permScope {
+  --perm-solid: #2a9d78;
+  --perm-solid-hover: #31b389;
   --perm-accent: #57d3a1;
   --perm-accent-soft: rgba(87, 211, 161, 0.14);
   --perm-danger: #f26b6b;
@@ -1002,30 +817,11 @@
   --perm-warn: #e0a030;
   --perm-warn-soft: rgba(224, 160, 48, 0.12);
   --perm-warn-line: rgba(224, 160, 48, 0.3);
-  --perm-head-bg: #1a1d2a;
-  --perm-row-line: rgba(255, 255, 255, 0.06);
-  --perm-toggle-off: #3a3f52;
-  --perm-toggle-on: #2a9d78;
-  --perm-toggle-mixed: #3f7a67;
+  --perm-line-strong: #3a4054;
+  --perm-on-accent: #0f1117;
 }
 
-[data-theme="dark"] .permMenuNavItem:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-[data-theme="dark"] .permMenuNavItem.active {
-  background: #1e2130;
-}
-
-[data-theme="dark"] .permSubRow:hover {
-  background: #1e2130;
-}
-
-[data-theme="dark"] .permBulkMark {
-  border-color: #4a5166;
-}
-
-[data-theme="dark"] .permNavSkeletonRow {
+[data-theme="dark"] .permSkeletonRow {
   background: linear-gradient(90deg, var(--bg-card) 25%, #1e2130 37%, var(--bg-card) 63%);
   background-size: 400% 100%;
 }
@@ -1034,16 +830,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .permissionTab,
-  .permMenuNavItem,
-  .permSubRow,
-  .permToggle,
-  .permToggleKnob,
-  .permSubToggleIcon,
-  .permMenuNavArrow,
-  .permBulkBtn,
-  .permBulkMark,
+  .permMenuItem,
+  .permMenuBody,
+  .permChev,
+  .permCkBox,
   .permToast,
-  .permNavSkeletonRow {
+  .permSkeletonRow {
     transition: none;
     animation: none;
   }

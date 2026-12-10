@@ -1,0 +1,427 @@
+/* 인피 LOT관리 전용 스타일 (flot- 접두사)
+   - 표/읽기 그리드/스테퍼/안내문은 Inpi.css 의 fwo- / fsh- 클래스를 그대로 쓴다. */
+
+.flot-code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 목록 로딩 중 흐리게 */
+.flot-loading {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+/* ==========================================================================
+   모달 (상세 / 수동 등록 공용)
+   ========================================================================== */
+
+.flot-modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.45);
+  animation: flot-fade 0.15s ease;
+}
+
+.flot-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  max-height: calc(100vh - 48px);
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #e3e6ea);
+  border-radius: 16px;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.28);
+  outline: none;
+  overflow: hidden;
+  animation: flot-pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flot-modal.is-lg {
+  max-width: 960px;
+}
+
+.flot-modal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border, #e3e6ea);
+}
+
+.flot-modal__titles {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.flot-modal__titles h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-heading, #14181f);
+  overflow-wrap: anywhere;
+}
+
+.flot-modal__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.flot-modal__metaText {
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.flot-modal__close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--text-muted, #64748b);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.flot-modal__close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.flot-modal__close:hover:not(:disabled) {
+  color: var(--text-heading, #14181f);
+  background: var(--bg-subtle, #f1f5f9);
+}
+
+.flot-modal__close:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.flot-modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px;
+  overscroll-behavior: contain;
+}
+
+.flot-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border, #e3e6ea);
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.flot-modal__footInfo {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.flot-modal__footInfo b {
+  color: var(--text-heading, #14181f);
+}
+
+[data-theme="dark"] .flot-modalBackdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+@keyframes flot-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes flot-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flot-modalBackdrop,
+  .flot-modal {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .flot-modalBackdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .flot-modal,
+  .flot-modal.is-lg {
+    max-width: none;
+    max-height: 92vh;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .flot-modal__head,
+  .flot-modal__body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .flot-modal__foot {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .flot-modal__footInfo {
+    flex-basis: 100%;
+  }
+}
+
+/* ==========================================================================
+   수동 등록 폼
+   ========================================================================== */
+
+.flot-form {
+  display: grid;
+  gap: 20px;
+}
+
+.flot-form .fwo-info {
+  margin: 0;
+}
+
+.flot-form .fwo-fieldError {
+  margin: 0;
+}
+
+.flot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.flot-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.flot-field.is-wide {
+  grid-column: 1 / -1;
+}
+
+.flot-field > span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-body, #5b6472);
+}
+
+.flot-field em {
+  font-style: normal;
+  color: #c0293d;
+}
+
+.flot-field input,
+.flot-field select {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-heading, #14181f);
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-strong, #c7cdd5);
+  border-radius: 10px;
+  outline: none;
+}
+
+.flot-field input:focus-visible,
+.flot-field select:focus-visible,
+.flot-pack input:focus-visible {
+  border-color: #17875f;
+  box-shadow: 0 0 0 3px rgba(23, 135, 95, 0.18);
+}
+
+.flot-field select:disabled {
+  opacity: 0.6;
+}
+
+.flot-field small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted, #64748b);
+}
+
+[data-theme="dark"] .flot-field input,
+[data-theme="dark"] .flot-field select,
+[data-theme="dark"] .flot-pack input {
+  color-scheme: dark;
+  border-color: #334155;
+}
+
+/* 포장 목록 */
+.flot-packs {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border, #ebecee);
+  border-radius: 12px;
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.flot-packs__head {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.flot-packs__head span {
+  font-size: 12.5px;
+  color: var(--text-muted, #64748b);
+}
+
+.flot-packs__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flot-pack {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.flot-pack__seq {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.flot-pack input {
+  height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #14181f);
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-strong, #c7cdd5);
+  border-radius: 8px;
+  outline: none;
+}
+
+.flot-pack__unit {
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.flot-packs > .ghostButton {
+  justify-self: start;
+}
+
+.flot-submit {
+  height: 40px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #17875f;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.flot-submit:hover:not(:disabled) {
+  background: #126e4d;
+}
+
+.flot-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ==========================================================================
+   상세
+   ========================================================================== */
+
+.flot-detail {
+  display: grid;
+  gap: 24px;
+}
+
+.flot-detail .fshCancelBar,
+.flot-detail .fwo-lockNote {
+  margin: 0;
+}
+
+.flot-section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.flot-section h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+}
+
+.flot-section h3 small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 모달 안 표는 패널보다 행 높이를 낮춘다 */
+.flot-modal .fwo-table td {
+  height: 52px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+@media (max-width: 900px) {
+  .flot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .flot-grid {
+    grid-template-columns: 1fr;
+  }
+}
