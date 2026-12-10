@@ -1,161 +1,190 @@
 // hooks/usePermission.ts
-import { useState, useCallback, useMemo } from "react";
-import type { MenuResponse } from "@/api/Menu";
+import { useCallback, useMemo, useState } from "react";
+import type { MenuPermissionRequest, MenuResponse } from "@/api/Menu";
+
+/* ================================
+    메뉴 단위 권한 관리 훅 (권한 상수·타입·트리 유틸 포함)
+
+    [핵심 아이디어]
+    - 화면에서는 메뉴 체크 하나로 "접근 가능/불가"만 정한다.
+      접근 가능 = 메뉴 + 하위 모든 페이지의 조회·등록·수정·삭제·승인 전부 true
+    - API(MenuPermissionRequest[])는 메뉴ID별 권한을 받으므로,
+      저장할 때 대메뉴 값을 "메뉴 자신 + 모든 하위 메뉴"에 그대로 펼쳐서 보낸다.
+      → 백엔드/API 변경 없이 동작한다.
+    - 5개 권한을 항상 같이 켜고 끄므로 서버 규칙(조회 없이 등록·수정·삭제·승인 불가)도 자동으로 지켜진다.
+
+    [기존 데이터 호환]
+    - 예전에 하위 메뉴별로 다르게 저장된 값은 그대로 유지되고, 화면에는 mixed(일부)로 표시된다.
+    - 사용자가 해당 대메뉴를 건드리는 순간 하위 메뉴 전체가 같은 값으로 맞춰진다.
+================================ */
+
+/* ── 권한 상수 · 타입 ── */
 
 export const PERMISSIONS = [
-  { label: "조회", key: "read" },
-  { label: "등록", key: "create" },
-  { label: "수정", key: "update" },
-  { label: "삭제", key: "delete" },
-  { label: "승인", key: "approve" },
+    { label: "조회", key: "read" },
+    { label: "등록", key: "create" },
+    { label: "수정", key: "update" },
+    { label: "삭제", key: "delete" },
+    { label: "승인", key: "approve" },
 ] as const;
 
 export type PermKey = (typeof PERMISSIONS)[number]["key"];
 export type PermRecord = Record<PermKey, boolean>;
+export type PermState = Record<number, PermRecord>;
 export type CheckState = "checked" | "unchecked" | "mixed";
 
-const EMPTY_PERM: PermRecord = {
-  read: false,
-  create: false,
-  update: false,
-  delete: false,
-  approve: false,
+export const PERM_KEYS: readonly PermKey[] = PERMISSIONS.map((p) => p.key);
+
+const emptyPerm = (): PermRecord => ({
+    read: false,
+    create: false,
+    update: false,
+    delete: false,
+    approve: false,
+});
+
+/* ── 트리 유틸 ── */
+
+/** 트리 전체를 (자기 자신 포함) 평탄화 */
+export const flattenMenus = (list: MenuResponse[]): MenuResponse[] =>
+    list.flatMap((menu) => [menu, ...(menu.children?.length ? flattenMenus(menu.children) : [])]);
+
+/** 대메뉴 자신 + 모든 하위 메뉴 ID */
+export const collectSubtreeIds = (menu: MenuResponse): number[] => flattenMenus([menu]).map((m) => m.menuId);
+
+/** 메뉴 트리 + 저장된 권한 목록 → 메뉴ID별 권한 상태 (저장값이 없으면 전부 false) */
+export const buildPermState = (menus: MenuResponse[], saved: MenuPermissionRequest[] = []): PermState => {
+    const savedById = new Map(saved.map((p) => [p.menuId, p]));
+    const result: PermState = {};
+    flattenMenus(menus).forEach((menu) => {
+        const found = savedById.get(menu.menuId);
+        const record = emptyPerm();
+        PERM_KEYS.forEach((key) => {
+            record[key] = found?.[key] ?? false;
+        });
+        result[menu.menuId] = record;
+    });
+    return result;
 };
 
+/* ── 훅 ── */
+
 export function usePermission(menus: MenuResponse[]) {
-  const [permState, setPermState] = useState<Record<number, PermRecord>>({});
-  const [originalPermState, setOriginalPermState] = useState<Record<number, PermRecord>>({});
+    const [permState, setPermState] = useState<PermState>({});
+    // 마지막으로 불러온/저장한 상태 (변경 여부 비교 기준)
+    const [basePerm, setBasePerm] = useState<PermState>({});
 
-  // 1. 초기 데이터 설정 (수정 모드 진입 시 또는 생성 모드 초기화 시)
-  const initializePerms = useCallback((initialData?: Record<number, PermRecord>) => {
-    if (initialData) {
-      setPermState(JSON.parse(JSON.stringify(initialData)));
-      setOriginalPermState(JSON.parse(JSON.stringify(initialData)));
-    } else {
-      const emptyState: Record<number, PermRecord> = {};
-      const flattenMenus = (list: MenuResponse[]): MenuResponse[] =>
-        list.reduce<MenuResponse[]>((acc, menu) => {
-          acc.push(menu);
-          if (menu.children) acc.push(...flattenMenus(menu.children));
-          return acc;
-        }, []);
+    // 대메뉴ID → (자신 + 하위 전체) 메뉴ID 목록
+    const subtreeIdsByTop = useMemo(
+        () => new Map(menus.map((top) => [top.menuId, collectSubtreeIds(top)])),
+        [menus]
+    );
 
-      flattenMenus(menus).forEach((menu) => {
-        emptyState[menu.menuId] = { ...EMPTY_PERM };
-      });
-      setPermState(emptyState);
-      setOriginalPermState(emptyState);
-    }
-  }, [menus]);
+    /** 상태 초기화 (인자 없으면 비움) */
+    const initializePerms = useCallback((next: PermState = {}) => {
+        setPermState(next);
+        setBasePerm(next);
+    }, []);
 
-  // 2. 트리 유틸
-  const findMenuNode = (list: MenuResponse[], id: number): MenuResponse | null => {
-    for (const m of list) {
-      if (m.menuId === id) return m;
-      if (m.children && m.children.length > 0) {
-        const found = findMenuNode(m.children, id);
-        if (found) return found;
-      }
-    }
-    return null;
-  };
+    /** 여러 대메뉴 × 여러 권한 키의 켜짐 상태 (checked / mixed / unchecked) */
+    const getBulkState = useCallback(
+        (topIds: number[], keys: readonly PermKey[]): CheckState => {
+            let total = 0;
+            let on = 0;
+            topIds.forEach((topId) => {
+                (subtreeIdsByTop.get(topId) ?? []).forEach((id) => {
+                    keys.forEach((key) => {
+                        total += 1;
+                        if (permState[id]?.[key]) on += 1;
+                    });
+                });
+            });
+            if (total === 0 || on === 0) return "unchecked";
+            return on === total ? "checked" : "mixed";
+        },
+        [subtreeIdsByTop, permState]
+    );
 
-  const getAllDescendantIds = (menu: MenuResponse): number[] => {
-    let ids: number[] = [menu.menuId];
-    if (menu.children) {
-      for (const child of menu.children) {
-        ids.push(...getAllDescendantIds(child));
-      }
-    }
-    return ids;
-  };
+    /** 대메뉴 한 칸(권한 키 하나)의 상태 */
+    const getTopState = useCallback(
+        (topId: number, key: PermKey): CheckState => getBulkState([topId], [key]),
+        [getBulkState]
+    );
 
-  const getCheckState = useCallback(
-    (menu: MenuResponse, permKey: PermKey): CheckState => {
-      const ids = getAllDescendantIds(menu);
-      if (ids.length === 0) return "unchecked";
-      const checkedCount = ids.filter((id) => permState[id]?.[permKey]).length;
-      if (checkedCount === 0) return "unchecked";
-      if (checkedCount === ids.length) return "checked";
-      return "mixed";
-    },
-    [permState]
-  );
+    /** 대메뉴들 × 권한 키들을 value로 맞춤 (하위 메뉴까지 전부) */
+    const setTopPerms = useCallback(
+        (topIds: number[], keys: readonly PermKey[], value: boolean) => {
+            setPermState((prev) => {
+                const next = { ...prev };
+                topIds.forEach((topId) => {
+                    (subtreeIdsByTop.get(topId) ?? []).forEach((id) => {
+                        const record = { ...(next[id] ?? emptyPerm()) };
+                        keys.forEach((key) => {
+                            record[key] = value;
+                        });
+                        next[id] = record;
+                    });
+                });
+                return next;
+            });
+        },
+        [subtreeIdsByTop]
+    );
 
-  // 3. 토글 핸들러 (불변성 보완: 기존 객체 전체 Deep-clone 수준의 갱신 혹은 안전한 매핑)
-  const handleToggle = (menuId: number, permKey: PermKey) => {
-    const targetMenu = findMenuNode(menus, menuId);
-    if (!targetMenu) return;
+    /** 대메뉴 접근 상태: checked(전부 부여) / mixed(일부만 부여, 예전 데이터) / unchecked */
+    const getTopAccess = useCallback((topId: number): CheckState => getBulkState([topId], PERM_KEYS), [getBulkState]);
 
-    const descendantIds = getAllDescendantIds(targetMenu);
-    const currentValue = permState[menuId]?.[permKey] ?? false;
-    const newValue = !currentValue;
-    const targetIdsSet = new Set(descendantIds);
+    /** 대메뉴 접근 켜기/끄기 (하위 페이지 5개 권한 전부) */
+    const setTopAccess = useCallback(
+        (topIds: number[], value: boolean) => setTopPerms(topIds, PERM_KEYS, value),
+        [setTopPerms]
+    );
 
-    setPermState((prev) => {
-      const next: Record<number, PermRecord> = {};
-      
-      // 모든 키를 순회하며 완전히 새로운 객체로 복사하여 참조 끊기
-      const allIds = new Set([...Object.keys(prev).map(Number), ...descendantIds]);
-      allIds.forEach((id) => {
-        if (targetIdsSet.has(id)) {
-          // 서버 규칙(조회 없이 등록·수정·삭제·승인 불가)에 맞춰 조회와 연동:
-          // 조회를 끄면 나머지도 끄고, 나머지를 켜면 조회도 켠다
-          if (permKey === "read" && !newValue) {
-            next[id] = { ...EMPTY_PERM };
-          } else {
-            next[id] = {
-              ...(prev[id] || EMPTY_PERM),
-              [permKey]: newValue,
-              ...(permKey !== "read" && newValue ? { read: true } : {}),
-            };
-          }
-        } else {
-          next[id] = { ...(prev[id] || EMPTY_PERM) };
-        }
-      });
+    /** 대메뉴가 마지막 저장 상태와 달라졌는지 */
+    const isTopDirty = useCallback(
+        (topId: number) =>
+            (subtreeIdsByTop.get(topId) ?? []).some((id) =>
+                PERM_KEYS.some((key) => !!permState[id]?.[key] !== !!basePerm[id]?.[key])
+            ),
+        [subtreeIdsByTop, permState, basePerm]
+    );
 
-      return next;
-    });
-  };
+    const dirtyTopCount = useMemo(() => menus.filter((top) => isTopDirty(top.menuId)).length, [menus, isTopDirty]);
 
-  // 4. 변경사항 체크 (개별 버튼/권한 단위로 카운트)
-  const dirtyMenuCount = useMemo(() => {
-    let count = 0;
-    const ids = new Set([...Object.keys(permState), ...Object.keys(originalPermState)]);
-    ids.forEach((idStr) => {
-      const id = Number(idStr);
-      const a = permState[id] || EMPTY_PERM;
-      const b = originalPermState[id] || EMPTY_PERM;
-      
-      // 행 안의 각 권한(조회, 등록, 수정, 삭제, 승인)을 각각 비교하여 다르면 개수 증가
-      PERMISSIONS.forEach((p) => {
-        if (a[p.key] !== b[p.key]) {
-          count += 1;
-        }
-      });
-    });
-    return count;
-  }, [permState, originalPermState]);
+    const resetPerms = useCallback(() => setPermState(basePerm), [basePerm]);
+    const commitPerms = useCallback(() => setBasePerm(permState), [permState]);
 
-  const isDirty = dirtyMenuCount > 0;
+    /** API 전송용: 트리의 모든 메뉴ID를 빠짐없이 포함 */
+    const toPayload = useCallback(
+        (): MenuPermissionRequest[] =>
+            flattenMenus(menus).map((menu) => {
+                const perm = permState[menu.menuId] ?? emptyPerm();
+                return {
+                    menuId: menu.menuId,
+                    read: !!perm.read,
+                    create: !!perm.create,
+                    update: !!perm.update,
+                    delete: !!perm.delete,
+                    approve: !!perm.approve,
+                };
+            }),
+        [menus, permState]
+    );
 
-  const resetPerms = () => {
-    setPermState(JSON.parse(JSON.stringify(originalPermState)));
-  };
-
-  const commitPerms = () => {
-    setOriginalPermState(JSON.parse(JSON.stringify(permState)));
-  };
-
-  return {
-    permState,
-    initializePerms,
-    getCheckState,
-    handleToggle,
-    dirtyMenuCount,
-    isDirty,
-    resetPerms,
-    commitPerms,
-  };
+    return {
+        permState,
+        basePerm,
+        initializePerms,
+        getTopState,
+        getBulkState,
+        setTopPerms,
+        getTopAccess,
+        setTopAccess,
+        isTopDirty,
+        dirtyTopCount,
+        isDirty: dirtyTopCount > 0,
+        resetPerms,
+        commitPerms,
+        toPayload,
+    };
 }
