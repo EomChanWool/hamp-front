@@ -178,7 +178,7 @@ export function SeedOutboundManageDetailPage() {
   /** 목록 페이지로 이동 (검색조건 유지) */
   const goToList = useCallback(() => {
     const queryString = searchParams.toString();
-    navigate(`/io/seed-outbound-manage${queryString ? `?${queryString}` : ""}`);
+    navigate(`/io-seed/outbound-manage${queryString ? `?${queryString}` : ""}`);
   }, [navigate, searchParams]);
 
   // ------------------------------------------

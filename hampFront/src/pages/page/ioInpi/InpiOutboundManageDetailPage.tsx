@@ -38,7 +38,7 @@ import "@/pages/page/inpiSales/InpiSales.css";
 import "@/pages/page/inpi/Inpi.css";
 import "@/pages/page/ioInpi/InpiOutbound.css";
 
-const LIST_PATH = "/io/inpi-outbound-manage";
+const LIST_PATH = "/io-inpi/outbound-manage";
 /** 현장 검수 중일 때 상세 화면 자동 새로고침 간격 */
 const CHECKING_POLL_MS = 15000;
 

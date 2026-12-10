@@ -25,7 +25,7 @@ import "@/pages/page/inpi/Inpi.css";
 import "@/pages/page/ioInpi/InpiOutbound.css";
 import { CubeIcon, Square3Stack3DIcon } from "@heroicons/react/24/outline";
 
-const LIST_PATH = "/io/inpi-outbound-manage";
+const LIST_PATH = "/io-inpi/outbound-manage";
 /** 완료된 작업지시를 한 번에 가져올 개수 (출고 가능한 수주 후보) */
 const ORDER_FETCH_SIZE = 500;
 // 필수: 수주 · 출고 예정일 · 포장
