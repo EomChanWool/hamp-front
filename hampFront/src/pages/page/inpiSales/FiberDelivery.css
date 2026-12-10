@@ -569,6 +569,10 @@
   height: 100%;
 }
 
+.fdRank__bar i.isReal {
+  background: var(--fd-real);
+}
+
 .fdRank__bar i.isPlan {
   background: var(--fd-hatch), var(--fd-plan-base);
 }
@@ -596,6 +600,11 @@
 
 .fdRank__num small.isOver {
   color: var(--fd-over);
+}
+
+/* 거래처별 수익: 이름 · 금액(실현/예정 내역) 칸이 길어서 넓힘 */
+.fdRank--partner .fdRank__row {
+  grid-template-columns: 140px minmax(0, 1fr) 260px;
 }
 
 /* 단계 행: 누르면 해당 수주 펼침 (details) */
@@ -1094,6 +1103,15 @@ fieldset.fdEditBox:disabled {
   }
 
   .fdRank__num small.isOver {
+    display: none;
+  }
+
+  /* 좁은 화면에서는 실현/예정 내역을 숨기고 합계만 */
+  .fdRank--partner .fdRank__row {
+    grid-template-columns: 88px minmax(0, 1fr) 96px;
+  }
+
+  .fdRank--partner .fdRank__num small {
     display: none;
   }
 

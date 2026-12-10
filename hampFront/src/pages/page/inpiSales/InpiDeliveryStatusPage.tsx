@@ -23,6 +23,7 @@ import {
   FiberDeliveryApi,
   type FiberDeliveryRevenueMonthly,
   type FiberDeliveryRevenueOrder,
+  type FiberDeliveryRevenuePartner,
   type FiberDeliveryRevenueResponse,
 } from '@/api/sales/FiberDelivery';
 import { formatDaysToDue, formatMan, formatWon, STAGE_LABEL } from './fiberDeliveryShared';
@@ -37,12 +38,26 @@ const PERIOD_TABS: { months: number; label: string }[] = [
 
 const AXIS_TICK = { fill: 'var(--text-muted, #64748b)', fontSize: 12 };
 const ORDER_LIST_LIMIT = 8;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** 남은 예정(진행 중) 단계인지 - 실현 건은 이 단계가 아님 */
-const isOpenStage = (stage?: string | null) => !!stage && stage in STAGE_LABEL;
+/** 'yyyy-MM-dd' → UTC 기준 epoch(ms). 시간대 영향 없이 날짜 차이만 계산하기 위함 */
+const toUtcDay = (ymd: string) => {
+  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+};
+
+/** 기준일(오늘)부터 납기까지 남은 일수 (지났으면 음수, 납기 없으면 null) */
+const calcDaysToDue = (dueDate: string | null | undefined, today: string): number | null =>
+  dueDate ? Math.round((toUtcDay(dueDate) - toUtcDay(today)) / DAY_MS) : null;
+
+/** 남은 예정(진행 중) 수주인지 */
+const isRemaining = (o: FiberDeliveryRevenueOrder) =>
+  o.kind ? o.kind === 'REMAINING' : !!o.stage && o.stage in STAGE_LABEL;
 
 type StageRow = FiberDeliveryRevenueResponse['remainingByStage'][number] & { label: string };
-type PartnerRow = FiberDeliveryRevenueResponse['byPartner'][number] & { onTime: number };
+type OpenOrderRow = FiberDeliveryRevenueOrder & { daysToDue: number | null };
+
+const isOverdue = (o: OpenOrderRow) => o.daysToDue !== null && o.daysToDue < 0;
 
 /* ══════════════════════════════════════════
    KPI 카드 (기존 그대로)
@@ -134,42 +149,29 @@ function CompositionBar({ data }: { data: FiberDeliveryRevenueResponse }) {
 }
 
 /* ══════════════════════════════════════════
-   월별 툴팁
+   월별 툴팁 (월별 실현 수익)
 ══════════════════════════════════════════ */
 function MonthlyTooltip({ active, payload }: any) {
   if (!active || !payload?.length) return null;
   const m: FiberDeliveryRevenueMonthly = payload[0].payload;
   return (
     <div className="fdTooltip">
-      <b>{m.month.replace('-', '년 ')}월 수주</b>
-      <div className="fdTooltip__row">
-        <span>
-          <i className="fdSw fdSw--ordered" />
-          수주 금액
-        </span>
-        <b>
-          {formatWon(m.orderedAmount)}원 · {m.orderedCount}건
-        </b>
-      </div>
+      <b>{m.month.replace('-', '년 ')}월 실현</b>
       <div className="fdTooltip__row">
         <span>
           <i className="fdSw fdSw--real" />
-          완료 금액
+          실현 수익
         </span>
-        <b>
-          {formatWon(m.completedAmount)}원 · {m.completedCount}건
-        </b>
+        <b>{formatWon(m.amount)}원</b>
       </div>
       <div className="fdTooltip__row">
-        <span>완료율</span>
-        <b>{m.completionRate === null || m.completionRate === undefined ? '-' : `${Math.round(m.completionRate)}%`}</b>
+        <span>납품완료</span>
+        <b>{m.count}건</b>
       </div>
-      {(m.forcedCount > 0 || m.cancelledCount > 0) && (
+      {m.forcedCount > 0 && (
         <div className="fdTooltip__row">
-          <span>강제 마감 · 취소</span>
-          <span>
-            {m.forcedCount}건 · {m.cancelledCount}건
-          </span>
+          <span>그중 강제 마감</span>
+          <span>{m.forcedCount}건</span>
         </div>
       )}
     </div>
@@ -179,7 +181,7 @@ function MonthlyTooltip({ active, payload }: any) {
 /* ══════════════════════════════════════════
    남은 예정 수익 : 단계별 얇은 막대 리스트 (단계를 누르면 수주·납기 펼침)
 ══════════════════════════════════════════ */
-function StageList({ stages, orders }: { stages: StageRow[]; orders: FiberDeliveryRevenueOrder[] }) {
+function StageList({ stages, orders }: { stages: StageRow[]; orders: OpenOrderRow[] }) {
   const max = Math.max(...stages.map((s) => s.amount), 1);
   if (!stages.length) return <div className="fdEmpty">남은 예정 수익이 없습니다.</div>;
 
@@ -207,9 +209,7 @@ function StageList({ stages, orders }: { stages: StageRow[]; orders: FiberDelive
                     <li key={o.orderCode}>
                       <span className="fdCode">{o.orderCode}</span>
                       <span>{o.bpNm}</span>
-                      <span className={o.daysToDue !== null && o.daysToDue < 0 ? 'fdOverText' : ''}>
-                        {formatDaysToDue(o.daysToDue)}
-                      </span>
+                      <span className={isOverdue(o) ? 'fdOverText' : ''}>{formatDaysToDue(o.daysToDue)}</span>
                     </li>
                   ))}
                   {list.length > shown.length && <li className="isMore">외 {list.length - shown.length}건</li>}
@@ -224,33 +224,39 @@ function StageList({ stages, orders }: { stages: StageRow[]; orders: FiberDelive
 }
 
 /* ══════════════════════════════════════════
-   거래처별 진행 수주 : 얇은 누적 막대 리스트 (납기 안 지남 사선 + 납기 지남 빨강)
+   거래처별 수익 : 얇은 누적 막대 리스트 (실현 실선 + 남은 예정 사선)
 ══════════════════════════════════════════ */
-function PartnerList({ partners }: { partners: PartnerRow[] }) {
-  const max = Math.max(...partners.map((p) => p.openCount ?? 0), 1);
+function PartnerList({ partners }: { partners: FiberDeliveryRevenuePartner[] }) {
+  const max = Math.max(...partners.map((p) => (p.realized ?? 0) + (p.remaining ?? 0)), 1);
   return (
-    <ul className="fdRank">
-      {partners.map((p) => (
-        <li key={p.bpCode ?? p.bpNm}>
-          <div className="fdRank__row">
-            <span className="fdRank__name" title={p.bpNm}>
-              {p.bpNm}
-            </span>
-            <span
-              className="fdRank__bar"
-              role="img"
-              aria-label={`${p.bpNm} 진행 중 ${p.openCount}건 중 납기 지남 ${p.overdueCount}건`}
-            >
-              <i className="isPlan" style={{ width: `${(p.onTime / max) * 100}%` }} />
-              <i className="isOver" style={{ width: `${((p.overdueCount ?? 0) / max) * 100}%` }} />
-            </span>
-            <span className="fdRank__num">
-              {p.openCount}건
-              {(p.overdueCount ?? 0) > 0 && <small className="isOver">납기 지남 {p.overdueCount}건</small>}
-            </span>
-          </div>
-        </li>
-      ))}
+    <ul className="fdRank fdRank--partner">
+      {partners.map((p) => {
+        const real = p.realized ?? 0;
+        const plan = p.remaining ?? 0;
+        return (
+          <li key={p.bpCode ?? p.bpNm}>
+            <div className="fdRank__row">
+              <span className="fdRank__name" title={p.bpNm}>
+                {p.bpNm}
+              </span>
+              <span
+                className="fdRank__bar"
+                role="img"
+                aria-label={`${p.bpNm} 실현 ${formatWon(real)}원, 남은 예정 ${formatWon(plan)}원`}
+              >
+                <i className="isReal" style={{ width: `${(real / max) * 100}%` }} />
+                <i className="isPlan" style={{ width: `${(plan / max) * 100}%` }} />
+              </span>
+              <span className="fdRank__num">
+                {formatMan(real + plan)}
+                <small>
+                  실현 {formatMan(real)} · 예정 {formatMan(plan)}
+                </small>
+              </span>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -326,17 +332,17 @@ export function InpiDeliveryStatusPage() {
     () => (data?.remainingByStage ?? []).map((s) => ({ ...s, label: STAGE_LABEL[s.stage] ?? s.stage })),
     [data],
   );
-  const partnerData: PartnerRow[] = useMemo(
-    () =>
-      (data?.byPartner ?? []).map((p) => ({
-        ...p,
-        onTime: Math.max((p.openCount ?? 0) - (p.overdueCount ?? 0), 0),
-      })),
-    [data],
-  );
-  // 진행 중 수주 (서버가 납기 순으로 줌)
-  const openOrders = useMemo(() => (data?.orders ?? []).filter((o) => isOpenStage(o.stage)), [data]);
-  const overdueTotal = useMemo(() => openOrders.filter((o) => (o.daysToDue ?? 0) < 0).length, [openOrders]);
+  const partnerData = useMemo(() => data?.byPartner ?? [], [data]);
+
+  // 진행 중(남은 예정) 수주 - 서버가 납기 순으로 줌, 남은 일수는 집계 종료일(오늘) 기준으로 계산
+  const openOrders: OpenOrderRow[] = useMemo(() => {
+    if (!data) return [];
+    const today = data.to;
+    return (data.orders ?? [])
+      .filter(isRemaining)
+      .map((o) => ({ ...o, daysToDue: calcDaysToDue(o.dueDate, today) }));
+  }, [data]);
+  const overdueTotal = useMemo(() => openOrders.filter(isOverdue).length, [openOrders]);
 
   const thisMonthNum = data?.to ? Number(data.to.slice(5, 7)) : new Date().getMonth() + 1;
 
@@ -429,17 +435,16 @@ export function InpiDeliveryStatusPage() {
       </Panel>
 
       <div className="fdChartGrid">
-        <Panel title="월별 수주 · 완료">
+        <Panel title="월별 실현 수익">
           <div className="fdPanelHead fdPanelHead--top">
-            <span className="fdPanelDesc">수주월 기준 · 막대 위 숫자는 완료율 · 취소 제외</span>
+            <span className="fdPanelDesc">납품 확인 월 기준 · 막대 위 숫자는 납품완료 건수</span>
             <div className="fdLegend" aria-hidden>
-              <span><i className="fdSw fdSw--ordered" />수주 금액</span>
-              <span><i className="fdSw fdSw--real" />완료 금액</span>
+              <span><i className="fdSw fdSw--real" />실현 수익</span>
             </div>
           </div>
           <div className="fdChartBox">
             <ResponsiveContainer width="100%" height={320}>
-              <BarChart data={monthlyData} margin={{ top: 24, right: 8, left: 0, bottom: 0 }} barGap={2}>
+              <BarChart data={monthlyData} margin={{ top: 24, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke="var(--fd-grid)" />
                 <XAxis
                   dataKey="label"
@@ -455,26 +460,25 @@ export function InpiDeliveryStatusPage() {
                   tickFormatter={(v: number) => formatMan(v)}
                 />
                 <Tooltip cursor={{ fill: 'var(--fd-cursor)' }} content={<MonthlyTooltip />} />
-                <Bar dataKey="orderedAmount" fill="var(--fd-ordered)" radius={[4, 4, 0, 0]} maxBarSize={28}>
+                <Bar dataKey="amount" fill="var(--fd-real)" radius={[4, 4, 0, 0]} maxBarSize={36}>
                   <LabelList
-                    dataKey="completionRate"
+                    dataKey="count"
                     content={(props: any) => {
                       const { x, y, width, value } = props;
-                      if (value === null || value === undefined) return null;
+                      if (!value) return null;
                       return (
                         <text
-                          x={Number(x) + Number(width)}
+                          x={Number(x) + Number(width) / 2}
                           y={Number(y) - 8}
                           textAnchor="middle"
                           className="fdDataLabel"
                         >
-                          {Math.round(Number(value))}%
+                          {Number(value)}건
                         </text>
                       );
                     }}
                   />
                 </Bar>
-                <Bar dataKey="completedAmount" fill="var(--fd-real)" radius={[4, 4, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -482,23 +486,23 @@ export function InpiDeliveryStatusPage() {
 
         <Panel title="남은 예정 수익">
           <span className="fdPanelDesc fdPanelDesc--top">진행 단계별 · 단계를 누르면 그 단계의 수주와 납기가 펼쳐집니다</span>
-          <StageList stages={stageData} orders={data.orders ?? []} />
+          <StageList stages={stageData} orders={openOrders} />
           <p className="fdChartNote">
             작업지시 상태로 나눕니다 · 납품 대기 = 작업 완료(출고 · 납품 확인 남음), 생산 중 = 작업 중, 접수 = 작업 시작 전(입고 대기 포함)
           </p>
         </Panel>
       </div>
 
-      <Panel title="거래처별 진행 수주">
+      <Panel title="거래처별 수익">
         <div className="fdPanelHead fdPanelHead--top">
-          <span className="fdPanelDesc">진행 중 수주 수 · 그중 납기 지난 수</span>
+          <span className="fdPanelDesc">실현 + 남은 예정 합계 큰 순</span>
           <div className="fdLegend" aria-hidden>
-            <span><i className="fdSw fdSw--plan" />납기 안 지남</span>
-            <span><i className="fdSw fdSw--over" />납기 지남</span>
+            <span><i className="fdSw fdSw--real" />실현</span>
+            <span><i className="fdSw fdSw--plan" />남은 예정</span>
           </div>
         </div>
         {partnerData.length === 0 ? (
-          <div className="fdEmpty">진행 중인 수주가 없습니다.</div>
+          <div className="fdEmpty">집계할 거래처가 없습니다.</div>
         ) : (
           <PartnerList partners={partnerData} />
         )}
@@ -514,9 +518,9 @@ export function InpiDeliveryStatusPage() {
               <tr>
                 <th scope="col">수주번호</th>
                 <th scope="col">거래처</th>
-                <th scope="col">수주일</th>
                 <th scope="col">납기</th>
                 <th scope="col">단계</th>
+                <th scope="col" className="isNum">가공비</th>
                 <th scope="col" className="isNum">남은 일수</th>
               </tr>
             </thead>
@@ -526,10 +530,10 @@ export function InpiDeliveryStatusPage() {
                   <tr key={o.orderCode}>
                     <td><span className="fdCode">{o.orderCode}</span></td>
                     <td>{o.bpNm}</td>
-                    <td className="fdNum">{o.orderDate}</td>
                     <td className="fdNum">{o.dueDate ?? '-'}</td>
-                    <td>{STAGE_LABEL[o.stage] ?? o.stage}</td>
-                    <td className={`isNum${o.daysToDue !== null && o.daysToDue < 0 ? ' fdOverText' : ''}`}>
+                    <td>{o.stage ? STAGE_LABEL[o.stage] ?? o.stage : '-'}</td>
+                    <td className="isNum">{formatWon(o.processingFee ?? 0)}원</td>
+                    <td className={`isNum${isOverdue(o) ? ' fdOverText' : ''}`}>
                       {formatDaysToDue(o.daysToDue)}
                     </td>
                   </tr>
