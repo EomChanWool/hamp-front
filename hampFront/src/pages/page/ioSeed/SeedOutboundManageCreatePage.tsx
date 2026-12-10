@@ -441,7 +441,7 @@ export function SeedOutboundManageCreatePage() {
         try {
             await ShipmentOrderApi.create(payload);
             alert("출고지시서가 성공적으로 등록되었습니다.");
-            navigate("/io/seed-outbound-manage");
+            navigate("/io-seed/outbound-manage");
         } catch (error) {
             console.error("출고지시서 등록 실패:", error);
             const errorMessage = axios.isAxiosError(error) ? error.response?.data?.message : null;

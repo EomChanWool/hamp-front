@@ -238,7 +238,7 @@ export function SeedOutboundManagePage() {
   const handleRowClick = (row: ShipmentOrderListResponse) => {
     const queryString = searchParams.toString();
     navigate(
-      `/io/seed-outbound-manage/${encodeURIComponent(row.shipId)}${queryString ? `?${queryString}` : ""
+      `/io-seed/outbound-manage/${encodeURIComponent(row.shipId)}${queryString ? `?${queryString}` : ""
       }`
     );
   };
@@ -247,7 +247,7 @@ export function SeedOutboundManagePage() {
   const handleCreate = () => {
     const queryString = searchParams.toString();
     navigate(
-      `/io/seed-outbound-manage/create${queryString ? `?${queryString}` : ""
+      `/io-seed/outbound-manage/create${queryString ? `?${queryString}` : ""
       }`
     );
   };

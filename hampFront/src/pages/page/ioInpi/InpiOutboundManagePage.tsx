@@ -27,7 +27,7 @@ import '@/pages/page/inpi/Inpi.css'
 import '@/pages/page/ioInpi/InpiOutbound.css'
 import '@/App.css'
 
-const LIST_PATH = '/io/inpi-outbound-manage'
+const LIST_PATH = '/io-inpi/outbound-manage'
 const PAGE_SIZE = 10
 /** 출고 확인 대기 패널은 한 번에 이만큼만 (현장 검수 완료 건은 많지 않음) */
 const SCANNED_SIZE = 100

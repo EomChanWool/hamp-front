@@ -74,7 +74,7 @@ import { SeedReportReturnManageCreatePage } from '@pages/page/seed/SeedReportRet
 import { SeedReportReturnManageDetailPage } from '@pages/page/seed/SeedReportReturnManageDetailPage'
 import { SeedInventoryManagePage } from '@pages/page/seed/SeedInventoryManagePage'
 
-//출고관리
+// 씨드 입출고관리 (/io-seed) · 인피 입출고관리 (/io-inpi)
 import { SeedInboundManagePage } from '@pages/page/ioSeed/SeedInboundManagePage'
 import { SeedOutboundManagePage } from '@pages/page/ioSeed/SeedOutboundManagePage'
 import { SeedOutboundManageCreatePage } from '@/pages/page/ioSeed/SeedOutboundManageCreatePage'
@@ -315,6 +315,17 @@ export const menuRoutes: MenuRouteGroup[] = [
     ],
   },
   {
+    title: '씨드 입출고관리',
+    icon: ArrowsRightLeftIcon,
+    path: '/io-seed',
+    items: [
+      { path: 'inbound-manage', name: '씨드입고관리', element: <SeedInboundManagePage /> },
+      { path: 'outbound-manage', name: '씨드출고관리', element: <SeedOutboundManagePage /> },
+      { path: 'outbound-manage/create', name: '출고지시서 등록', element: <SeedOutboundManageCreatePage />, hidden: true },
+      { path: 'outbound-manage/:shipId', name: '출고지시서 상세', element: <SeedOutboundManageDetailPage />, hidden: true },
+    ],
+  },
+  {
     title: '인피영업관리',
     icon: BriefcaseIcon,
     path: '/inpi-sales',
@@ -364,18 +375,14 @@ export const menuRoutes: MenuRouteGroup[] = [
     ],
   },
   {
-    title: '입출고관리',
+    title: '인피 입출고관리',
     icon: ArrowsRightLeftIcon,
-    path: '/io',
+    path: '/io-inpi',
     items: [
-      { path: 'seed-inbound-manage', name: '씨드입고관리', element: <SeedInboundManagePage /> },
-      { path: 'seed-outbound-manage', name: '씨드출고관리', element: <SeedOutboundManagePage /> },
-      { path: 'seed-outbound-manage/create', name: '출고지시서 등록', element: <SeedOutboundManageCreatePage />, hidden: true },
-      { path: 'seed-outbound-manage/:shipId', name: '출고지시서 상세', element: <SeedOutboundManageDetailPage />, hidden: true },
-      { path: 'inpi-inbound-manage', name: '인피입고관리', element: <InpiInboundManagePage /> },
-      { path: 'inpi-outbound-manage', name: '인피출고관리', element: <InpiOutboundManagePage /> },
-      { path: 'inpi-outbound-manage/create', name: '출고지시서 등록', element: <InpiOutboundManageCreatePage />, hidden: true },
-      { path: 'inpi-outbound-manage/:shipId', name: '출고지시서 상세', element: <InpiOutboundManageDetailPage />, hidden: true },
+      { path: 'inbound-manage', name: '인피입고관리', element: <InpiInboundManagePage /> },
+      { path: 'outbound-manage', name: '인피출고관리', element: <InpiOutboundManagePage /> },
+      { path: 'outbound-manage/create', name: '출고지시서 등록', element: <InpiOutboundManageCreatePage />, hidden: true },
+      { path: 'outbound-manage/:shipId', name: '출고지시서 상세', element: <InpiOutboundManageDetailPage />, hidden: true },
     ],
   },
 ]
