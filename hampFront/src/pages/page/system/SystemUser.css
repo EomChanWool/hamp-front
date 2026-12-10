@@ -246,51 +246,6 @@
   color: var(--text-muted);
 }
 
-.authCardActions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.authCardCount {
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-body);
-  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
-  border-radius: 999px;
-}
-
-.authCardToggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 10px 0 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-body);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  transition: background 0.15s ease;
-}
-
-.authCardToggle:hover {
-  background: var(--bg-subtle);
-}
-
-.authCardToggle svg {
-  width: 16px;
-  height: 16px;
-  transition: transform 0.18s ease;
-}
-
-.authCardToggle[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
-
 .authCardBody {
   padding: 18px;
 }
@@ -388,77 +343,6 @@
   color: var(--text-body);
   background: color-mix(in srgb, var(--text-muted) 10%, var(--bg-card));
   border-radius: 999px;
-}
-
-/* 상세: 권한 매트릭스 (div grid — 전역 table/th/td 규칙의 영향을 받지 않도록) */
-.permMatrix {
-  --perm-col: 56px;
-  max-height: 420px;
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.permRow {
-  display: grid;
-  grid-template-columns: minmax(160px, 1fr) repeat(5, var(--perm-col));
-  align-items: center;
-  min-width: 460px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-top: 1px solid var(--border);
-}
-
-.permRow:first-child {
-  border-top: 0;
-}
-
-.permRow--head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  min-height: 36px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: var(--bg-subtle);
-}
-
-.permRow--group {
-  grid-template-columns: 1fr;
-  min-height: 34px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-heading);
-  background: color-mix(in srgb, var(--text-muted) 8%, var(--bg-card));
-}
-
-.permRow:not(.permRow--head):not(.permRow--group):hover {
-  background: var(--bg-subtle);
-}
-
-.permName {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--text-body);
-}
-
-.permCell {
-  display: flex;
-  justify-content: center;
-}
-
-.permMark {
-  width: 16px;
-  height: 16px;
-  color: color-mix(in srgb, var(--text-muted) 45%, transparent);
-}
-
-.permMark--on {
-  color: var(--dl-accent, var(--perm-solid));
 }
 
 /* ================================

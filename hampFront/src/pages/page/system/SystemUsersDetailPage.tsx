@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import { ChevronDownIcon, CheckIcon, MinusIcon } from "@heroicons/react/16/solid";
+import { CheckIcon } from "@heroicons/react/16/solid";
 import { Badge } from "@components/common/Badge";
 import { formatDateTime, isValidPhone } from "@/utils/common";
 import type { UserDetailResponse, UserUpdateRequest } from "@/api/User";
@@ -12,17 +12,6 @@ import { UserApi } from "@/api/User";
 import { AuthGroupApi } from "@/api/auth/Auth";
 import { DetailLayout, type DetailSection } from "@/pages/layout/DetailLayout";
 import "./SystemUser.css";
-
-const PERMISSION_FIELDS: {
-  key: "create" | "read" | "update" | "delete" | "approve";
-  label: string;
-}[] = [
-  { key: "read", label: "조회" },
-  { key: "create", label: "등록" },
-  { key: "update", label: "수정" },
-  { key: "delete", label: "삭제" },
-  { key: "approve", label: "승인" },
-];
 
 type MenuNode = MenuPermissionResponse & { children: MenuPermissionResponse[] };
 type UserAuthGroup = NonNullable<UserDetailResponse["authGroups"]>[number];
@@ -45,17 +34,14 @@ function buildMenuTree(menus: MenuPermissionResponse[]): MenuNode[] {
 
 type AuthGroupCardProps = {
   group: UserAuthGroup;
-  collapsed: boolean;
-  onToggle: () => void;
 };
 
-/** 권한 그룹 1개의 메뉴 권한 현황 카드 (요약: 태그 / 상세: 권한 매트릭스) */
-function AuthGroupCard({ group, collapsed, onToggle }: AuthGroupCardProps) {
+/** 권한 그룹 1개의 메뉴 권한 현황 카드 (대메뉴별 소메뉴 태그) */
+function AuthGroupCard({ group }: AuthGroupCardProps) {
   const tree = useMemo(
     () => buildMenuTree(group.menuPermissions ?? []),
     [group.menuPermissions]
   );
-  const totalCount = tree.reduce((acc, p) => acc + p.children.length, 0);
 
   return (
     <article className="authCard">
@@ -64,25 +50,12 @@ function AuthGroupCard({ group, collapsed, onToggle }: AuthGroupCardProps) {
           <h4 className="authCardTitle">{group.authNm}</h4>
           {group.authDesc && <p className="authCardDesc">{group.authDesc}</p>}
         </div>
-
-        <div className="authCardActions">
-          <span className="authCardCount">메뉴 {totalCount}개</span>
-          <button
-            type="button"
-            className="authCardToggle"
-            aria-expanded={!collapsed}
-            onClick={onToggle}
-          >
-            {collapsed ? "권한 상세" : "요약"}
-            <ChevronDownIcon aria-hidden="true" />
-          </button>
-        </div>
       </header>
 
       <div className="authCardBody">
         {tree.length === 0 ? (
           <p className="authCardEmpty">설정된 유효 메뉴 권한이 없습니다.</p>
-        ) : collapsed ? (
+        ) : (
           <div className="authCategoryGrid">
             {tree.map((parent) => (
               <div key={parent.menuId} className="authCategory">
@@ -98,50 +71,6 @@ function AuthGroupCard({ group, collapsed, onToggle }: AuthGroupCardProps) {
                   ))}
                 </div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="permMatrix" role="table" aria-label={`${group.authNm} 메뉴 권한`}>
-            <div className="permRow permRow--head" role="row">
-              <span role="columnheader">메뉴</span>
-              {PERMISSION_FIELDS.map(({ key, label }) => (
-                <span key={key} role="columnheader" className="permCell">
-                  {label}
-                </span>
-              ))}
-            </div>
-
-            {tree.map((parent) => (
-              <Fragment key={parent.menuId}>
-                <div className="permRow permRow--group" role="row">
-                  <span role="rowheader">{parent.menuNm}</span>
-                </div>
-
-                {parent.children.map((node) => (
-                  <div key={node.menuId} className="permRow" role="row">
-                    <span className="permName" role="rowheader">
-                      {node.menuNm}
-                    </span>
-                    {PERMISSION_FIELDS.map(({ key, label }) => (
-                      <span key={key} className="permCell" role="cell">
-                        {node[key] ? (
-                          <CheckIcon
-                            className="permMark permMark--on"
-                            role="img"
-                            aria-label={`${label} 가능`}
-                          />
-                        ) : (
-                          <MinusIcon
-                            className="permMark"
-                            role="img"
-                            aria-label={`${label} 불가`}
-                          />
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                ))}
-              </Fragment>
             ))}
           </div>
         )}
@@ -164,9 +93,6 @@ export function SystemUserDetailPage() {
   const [isDeactivating, setIsDeactivating] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
-
-  // authId별 접힘 상태 (기본값 true = 요약)
-  const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>({});
 
   const [form, setForm] = useState<Record<string, string>>({
     userId: "",
@@ -328,10 +254,6 @@ export function SystemUserDetailPage() {
     }
   };
 
-  const toggleCollapse = (authId: string) => {
-    setCollapsedMap((prev) => ({ ...prev, [authId]: !(prev[authId] ?? true) }));
-  };
-
   if (isLoading) {
     return (
       <section className="screenStack">
@@ -478,12 +400,7 @@ export function SystemUserDetailPage() {
           ) : user.authGroups && user.authGroups.length > 0 ? (
             <div className="authCardList">
               {user.authGroups.map((group) => (
-                <AuthGroupCard
-                  key={group.authId}
-                  group={group}
-                  collapsed={collapsedMap[group.authId] ?? true}
-                  onToggle={() => toggleCollapse(group.authId)}
-                />
+                <AuthGroupCard key={group.authId} group={group} />
               ))}
             </div>
           ) : (
