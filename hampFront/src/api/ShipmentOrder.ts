@@ -3,16 +3,28 @@ import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
 
 // ── 도메인 상수 및 타입 (Literal Types) ────────────────────────────────────────
 
-/** 출고지시서 상태 (WAIT: 대기 / PROGRESS: 진행중 / DONE: 완료 / DELAY: 지연) */
-export type ShipmentOrderStatus = 'WAIT' | 'PROGRESS' | 'DONE' | 'DELAY';
+/**
+ * 출고지시서 상태
+ * - WAIT: 대기 / PROGRESS: 진행중 / DELAY: 지연
+ * - CONFIRMED: 승인대기 (담당자가 태블릿에서 전량 스캔 확정한 상태, 관리자 승인 필요)
+ * - DONE: 완료 (관리자 승인 완료, 최종 종료)
+ */
+export type ShipmentOrderStatus = 'WAIT' | 'PROGRESS' | 'CONFIRMED' | 'DONE' | 'DELAY';
 
 /** 출고지시서 상태 → 화면 표시 라벨 (태블릿/관리 화면 공용) */
 export const SHIPMENT_STATUS_LABEL: Record<ShipmentOrderStatus, string> = {
     WAIT: '대기',
     PROGRESS: '진행중',
+    CONFIRMED: '승인대기',
     DONE: '완료',
     DELAY: '지연',
 };
+
+/** 승인대기 목록 변경 SSE 이벤트명 (payload 없음, 신호만) */
+export const SHIPMENT_CONFIRM_PENDING_EVENT = 'shipment-confirm-pending-changed';
+
+/** 승인 API에서 상태가 CONFIRMED가 아닐 때 내려오는 에러 코드 (HTTP 400) */
+export const SHIPMENT_STATUS_INVALID = 'SHIPMENT_STATUS_INVALID';
 
 // ── 요청 타입 ────────────────────────────────────────────────────────────────
 
@@ -44,7 +56,7 @@ export interface ShipmentOrderScanConfirmRequest {
     boxCodes: string[];
 }
 
-/** 페이징 파라미터 (Spring Pageable) */
+/** 페이징 파라미터 (Spring Pageable - page/size/sort 평탄화해서 전송) */
 export interface PageableParams {
     page?: number;
     size?: number;
@@ -54,7 +66,8 @@ export interface PageableParams {
 /** 출고지시서 목록 조회 파라미터 */
 export interface ShipmentOrderListParams extends PageableParams {
     orderCode?: string;
-    status?: string;
+    /** 상태 필터 (예: 'CONFIRMED' → 승인대기만) */
+    status?: ShipmentOrderStatus | string;
     managerId?: string;
     /** 출고일자 시작 (yyyy-MM-dd) */
     shipDateFrom?: string;
@@ -173,7 +186,7 @@ export interface ShipmentOrderLotScanResponse {
 /** 출고지시서 등록 화면용 수주 조회 API 최종 응답 타입 */
 export type ApiResponseShipmentSalesOrderResponse = ApiResponse<ShipmentSalesOrderResponse>;
 
-/** 출고지시서 단건 조회/등록/스캔 확정 API 최종 응답 타입 */
+/** 출고지시서 단건 조회/등록/스캔 확정/승인 API 최종 응답 타입 */
 export type ApiResponseShipmentOrderResponse = ApiResponse<ShipmentOrderResponse>;
 
 /** 박스 라벨 스캔(미리보기) API 최종 응답 타입 */
@@ -185,12 +198,30 @@ export type PageShipmentOrderListResponse = PageResponse<ShipmentOrderListRespon
 /** 출고지시서 목록 페이징 API 최종 응답 타입 */
 export type ApiResponsePageShipmentOrderListResponse = ApiResponsePage<ShipmentOrderListResponse>;
 
+// ── 내부 유틸 ────────────────────────────────────────────────────────────────
+
+/** apiClient baseURL 기준 절대 경로 생성 (EventSource는 axios를 안 타므로 직접 조합) */
+const buildApiUrl = (path: string): string => {
+    const base = (apiClient.defaults.baseURL ?? '').replace(/\/+$/, '');
+    return `${base}${path}`;
+};
+
 // ── 출고지시서 관리 API 함수 ────────────────────────────────────────────────────────
 
 export const ShipmentOrderApi = {
     /** 출고지시서 목록 조회 (GET /shipment-orders) */
     getList: async (params?: ShipmentOrderListParams): Promise<ApiResponsePageShipmentOrderListResponse> => {
         const res = await apiClient.get<ApiResponsePageShipmentOrderListResponse>('/shipment-orders', { params });
+        return res.data;
+    },
+
+    /** 출고 승인대기 목록 조회 - status=CONFIRMED 고정 (GET /shipment-orders?status=CONFIRMED) */
+    getConfirmPendingList: async (
+        params?: Omit<ShipmentOrderListParams, 'status'>,
+    ): Promise<ApiResponsePageShipmentOrderListResponse> => {
+        const res = await apiClient.get<ApiResponsePageShipmentOrderListResponse>('/shipment-orders', {
+            params: { ...params, status: 'CONFIRMED' satisfies ShipmentOrderStatus },
+        });
         return res.data;
     },
 
@@ -231,9 +262,61 @@ export const ShipmentOrderApi = {
         return res.data;
     },
 
-    /** 출고지시서 스캔 확정 등록 (POST /shipment-orders/scan/confirm) */
+    /**
+     * 출고지시서 스캔 확정 등록 (POST /shipment-orders/scan/confirm)
+     * - 전량 스캔이 완료되면 서버에서 상태가 CONFIRMED(승인대기)로 전환됨 → 응답 status로 확인 가능
+     */
     confirmScan: async (data: ShipmentOrderScanConfirmRequest): Promise<ApiResponseShipmentOrderResponse> => {
         const res = await apiClient.post<ApiResponseShipmentOrderResponse>('/shipment-orders/scan/confirm', data);
         return res.data;
+    },
+
+    /**
+     * 출고지시서 승인 - 전량 확정 후 관리자 승인 (POST /shipment-orders/{shipId}/approve, body 없음)
+     * - CONFIRMED → DONE
+     * - CONFIRMED가 아니면 400 (SHIPMENT_STATUS_INVALID)
+     * - 재고 차감은 하지 않음 (납품 확정 단계에서 별도 처리)
+     */
+    approve: async (shipId: string): Promise<ApiResponseShipmentOrderResponse> => {
+        const res = await apiClient.post<ApiResponseShipmentOrderResponse>(
+            `/shipment-orders/${encodeURIComponent(shipId)}/approve`,
+        );
+        return res.data;
+    },
+
+    /**
+     * 출고 승인대기 목록 변경 구독 (SSE, GET /shipment-orders/confirm-pending/stream)
+     * - payload 없이 신호만 옴 → onChange에서 getConfirmPendingList 재호출
+     * - 발생 시점: ① 담당자 전량 스캔 완료(CONFIRMED 진입) ② 관리자 승인(DONE 이탈)
+     * - 연결이 끊겼다가 재연결되면, 끊긴 동안 놓친 신호가 있을 수 있으므로 onChange를 한 번 호출함
+     * - 반환값: 구독 해제 함수 (언마운트 시 반드시 호출)
+     */
+    subscribeConfirmPending: (
+        onChange: () => void,
+        options?: { onError?: (e: Event) => void },
+    ): (() => void) => {
+        const es = new EventSource(buildApiUrl('/shipment-orders/confirm-pending/stream'));
+        let disconnected = false;
+
+        const handleChange = () => onChange();
+        es.addEventListener(SHIPMENT_CONFIRM_PENDING_EVENT, handleChange);
+
+        es.onopen = () => {
+            if (disconnected) {
+                disconnected = false;
+                onChange();
+            }
+        };
+
+        es.onerror = (e) => {
+            disconnected = true;
+            options?.onError?.(e);
+            // EventSource는 CLOSED가 아닌 한 브라우저가 자동 재연결함
+        };
+
+        return () => {
+            es.removeEventListener(SHIPMENT_CONFIRM_PENDING_EVENT, handleChange);
+            es.close();
+        };
     },
 };
