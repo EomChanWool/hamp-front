@@ -420,3 +420,79 @@
     border-left: 1px solid var(--border);
   }
 }
+/* ── 입고 취소 ── */
+/* 목록 상태 컬럼의 취소 배지 */
+.inpiCancelBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .inpiCancelBadge {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+/* 취소 사유가 길면 한 줄로 자른다 (전체 사유는 title로 확인) */
+.inpiCancelBadge + .inpiSub {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 취소된 입고의 LOT·중량은 취소선으로 흐리게 */
+.inpiLotCode.is-cancelled,
+.inpiNum.is-cancelled {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* ── 상세 모달: 취소된 입고 ── */
+.inpiCancelledNotice {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-theme="dark"] .inpiCancelledNotice {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+.inpiReceiptMeta__pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.inpiReceiptMeta__pill.is-cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .inpiReceiptMeta__pill.is-cancelled {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+.inpiReceiptMeta__lotCode.is-cancelled {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* 취소자 · 취소 일시 · 취소 사유 줄 */
+.inpiReceiptMeta__list--cancel {
+  border-top: 1px solid var(--border);
+}
