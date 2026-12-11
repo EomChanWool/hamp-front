@@ -47,15 +47,16 @@ export interface FiberLotManualPackageRequest {
 
 /**
  * 섬유 LOT 수동 등록 요청
+ * - 수주는 workId(작업지시)의 수주로 정해짐
  * - packages 는 보낸 순서대로 순번과 바코드(LOT-01, -02 ...)가 붙음
  */
 export interface FiberLotManualCreateRequest {
-    /** 제품 품목코드 (인피 생산품, 1자 이상) */
+    /** 작업지시번호 (최대 30자) - 작업 중 또는 완료된 작업지시만. 수주는 이 작업지시의 수주로 정해짐 */
+    workId: string;
+    /** 제품 품목코드 (인피 생산품, 작업지시 수주에 배분된 제품, 1자 이상) */
     productItemCode: string;
-    /** 생산일 (yyyy-MM-dd, 미래 불가) */
+    /** 생산일 (yyyy-MM-dd, 작업 시작일 이후, 미래 불가) */
     productionDate: string;
-    /** 섬유 수주번호 (선택) - 지정하면 이 수주로 출고 가능, 수주에 배분된 제품이어야 함 */
-    orderCode?: string | null;
     /** 포장(포대/베일) 무게 목록 (1개 이상) */
     packages: FiberLotManualPackageRequest[];
     /** 비고 (최대 255자, 수동 등록 사유 등) */
@@ -212,14 +213,16 @@ export const FiberLotApi = {
 
     /** 섬유 LOT 상세 조회 (포장/출고 현황, 투입 원료) */
     getDetail: async (lotCode: string): Promise<ApiResponseFiberLotDetailResponse> => {
-        const res = await apiClient.get(`/fiber-lots/${lotCode}`);
+        const res = await apiClient.get(`/fiber-lots/${encodeURIComponent(lotCode)}`);
         return res.data;
     },
 
     /**
      * 섬유 LOT 수동 등록
+     * - workId 는 작업 중 또는 완료된 작업지시만 가능, 수주는 이 작업지시의 수주로 정해짐
+     * - productItemCode 는 작업지시 수주에 배분된 제품이어야 함
+     * - productionDate 는 작업 시작일 이후, 미래 불가
      * - packages 순서대로 순번과 바코드(LOT-01, -02 ...)가 붙음
-     * - orderCode 지정 시 해당 수주에 배분된 제품이어야 함
      */
     create: async (data: FiberLotManualCreateRequest): Promise<ApiResponseFiberLotDetailResponse> => {
         const res = await apiClient.post('/fiber-lots', data);
