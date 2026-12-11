@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import type { ColumnDef } from "@tanstack/react-table";
-import { XMarkIcon } from "@heroicons/react/20/solid";
+import { ExclamationTriangleIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import { Badge } from "@components/common/Badge";
 import { Panel } from "@components/card/Panel";
 import { SearchBand, type SearchField } from "@components/search/SearchBand";
@@ -1157,6 +1157,15 @@ export function InpiLotManagePage() {
                   <dd>{woStartDate || "–"}</dd>
                 </div>
               </dl>
+            )}
+
+            {selectedWo && (
+              <p className="flot-warn" role="note">
+                <ExclamationTriangleIcon aria-hidden="true" />
+                <span>
+                  등록하면 <b>{selectedWo.workId}</b> 작업지시는 더 이상 취소할 수 없습니다. (LOT 삭제 불가)
+                </span>
+              </p>
             )}
 
             <label className="flot-field">

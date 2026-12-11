@@ -20,15 +20,21 @@ import '@/App.css'
 const PAGE_SIZE = 10
 /** 헤더 정렬을 고르지 않았을 때의 기본 정렬 */
 const DEFAULT_SORT = 'createdAt,desc'
+/** 취소 사유 최대 길이 (API 제약) */
+const CANCEL_REASON_MAX = 255
 
 /** 라벨 인쇄여부 필터 값 ('' = 전체) */
 type LabelPrintedFilter = '' | 'true' | 'false'
+
+/** 상태 필터 값 ('' = 정상만(API 기본), CANCELLED = 취소만, ALL = 전체) */
+type StatusFilter = '' | 'CANCELLED' | 'ALL'
 
 type Filters = {
   receiptLotCode: string
   bpCode: string
   orderCode: string
   rawItemCode: string
+  status: StatusFilter
   labelPrinted: LabelPrintedFilter
   receivedAtFrom: string
   receivedAtTo: string
@@ -39,6 +45,7 @@ const EMPTY_FILTERS: Filters = {
   bpCode: '',
   orderCode: '',
   rawItemCode: '',
+  status: '',
   labelPrinted: '',
   receivedAtFrom: '',
   receivedAtTo: '',
@@ -48,6 +55,12 @@ const LABEL_PRINTED_OPTIONS: { value: LabelPrintedFilter; label: string }[] = [
   { value: '', label: '전체' },
   { value: 'false', label: '미인쇄' },
   { value: 'true', label: '인쇄완료' },
+]
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: '', label: '정상' },
+  { value: 'CANCELLED', label: '취소' },
+  { value: 'ALL', label: '전체' },
 ]
 
 type TabCounts = Record<LabelPrintedFilter, number>
@@ -81,10 +94,15 @@ function toListParams(filters: Filters, labelPrinted: LabelPrintedFilter): Fiber
   if (filters.bpCode) params.bpCode = filters.bpCode
   if (filters.orderCode) params.orderCode = filters.orderCode
   if (filters.rawItemCode) params.rawItemCode = filters.rawItemCode
+  if (filters.status) params.status = filters.status
   if (labelPrinted) params.labelPrinted = labelPrinted === 'true'
   if (filters.receivedAtFrom) params.receivedAtFrom = filters.receivedAtFrom
   if (filters.receivedAtTo) params.receivedAtTo = filters.receivedAtTo
   return params
+}
+
+function isCancelled(receipt: FiberReceiptResponse) {
+  return receipt.status === 'CANCELLED'
 }
 
 function formatWeight(value: number) {
@@ -103,13 +121,13 @@ export function InpiInboundManagePage() {
   const [sorting, setSorting] = useState<SortingState>([])
   const sortParams = useMemo(() => sorting.map((sort) => `${sort.id},${sort.desc ? 'desc' : 'asc'}`), [sorting])
 
-  // refreshKey: 등록·수정·삭제 후 재조회 트리거
+  // refreshKey: 등록·수정·취소 후 재조회 트리거
   const [refreshKey, setRefreshKey] = useState(0)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editingReceipt, setEditingReceipt] = useState<FiberReceiptResponse | null>(null)
-  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [cancellingId, setCancellingId] = useState<number | null>(null)
   const detailRequestRef = useRef(0)
-  const deletingRef = useRef(false)
+  const cancellingRef = useRef(false)
   const mountedRef = useRef(false)
 
   useEffect(() => {
@@ -134,6 +152,7 @@ export function InpiInboundManagePage() {
   const orderCodeRef = useRef<HTMLInputElement>(null)
   const bpCodeRef = useRef<HTMLSelectElement>(null)
   const rawItemCodeRef = useRef<HTMLSelectElement>(null)
+  const statusRef = useRef<HTMLSelectElement>(null)
   const receivedAtFromRef = useRef<HTMLInputElement>(null)
   const receivedAtToRef = useRef<HTMLInputElement>(null)
 
@@ -174,16 +193,16 @@ export function InpiInboundManagePage() {
         const content = res.data?.content ?? []
         const totalPages = res.data?.totalPages ?? 0
         const lastValidPage = Math.max(0, totalPages - 1)
-        // 인쇄완료·수정·삭제 등으로 현재 페이지가 비면 마지막 유효 페이지(0건이면 0페이지)로 자동 이동한다
+        // 인쇄완료·수정·취소 등으로 현재 페이지가 비면 마지막 유효 페이지(0건이면 0페이지)로 자동 이동한다
         if (content.length === 0 && listRequest.page > lastValidPage) {
           setPage(lastValidPage)
           return
         }
-        // 선택해 둔 입고는 재조회된 최신 값으로 바꿔 라벨에 옛 값이 찍히지 않게 한다
+        // 선택해 둔 입고는 재조회된 최신 값으로 바꿔 라벨에 옛 값이 찍히지 않게 하고, 취소된 건은 선택에서 뺀다
         const latest = new Map(content.map((row) => [row.receiptId, row]))
         setSelectedReceipts((prev) =>
           prev.some((receipt) => latest.has(receipt.receiptId))
-            ? prev.map((receipt) => latest.get(receipt.receiptId) ?? receipt)
+            ? prev.map((receipt) => latest.get(receipt.receiptId) ?? receipt).filter((receipt) => !isCancelled(receipt))
             : prev,
         )
         setListResult({
@@ -205,11 +224,12 @@ export function InpiInboundManagePage() {
     }
   }, [listRequest])
 
-  // 탭 건수는 라벨 인쇄여부를 뺀 검색 조건 기준
-  const { labelPrinted: activeTab, receiptLotCode, bpCode, orderCode, rawItemCode, receivedAtFrom, receivedAtTo } = filters
+  // 탭 건수는 라벨 인쇄여부를 뺀 검색 조건(상태 포함) 기준
+  const { labelPrinted: activeTab, receiptLotCode, bpCode, orderCode, rawItemCode, status, receivedAtFrom, receivedAtTo } =
+    filters
   const countRequest = useMemo<CountRequest>(
-    () => ({ receiptLotCode, bpCode, orderCode, rawItemCode, labelPrinted: '', receivedAtFrom, receivedAtTo, refreshKey }),
-    [receiptLotCode, bpCode, orderCode, rawItemCode, receivedAtFrom, receivedAtTo, refreshKey],
+    () => ({ receiptLotCode, bpCode, orderCode, rawItemCode, status, labelPrinted: '', receivedAtFrom, receivedAtTo, refreshKey }),
+    [receiptLotCode, bpCode, orderCode, rawItemCode, status, receivedAtFrom, receivedAtTo, refreshKey],
   )
 
   useEffect(() => {
@@ -238,6 +258,8 @@ export function InpiInboundManagePage() {
   const isLoading = listResult?.request !== listRequest
   const listFailed = !isLoading && listResult.failed
   const rows = useMemo(() => listResult?.rows ?? [], [listResult])
+  // 취소된 입고는 라벨 인쇄 대상이 아니므로 선택할 수 없다
+  const selectableRows = useMemo(() => rows.filter((row) => !isCancelled(row)), [rows])
   const totalElements = listResult?.totalElements ?? 0
   const totalPages = listResult?.totalPages ?? 0
   const countLoaded = countResult?.request === countRequest
@@ -269,7 +291,7 @@ export function InpiInboundManagePage() {
   }
 
   const openDetail = useCallback((receiptId: number) => {
-    if (deletingRef.current) return
+    if (cancellingRef.current) return
     const requestId = ++detailRequestRef.current
     FiberReceiptApi.getDetail(receiptId)
       .then((res) => {
@@ -283,42 +305,50 @@ export function InpiInboundManagePage() {
       })
   }, [])
 
-  /** 확인 후 삭제. 삭제했으면 true */
-  const deleteReceipt = useCallback(
+  /** 확인·사유 입력 후 입고 취소. 취소했으면 true */
+  const cancelReceipt = useCallback(
     async (target: FiberReceiptResponse) => {
-      if (deletingRef.current) return false
+      if (cancellingRef.current || isCancelled(target)) return false
       const unit = target.unit ?? 'kg'
       const message =
-        `${target.receiptLotCode} 입고 건을 삭제할까요?\n원료 재고에서 ${formatWeight(Number(target.receiptQty ?? 0))} ${unit}이 차감됩니다.` +
-        (target.labelPrinted ? '\n이미 라벨이 인쇄된 입고입니다. 붙어 있는 라벨을 회수해 주세요.' : '')
-      if (!window.confirm(message)) return false
+        `${target.receiptLotCode} 입고 건을 취소할까요?\n원료 재고에서 ${formatWeight(Number(target.receiptQty ?? 0))} ${unit}이 차감됩니다.` +
+        (target.labelPrinted ? '\n이미 라벨이 인쇄된 입고입니다. 붙어 있는 라벨을 회수해 주세요.' : '') +
+        `\n\n취소 사유를 입력하세요. (선택, 최대 ${CANCEL_REASON_MAX}자)`
+      const input = window.prompt(message, '')
+      if (input === null) return false // 프롬프트에서 [취소]를 누르면 입고 취소를 진행하지 않는다
+      const cancelReason = input.trim()
+      if (cancelReason.length > CANCEL_REASON_MAX) {
+        window.alert(`취소 사유는 ${CANCEL_REASON_MAX}자 이하로 입력해 주세요.`)
+        return false
+      }
 
       detailRequestRef.current += 1
-      deletingRef.current = true
-      setDeletingId(target.receiptId)
+      cancellingRef.current = true
+      setCancellingId(target.receiptId)
       try {
-        const res = await FiberReceiptApi.delete(target.receiptId)
-        window.alert(res.message || '삭제되었습니다.')
+        const res = await FiberReceiptApi.cancel(target.receiptId, cancelReason ? { cancelReason } : {})
+        window.alert(res.message || '입고가 취소되었습니다.')
         setSelectedReceipts((prev) => prev.filter((receipt) => receipt.receiptId !== target.receiptId))
-        if (rows.length === 1 && page > 0) setPage(page - 1)
+        // 정상만 보는 기본 필터에서는 취소 건이 목록에서 빠지므로 마지막 1건이면 앞 페이지로 이동
+        if (!filters.status && rows.length === 1 && page > 0) setPage(page - 1)
         setRefreshKey((key) => key + 1)
         return true
       } catch (error) {
-        console.error('인피 입고 삭제 실패:', error)
-        window.alert(getErrorMessage(error, '삭제에 실패했습니다.'))
+        console.error('인피 입고 취소 실패:', error)
+        window.alert(getErrorMessage(error, '입고 취소에 실패했습니다.'))
         return false
       } finally {
-        deletingRef.current = false
-        setDeletingId(null)
+        cancellingRef.current = false
+        setCancellingId(null)
       }
     },
-    [rows.length, page],
+    [rows.length, page, filters.status],
   )
 
-  const handleModalDelete = async (target: FiberReceiptResponse) => {
-    const deleted = await deleteReceipt(target)
-    if (deleted) setEditingReceipt(null)
-    return deleted
+  const handleModalCancel = async (target: FiberReceiptResponse) => {
+    const cancelled = await cancelReceipt(target)
+    if (cancelled) setEditingReceipt(null)
+    return cancelled
   }
 
   const handleSortChange = (next: SortingState) => {
@@ -338,6 +368,7 @@ export function InpiInboundManagePage() {
       bpCode: bpCodeRef.current?.value ?? '',
       orderCode: orderCodeRef.current?.value.trim() ?? '',
       rawItemCode: rawItemCodeRef.current?.value ?? '',
+      status: (statusRef.current?.value ?? '') as StatusFilter,
       labelPrinted: filters.labelPrinted,
       receivedAtFrom: receivedAtFromRef.current?.value ?? '',
       receivedAtTo: receivedAtToRef.current?.value ?? '',
@@ -362,7 +393,7 @@ export function InpiInboundManagePage() {
       label: '거래처',
       ref: bpCodeRef,
       name: 'bpCode',
-      options: [{ value: '', label: '전체' }, ...bpOptions.map((bp) => ({ value: bp.bpCode, label: `${bp.bpNm} (${bp.bpCode})`  }))],
+      options: [{ value: '', label: '전체' }, ...bpOptions.map((bp) => ({ value: bp.bpCode, label: `${bp.bpNm} (${bp.bpCode})` }))],
       value: filters.bpCode,
     },
     {
@@ -377,6 +408,14 @@ export function InpiInboundManagePage() {
       value: filters.rawItemCode,
     },
     {
+      type: 'select',
+      label: '상태',
+      ref: statusRef,
+      name: 'status',
+      options: STATUS_OPTIONS,
+      value: filters.status,
+    },
+    {
       type: 'date',
       label: '입고일자',
       startRef: receivedAtFromRef,
@@ -388,10 +427,11 @@ export function InpiInboundManagePage() {
   ]
 
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds])
-  const isAllSelectedOnPage = rows.length > 0 && rows.every((row) => selectedIdSet.has(row.receiptId))
-  const isSomeSelectedOnPage = !isAllSelectedOnPage && rows.some((row) => selectedIdSet.has(row.receiptId))
+  const isAllSelectedOnPage = selectableRows.length > 0 && selectableRows.every((row) => selectedIdSet.has(row.receiptId))
+  const isSomeSelectedOnPage = !isAllSelectedOnPage && selectableRows.some((row) => selectedIdSet.has(row.receiptId))
 
   const handleToggleRow = useCallback((target: FiberReceiptResponse) => {
+    if (isCancelled(target)) return
     setSelectedReceipts((prev) =>
       prev.some((receipt) => receipt.receiptId === target.receiptId)
         ? prev.filter((receipt) => receipt.receiptId !== target.receiptId)
@@ -401,16 +441,21 @@ export function InpiInboundManagePage() {
 
   const handleToggleAllOnPage = useCallback(
     (checked: boolean) => {
-      const pageIds = new Set(rows.map((row) => row.receiptId))
+      const pageIds = new Set(selectableRows.map((row) => row.receiptId))
       setSelectedReceipts((prev) => {
         const rest = prev.filter((receipt) => !pageIds.has(receipt.receiptId))
-        return checked ? [...rest, ...rows] : rest
+        return checked ? [...rest, ...selectableRows] : rest
       })
     },
-    [rows],
+    [selectableRows],
   )
 
-  const pageWeightSum = rows.reduce((sum, row) => sum + Number(row.receiptQty ?? 0), 0)
+  // 전체 보기에서는 취소 건을 합계에서 뺀다 (취소만 보기에서는 취소 건 합계)
+  const excludeCancelledFromSum = filters.status === 'ALL'
+  const pageWeightSum = (excludeCancelledFromSum ? selectableRows : rows).reduce(
+    (sum, row) => sum + Number(row.receiptQty ?? 0),
+    0,
+  )
 
   const columns: ColumnDef<FiberReceiptResponse>[] = useMemo(
     () => [
@@ -424,27 +469,51 @@ export function InpiInboundManagePage() {
             className="checkbox"
             aria-label="현재 페이지 전체 선택"
             checked={isAllSelectedOnPage}
+            disabled={selectableRows.length === 0}
             ref={(el) => {
               if (el) el.indeterminate = isSomeSelectedOnPage
             }}
             onChange={(e) => handleToggleAllOnPage(e.target.checked)}
           />
         ),
-        cell: ({ row }) => (
-          <input
-            type="checkbox"
-            className="checkbox"
-            aria-label={`${row.original.receiptLotCode} 선택`}
-            checked={selectedIdSet.has(row.original.receiptId)}
-            onClick={(e) => e.stopPropagation()}
-            onChange={() => handleToggleRow(row.original)}
-          />
-        ),
+        cell: ({ row }) => {
+          const cancelled = isCancelled(row.original)
+          return (
+            <input
+              type="checkbox"
+              className="checkbox"
+              aria-label={`${row.original.receiptLotCode} 선택`}
+              title={cancelled ? '취소된 입고는 라벨을 인쇄할 수 없습니다.' : undefined}
+              disabled={cancelled}
+              checked={!cancelled && selectedIdSet.has(row.original.receiptId)}
+              onClick={(e) => e.stopPropagation()}
+              onChange={() => handleToggleRow(row.original)}
+            />
+          )
+        },
       },
       {
         accessorKey: 'receiptLotCode',
         header: '입고 LOT',
-        cell: ({ row }) => <span className="inpiLotCode">{row.original.receiptLotCode}</span>,
+        cell: ({ row }) => (
+          <span className={`inpiLotCode${isCancelled(row.original) ? ' is-cancelled' : ''}`}>{row.original.receiptLotCode}</span>
+        ),
+      },
+      {
+        accessorKey: 'status',
+        header: '상태',
+        enableSorting: false,
+        cell: ({ row }) =>
+          isCancelled(row.original) ? (
+            <>
+              <span className="inpiCancelBadge">취소</span>
+              <span className="inpiSub" title={row.original.cancelReason ?? undefined}>
+                {row.original.cancelReason || '사유 없음'}
+              </span>
+            </>
+          ) : (
+            '정상'
+          ),
       },
       {
         accessorKey: 'bpNm',
@@ -475,7 +544,7 @@ export function InpiInboundManagePage() {
         accessorKey: 'receiptQty',
         header: () => <span className="inpiNum">입고 중량</span>,
         cell: ({ row }) => (
-          <span className="inpiNum">
+          <span className={`inpiNum${isCancelled(row.original) ? ' is-cancelled' : ''}`}>
             {formatWeight(Number(row.original.receiptQty ?? 0))} {row.original.unit ?? 'kg'}
           </span>
         ),
@@ -506,42 +575,51 @@ export function InpiInboundManagePage() {
         header: '관리',
         enableSorting: false,
         meta: { width: '150px' },
-        cell: ({ row }) => (
-          <div className="rowActions">
-            <button
-              type="button"
-              className="miniButton"
-              onClick={(e) => {
-                e.stopPropagation()
-                openDetail(row.original.receiptId)
-              }}
-            >
-              상세
-            </button>
-            <button
-              type="button"
-              className="miniButton danger"
-              disabled={deletingId === row.original.receiptId}
-              onClick={(e) => {
-                e.stopPropagation()
-                void deleteReceipt(row.original)
-              }}
-            >
-              삭제
-            </button>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const cancelled = isCancelled(row.original)
+          return (
+            <div className="rowActions">
+              <button
+                type="button"
+                className="miniButton"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  openDetail(row.original.receiptId)
+                }}
+              >
+                상세
+              </button>
+              <button
+                type="button"
+                className="miniButton danger"
+                disabled={cancelled || cancellingId === row.original.receiptId}
+                title={
+                  cancelled && row.original.cancelledAt
+                    ? `${formatDateTime(row.original.cancelledAt)} ${row.original.cancelledBy ?? ''} 취소`.trim()
+                    : undefined
+                }
+                onClick={(e) => {
+                  e.stopPropagation()
+                  void cancelReceipt(row.original)
+                }}
+              >
+                {cancelled ? '취소됨' : '취소'}
+              </button>
+            </div>
+          )
+        },
       },
     ],
     [
       selectedIdSet,
+      selectableRows.length,
       isAllSelectedOnPage,
       isSomeSelectedOnPage,
       handleToggleRow,
       handleToggleAllOnPage,
       openDetail,
-      deleteReceipt,
-      deletingId,
+      cancelReceipt,
+      cancellingId,
     ],
   )
 
@@ -570,9 +648,9 @@ export function InpiInboundManagePage() {
 
     setIsMarkingPrinted(true)
     try {
-      await FiberReceiptApi.markPrinted(targetIds)
+      const res = await FiberReceiptApi.markPrinted(targetIds)
       if (!mountedRef.current) return
-      window.alert('라벨 인쇄 완료로 표시했습니다.')
+      window.alert(res.message || '라벨 인쇄 완료로 표시했습니다.')
       setIsLabelOpen(false)
       setSelectedReceipts([])
       setRefreshKey((key) => key + 1)
@@ -635,7 +713,7 @@ export function InpiInboundManagePage() {
             ))}
           </div>
           <span className="inpiSum">
-            현재 페이지 합계 중량 <b>{formatWeight(pageWeightSum)}</b> kg
+            현재 페이지 합계 중량{excludeCancelledFromSum ? ' (취소 제외)' : ''} <b>{formatWeight(pageWeightSum)}</b> kg
           </span>
         </div>
 
@@ -686,7 +764,8 @@ export function InpiInboundManagePage() {
           receipt={editingReceipt}
           onClose={() => setEditingReceipt(null)}
           onSaved={handleEdited}
-          onDelete={handleModalDelete}
+          // 이미 취소된 입고는 모달에서 입고 취소 버튼을 띄우지 않는다
+          onCancel={isCancelled(editingReceipt) ? undefined : handleModalCancel}
         />
       )}
     </section>

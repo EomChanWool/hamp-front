@@ -55,8 +55,8 @@ type Props = {
   receipt?: FiberReceiptResponse
   onClose: () => void
   onSaved: (saved?: FiberReceiptResponse, options?: { keepOpen?: boolean }) => void
-  /** 확인 후 삭제. 삭제했으면 true */
-  onDelete?: (receipt: FiberReceiptResponse) => Promise<boolean>
+  /** 확인·사유 입력 후 입고 취소. 취소했으면 true */
+  onCancel?: (receipt: FiberReceiptResponse) => Promise<boolean>
 }
 
 /** datetime-local 입력값 형식의 현재 시각 (yyyy-MM-ddTHH:mm) */
@@ -92,9 +92,11 @@ function initialForm(receipt: FiberReceiptResponse | undefined): FormState {
   }
 }
 
-/** 인피 입고 등록·상세(수정) 모달 */
-export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose, onSaved, onDelete }: Props) {
+/** 인피 입고 등록·상세(수정) 모달. 취소된 입고는 조회 전용으로 연다 */
+export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose, onSaved, onCancel }: Props) {
   const isEdit = receipt !== undefined
+  /** 취소된 입고: 모든 입력 잠금, 저장·입고 취소 버튼 없음 */
+  const isCancelled = receipt?.status === 'CANCELLED'
   const titleId = useId()
   const fieldId = useId()
   const bpRef = useRef<HTMLButtonElement>(null)
@@ -102,13 +104,14 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
   const qtyRef = useRef<HTMLInputElement>(null)
   const receivedAtRef = useRef<HTMLInputElement>(null)
   const noteRef = useRef<HTMLTextAreaElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
 
   const [initialState, setInitialState] = useState<FormState>(() => initialForm(receipt))
   const [form, setForm] = useState<FormState>(initialState)
   const [errors, setErrors] = useState<Partial<Record<FieldErrorKey, string>>>({})
   const [orderOptions, setOrderOptions] = useState<FiberSalesOrderOptionResponse[]>([])
   const [orderStatus, setOrderStatus] = useState<OrderStatus | null>(() =>
-    receipt?.orderCode ? { state: 'loading' } : null,
+    receipt?.orderCode && !isCancelled ? { state: 'loading' } : null,
   )
   const [keepOpen, setKeepOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -126,10 +129,14 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
 
   useEffect(() => {
     const prevFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    bpRef.current?.focus()
+    // 조회 전용이면 잠긴 입력 대신 닫기 버튼에 포커스
+    if (isCancelled) closeRef.current?.focus()
+    else bpRef.current?.focus()
     return () => {
       if (prevFocused?.isConnected) prevFocused.focus()
     }
+    // 마운트 시 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const isLatest = useCallback(
@@ -219,10 +226,11 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
   )
 
   useEffect(() => {
-    if (!receipt) return
+    // 취소된 입고는 수정하지 않으므로 수주 선택지·초과 입고 확인용 현황을 불러오지 않는다
+    if (!receipt || isCancelled) return
     loadOrderOptions(receipt.bpCode)
     if (receipt.orderCode) loadOrderDetail(receipt.orderCode)
-  }, [receipt, loadOrderOptions, loadOrderDetail])
+  }, [receipt, isCancelled, loadOrderOptions, loadOrderDetail])
 
   const keepSelectableRawItem = (current: string) =>
     current && (itemOptions.some((item) => item.itemCode === current) || current === receipt?.rawItemCode)
@@ -339,7 +347,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (isSaving || isOrderLoading) return
+    if (isCancelled || isSaving || isOrderLoading) return
 
     const nextErrors: Partial<Record<FieldErrorKey, string>> = {}
     for (const key of REQUIRED_FIELDS) {
@@ -377,6 +385,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
         : await FiberReceiptApi.create(payload)
       window.alert(res.message || (receipt ? '수정되었습니다.' : '등록되었습니다.'))
       setIsSaving(false)
+      // 계속 등록: 같은 거래처·수주·품목으로 다음 포대/더미를 바로 계량 입력할 수 있게 중량·비고만 비운다
       if (!receipt && keepOpen) {
         const nextForm: FormState = {
           ...form,
@@ -403,14 +412,17 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
     }
   }
 
-  const handleDelete = async () => {
-    if (!receipt || !onDelete || isSaving) return
+  const handleCancelReceipt = async () => {
+    if (!receipt || !onCancel || isCancelled || isSaving) return
+    // 작성 중인 수정 내용은 취소 시 저장되지 않으므로 먼저 확인
+    if (isDirty && !window.confirm('수정 중인 내용은 저장되지 않습니다. 입고 취소를 계속할까요?')) return
     setIsSaving(true)
-    const deleted = await onDelete(receipt)
-    if (!deleted && mountedRef.current) setIsSaving(false)
+    const cancelled = await onCancel(receipt)
+    if (!cancelled && mountedRef.current) setIsSaving(false)
   }
 
   const id = (name: string) => `${fieldId}-${name}`
+  const locked = isCancelled || isSaving
 
   return (
     <>
@@ -420,16 +432,27 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
           <div>
             <h3 id={titleId}>{receipt ? `인피 입고 상세 · ${receipt.receiptLotCode}` : '인피 입고 등록'}</h3>
           </div>
-          <button type="button" className="detailModalClose" aria-label="닫기" disabled={isSaving} onClick={handleClose}>
+          <button
+            type="button"
+            ref={closeRef}
+            className="detailModalClose"
+            aria-label="닫기"
+            disabled={isSaving}
+            onClick={handleClose}
+          >
             ×
           </button>
         </div>
 
         <div className="detailModalBody">
-          {receipt?.labelPrinted && (
-            <div className="inpiFormFull inpiPrintedNotice">
-              이미 라벨이 인쇄된 입고입니다. 내용 수정 시 라벨을 다시 인쇄해 주세요.
-            </div>
+          {isCancelled ? (
+            <div className="inpiFormFull inpiCancelledNotice">취소된 입고입니다. 내용은 조회만 할 수 있습니다.</div>
+          ) : (
+            receipt?.labelPrinted && (
+              <div className="inpiFormFull inpiPrintedNotice">
+                이미 라벨이 인쇄된 입고입니다. 내용 수정 시 라벨을 다시 인쇄해 주세요.
+              </div>
+            )
           )}
 
           {receipt && (
@@ -437,12 +460,22 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               <div className="inpiReceiptMeta__head">
                 <div className="inpiReceiptMeta__lot">
                   <span className="inpiReceiptMeta__caption">입고 LOT</span>
-                  <strong className="inpiReceiptMeta__lotCode">{receipt.receiptLotCode}</strong>
+                  <strong className={`inpiReceiptMeta__lotCode${isCancelled ? ' is-cancelled' : ''}`}>
+                    {receipt.receiptLotCode}
+                  </strong>
                 </div>
-                <span className={`inpiReceiptMeta__pill${receipt.labelPrinted ? ' is-printed' : ''}`}>
-                  <span className="inpiReceiptMeta__dot" aria-hidden="true" />
-                  라벨 {receipt.labelPrinted ? '인쇄완료' : '미인쇄'}
-                </span>
+                <div className="inpiReceiptMeta__pills">
+                  {isCancelled && (
+                    <span className="inpiReceiptMeta__pill is-cancelled">
+                      <span className="inpiReceiptMeta__dot" aria-hidden="true" />
+                      입고 취소
+                    </span>
+                  )}
+                  <span className={`inpiReceiptMeta__pill${receipt.labelPrinted ? ' is-printed' : ''}`}>
+                    <span className="inpiReceiptMeta__dot" aria-hidden="true" />
+                    라벨 {receipt.labelPrinted ? '인쇄완료' : '미인쇄'}
+                  </span>
+                </div>
               </div>
               <dl className="inpiReceiptMeta__list">
                 <div>
@@ -458,6 +491,22 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
                   <dd>{receipt.updatedAt ? formatDateTime(receipt.updatedAt) : '-'}</dd>
                 </div>
               </dl>
+              {isCancelled && (
+                <dl className="inpiReceiptMeta__list inpiReceiptMeta__list--cancel">
+                  <div>
+                    <dt>취소자</dt>
+                    <dd>{receipt.cancelledBy || '-'}</dd>
+                  </div>
+                  <div>
+                    <dt>취소 일시</dt>
+                    <dd>{receipt.cancelledAt ? formatDateTime(receipt.cancelledAt) : '-'}</dd>
+                  </div>
+                  <div>
+                    <dt>취소 사유</dt>
+                    <dd>{receipt.cancelReason || '-'}</dd>
+                  </div>
+                </dl>
+              )}
             </section>
           )}
 
@@ -473,6 +522,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               placeholder="거래처 선택"
               searchable
               searchPlaceholder="거래처 검색"
+              disabled={isCancelled}
               invalid={Boolean(errors.bpCode)}
               onChange={handleBpChange}
             />
@@ -491,7 +541,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               options={orderSelectOptions}
               placeholder={form.bpCode ? '수주 없음' : '거래처를 먼저 선택하세요'}
               clearLabel="수주 없음"
-              disabled={!form.bpCode}
+              disabled={isCancelled || !form.bpCode}
               onChange={handleOrderChange}
             />
           </div>
@@ -508,7 +558,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               placeholder="품목 선택"
               searchable
               searchPlaceholder="품목 검색"
-              disabled={!!form.orderCode}
+              disabled={isCancelled || !!form.orderCode}
               invalid={Boolean(errors.rawItemCode)}
               onChange={(rawItemCode) => update({ rawItemCode })}
             />
@@ -517,6 +567,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
                 {errors.rawItemCode}
               </span>
             ) : (
+              !isCancelled &&
               form.orderCode && (
                 <span id={id('item-hint')} className="inpiFieldHint">
                   선택한 수주의 원료 품목으로 고정됩니다.
@@ -538,6 +589,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               onValueChange={(receiptQty) => update({ receiptQty })}
               decimalScale={2}
               max={MAX_RECEIPT_QTY}
+              disabled={isCancelled}
               wrapClassName="inpiUnitInput"
               suffix={<span aria-hidden="true">{unit}</span>}
               aria-invalid={Boolean(errors.receiptQty) || undefined}
@@ -569,8 +621,9 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               id={id('stor')}
               className="tableInput"
               maxLength={30}
-              placeholder="보관 창고 입력"
+              placeholder={isCancelled ? '' : '보관 창고 입력'}
               value={form.storId}
+              disabled={isCancelled}
               onChange={(e) => update({ storId: e.target.value })}
             />
           </div>
@@ -585,6 +638,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               className="tableInput"
               type="datetime-local"
               value={form.receivedAt}
+              disabled={isCancelled}
               aria-invalid={Boolean(errors.receivedAt) || undefined}
               aria-describedby={errors.receivedAt ? id('receivedAt-error') : undefined}
               onChange={(e) => update({ receivedAt: e.target.value })}
@@ -603,8 +657,9 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               ref={noteRef}
               className="tableInput"
               maxLength={255}
-              placeholder="비고를 입력하세요"
+              placeholder={isCancelled ? '' : '비고를 입력하세요'}
               value={form.note}
+              disabled={isCancelled}
               onChange={(e) => update({ note: e.target.value })}
             />
           </div>
@@ -612,7 +667,7 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
 
         <div className="detailModalFooter">
           {!isEdit && (
-            <label className="inpiKeepOpenCheck">
+            <label className="inpiKeepOpenCheck" title="저장 후 거래처·수주·품목을 유지한 채 다음 입고를 바로 입력합니다.">
               <input
                 type="checkbox"
                 checked={keepOpen}
@@ -622,23 +677,25 @@ export function FiberReceiptFormModal({ bpOptions, itemOptions, receipt, onClose
               <span>계속 등록</span>
             </label>
           )}
-          {receipt && onDelete && (
+          {receipt && onCancel && !isCancelled && (
             <button
               type="button"
               className="miniButton danger detailModalDangerAction"
               disabled={isSaving}
-              onClick={handleDelete}
+              onClick={handleCancelReceipt}
             >
-              삭제
+              입고 취소
             </button>
           )}
           <div className="detailModalFooterRight">
             <button type="button" className="inpiPlainButton" disabled={isSaving} onClick={handleClose}>
-              취소
+              닫기
             </button>
-            <button type="submit" className="primaryButton" disabled={isSaving || isOrderLoading}>
-              {isEdit ? '수정 저장' : '등록'}
-            </button>
+            {!isCancelled && (
+              <button type="submit" className="primaryButton" disabled={locked || isOrderLoading}>
+                {isEdit ? '수정 저장' : '등록'}
+              </button>
+            )}
           </div>
         </div>
       </form>
