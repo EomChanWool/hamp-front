@@ -71,9 +71,6 @@ const getScannedQty = (line: ShipmentOrderLineResponse) => toQty(line.scannedQty
 const getRemainingQty = (line: ShipmentOrderLineResponse) =>
   toQty(line.remainingQty ?? roundQty(toQty(line.instructQty) - getScannedQty(line)));
 
-/** 2026-11-27T15:27:37 → 2026-11-27 15:27 */
-const formatDateTime = (value?: string | null) => (value ? value.replace('T', ' ').slice(0, 16) : '-');
-
 /** 2026-11-27(T...) → 2026-11-27 */
 const formatDate = (value?: string | null) => (value ? value.slice(0, 10) : '-');
 
@@ -451,16 +448,6 @@ export function WorkShipmentOrderListPage() {
     return Array.from(totals.entries())
       .map(([unit, qty]) => `${qty.toLocaleString()} ${unit}`)
       .join(', ');
-  }, [detail]);
-
-  // 출고 확정(스캔)된 LOT 전체 - 최근 스캔 순
-  const confirmedLots = useMemo(() => {
-    if (!detail) return [];
-    return detail.lines
-      .flatMap((line) =>
-        (line.lots ?? []).map((lot) => ({ ...lot, itemNm: line.itemNm, unit: line.unit, lineId: line.shipOrderLineId })),
-      )
-      .sort((a, b) => (b.scannedAt ?? '').localeCompare(a.scannedAt ?? ''));
   }, [detail]);
 
   // 라인별 스캔 대기 수량 / 박스 수
@@ -1100,38 +1087,7 @@ export function WorkShipmentOrderListPage() {
         {/* ④ 스캔한 박스 (확정 전) */}
         {canScan && renderPendingSection()}
 
-        {/* ⑤ 출고 확정된 LOT */}
-        <div className="workOutboundLinesSection">
-          <div className="workOutboundLinesLabel">
-            출고 확정 LOT
-            <span className="workOutboundLotCount">{confirmedLots.length.toLocaleString()}건</span>
-          </div>
-
-          {confirmedLots.length === 0 ? (
-            <div className="workOutboundLotEmpty">아직 출고 확정된 LOT가 없습니다.</div>
-          ) : (
-            <ul className="workOutboundLotList">
-              {confirmedLots.map((lot) => (
-                <li className="workOutboundLotRow" key={`${lot.lineId}-${lot.boxCode}-${lot.lotCode}`}>
-                  <span className="workOutboundLotBadge">확정</span>
-                  <span className="workOutboundLotCodes">
-                    <span className="workOutboundLotCode">{lot.lotCode}</span>
-                    <span className="workOutboundLotSub">
-                      박스 {lot.boxCode || '-'} · {formatDateTime(lot.scannedAt)}
-                    </span>
-                  </span>
-                  <span className="workOutboundLotItem">{lot.itemNm}</span>
-                  <span className="workOutboundLotQty">
-                    {toQty(lot.qty).toLocaleString()}
-                    {lot.unit}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* ⑥ 하단 출고 확정 */}
+        {/* ⑤ 하단 출고 확정 */}
         {canScan && renderConfirmBar()}
       </div>
     );

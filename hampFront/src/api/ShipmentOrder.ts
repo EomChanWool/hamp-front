@@ -56,6 +56,12 @@ export interface ShipmentOrderScanConfirmRequest {
     boxCodes: string[];
 }
 
+/** 출고지시서 다건 승인 요청 */
+export interface ShipmentOrderBulkApproveRequest {
+    /** 승인할 출고지시서 코드 목록 (1개 이상) */
+    shipIds: string[];
+}
+
 /** 페이징 파라미터 (Spring Pageable - page/size/sort 평탄화해서 전송) */
 export interface PageableParams {
     page?: number;
@@ -189,6 +195,9 @@ export type ApiResponseShipmentSalesOrderResponse = ApiResponse<ShipmentSalesOrd
 /** 출고지시서 단건 조회/등록/스캔 확정/승인 API 최종 응답 타입 */
 export type ApiResponseShipmentOrderResponse = ApiResponse<ShipmentOrderResponse>;
 
+/** 출고지시서 다건 승인 API 최종 응답 타입 (승인된 출고지시서 목록) */
+export type ApiResponseListShipmentOrderResponse = ApiResponse<ShipmentOrderResponse[]>;
+
 /** 박스 라벨 스캔(미리보기) API 최종 응답 타입 */
 export type ApiResponseShipmentOrderLotScanResponse = ApiResponse<ShipmentOrderLotScanResponse>;
 
@@ -281,6 +290,19 @@ export const ShipmentOrderApi = {
         const res = await apiClient.post<ApiResponseShipmentOrderResponse>(
             `/shipment-orders/${encodeURIComponent(shipId)}/approve`,
         );
+        return res.data;
+    },
+
+    /**
+     * 출고지시서 다건 승인 - 체크박스 다중 선택 (POST /shipment-orders/approve)
+     * - body: { shipIds: string[] } (1개 이상)
+     * - 응답 data: 승인된 출고지시서 목록
+     * - CONFIRMED → DONE, 재고 차감은 하지 않음
+     */
+    approveBulk: async (shipIds: string[]): Promise<ApiResponseListShipmentOrderResponse> => {
+        const res = await apiClient.post<ApiResponseListShipmentOrderResponse>('/shipment-orders/approve', {
+            shipIds,
+        } satisfies ShipmentOrderBulkApproveRequest);
         return res.data;
     },
 

@@ -81,8 +81,8 @@ export function SeedOutboundManagePage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   /** 승인 처리 중 (한 번에 하나의 승인 작업만) */
   const [isBusy, setIsBusy] = useState(false);
-  /** 지금 승인 요청을 보내고 있는 출고지시서 */
-  const [approvingId, setApprovingId] = useState<string | null>(null);
+  /** 지금 승인 요청을 보내고 있는 출고지시서들 (다건 승인은 한 번에 여러 건) */
+  const [approvingIds, setApprovingIds] = useState<Set<string>>(new Set());
 
   // 늦게 도착한 이전 응답이 최신 목록을 덮어쓰지 않도록
   const pendingRequestRef = useRef(0);
@@ -266,9 +266,9 @@ export function SeedOutboundManagePage() {
     }
   }, []);
 
-  // 1. 마운트 시 1회 조회
-  // 2. SSE 구독 (토큰 불필요)
-  // 3. 변경 신호(전량 스캔 완료 / 승인) 오면 다시 조회
+  // 1. 마운트 시 1회 조회 (GET /shipment-orders?status=CONFIRMED)
+  // 2. SSE 구독 (GET /shipment-orders/confirm-pending/stream, 토큰 불필요)
+  // 3. 변경 신호(전량 스캔 완료 / 승인) 오면 1번 다시 조회
   useEffect(() => {
     loadPending();
     return ShipmentOrderApi.subscribeConfirmPending(() => loadPending(true));
@@ -357,54 +357,49 @@ export function SeedOutboundManagePage() {
 
   /**
    * 승인 (CONFIRMED → DONE)
-   * - 승인 API 는 단건이라 여러 건은 순서대로 한 건씩 호출한다
-   * - CONFIRMED 가 아니면 400 (SHIPMENT_STATUS_INVALID) → 다른 관리자가 먼저 승인한 경우 등
+   * - 1건: POST /shipment-orders/{shipId}/approve
+   * - 2건 이상: POST /shipment-orders/approve { shipIds } (다건 승인 API 한 번 호출)
+   * - 승인 성공 시 승인대기 목록을 바로 다시 조회한다 (SSE 신호로도 재조회됨)
+   * - CONFIRMED 가 아니면 400 (SHIPMENT_STATUS_INVALID)
    */
   const approve = async (targets: ShipmentOrderListResponse[]) => {
     if (targets.length === 0 || isBusy) return;
 
+    const ids = targets.map((s) => s.shipId);
     const totalQty = targets.reduce((sum, s) => sum + (Number(s.totalInstructQty) || 0), 0);
     const ok = window.confirm(
-      `${targets.map((s) => s.shipId).join(", ")}\n(${targets.length}건 · 지시수량 ${totalQty.toLocaleString()})를 승인할까요?\n\n` +
+      `${ids.join(", ")}\n(${ids.length}건 · 지시수량 ${totalQty.toLocaleString()})를 승인할까요?\n\n` +
         "승인하면 출고지시서가 완료로 종료됩니다. 재고 차감은 납품 확정 단계에서 처리됩니다."
     );
     if (!ok) return;
 
     setIsBusy(true);
-    const failed: string[] = [];
-    let successCount = 0;
+    setApprovingIds(new Set(ids));
 
     try {
-      for (const ship of targets) {
-        setApprovingId(ship.shipId);
-        try {
-          await ShipmentOrderApi.approve(ship.shipId);
-          successCount += 1;
-        } catch (error) {
-          console.error("출고지시서 승인 실패:", ship.shipId, error);
-          const { code, message } = getErrorInfo(error, "승인에 실패했습니다.");
-          failed.push(
-            `${ship.shipId}: ${code === SHIPMENT_STATUS_INVALID ? "승인대기 상태가 아닙니다 (이미 승인됐을 수 있음)" : message}`
-          );
-        }
+      if (ids.length === 1) {
+        await ShipmentOrderApi.approve(ids[0]);
+      } else {
+        await ShipmentOrderApi.approveBulk(ids);
       }
+      setSelected(new Set());
+      // 승인 응답은 서버 커밋 이후에 오므로, 여기서 바로 승인대기 목록을 다시 조회한다
+      // (SSE 신호에만 의존하면 신호 누락 / 커밋 전 발송 시 목록이 그대로 남음)
+      loadPending(true);
+      // 아래 전체 목록의 상태(승인대기 → 완료)도 갱신
+      setRefreshKey((key) => key + 1);
+    } catch (error) {
+      console.error("출고지시서 승인 실패:", ids, error);
+      const { code, message } = getErrorInfo(error, "승인에 실패했습니다.");
+      window.alert(
+        code === SHIPMENT_STATUS_INVALID
+          ? "승인대기 상태가 아닌 출고지시서가 있어 승인하지 못했습니다. (이미 승인됐을 수 있음)"
+          : message
+      );
     } finally {
-      setApprovingId(null);
+      setApprovingIds(new Set());
       setIsBusy(false);
     }
-
-    if (failed.length === 0) {
-      window.alert(`${successCount}건 승인했습니다.`);
-    } else {
-      window.alert(
-        `${successCount}건 승인, ${failed.length}건 실패했습니다.\n\n${failed.join("\n")}`
-      );
-    }
-
-    setSelected(new Set());
-    // SSE 신호로도 다시 불러오지만, 신호가 늦거나 끊겼을 때를 대비해 직접 한 번 더
-    loadPending(true);
-    setRefreshKey((key) => key + 1);
   };
 
   const handleApproveSelected = () => approve(pending.filter((s) => selected.has(s.shipId)));
@@ -524,7 +519,7 @@ export function SeedOutboundManagePage() {
               ) : (
                 pending.map((s) => {
                   const on = selected.has(s.shipId);
-                  const isApproving = approvingId === s.shipId;
+                  const isApproving = approvingIds.has(s.shipId);
                   return (
                     <tr key={s.shipId} className={on ? "is-on" : undefined}>
                       <td>
