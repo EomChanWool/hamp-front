@@ -101,12 +101,15 @@
     background: color-mix(in srgb, var(--fos-warn) 14%, transparent);
     color: var(--fos-warn);
 }
+/* 평범한 납기는 배경 없이 글자만: 위험/주의만 눈에 띄게 */
 .fosBadge--muted {
-    background: var(--bg-subtle, #f8fafc);
+    padding-right: 0;
+    background: none;
+    font-weight: 500;
     color: var(--text-muted, #64748b);
 }
 
-/* 가로 누적 막대 (거래처): 정상 + 납기 지남 한 줄로 이어붙임 */
+/* 가로 누적 막대: 정상 + 납기 지남 한 줄로 이어붙임 */
 .fosBar {
     display: flex;
     height: 8px;
@@ -215,10 +218,89 @@
     color: var(--fos-done);
 }
 
-/* ── 메인 레이아웃: 좌 360px(도넛 + 거래처별) | 우 진행 중 수주 ── */
+/* ══════════════════════════════════════════
+   ① 진행 단계 (접수 → 납품 대기)
+══════════════════════════════════════════ */
+.fosStages {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.fosStages__item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 4px 28px;
+}
+.fosStages__item:first-child {
+    padding-left: 0;
+}
+.fosStages__item:last-child {
+    padding-right: 0;
+}
+.fosStages__item + .fosStages__item {
+    border-left: 1px solid var(--border, #ebecee);
+}
+/* 구분선 위의 화살표: 다음 단계로 넘어간다는 표시 */
+.fosStages__item:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 20px;
+    right: -5px;
+    z-index: 1;
+    width: 8px;
+    height: 8px;
+    border-top: 1px solid var(--text-muted, #64748b);
+    border-right: 1px solid var(--text-muted, #64748b);
+    background: var(--bg-card, #fff);
+    opacity: 0.6;
+    transform: rotate(45deg);
+}
+.fosStages__label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-body, #1e293b);
+}
+.fosStages__count {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+}
+.fosStages__count b {
+    font-size: 32px;
+    font-weight: 700;
+    font-family: 'montserrat', sans-serif;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-heading, #0f172a);
+}
+.fosStages__count small {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-muted, #64748b);
+}
+.fosStages__late {
+    min-height: 18px;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted, #64748b);
+}
+.fosStages__late.is-crit {
+    color: var(--fos-crit);
+}
+
+/* ══════════════════════════════════════════
+   메인 레이아웃: 좌 진행 중 수주(표) | 우 340px(거래처별 + 수주 상태)
+══════════════════════════════════════════ */
 .fosMain {
     display: grid;
-    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 340px;
     gap: 16px;
     align-items: stretch;
 }
@@ -235,10 +317,11 @@
     align-content: start;
 }
 
-/* 우측: 행 높이는 좌측 fosSide 가 결정, 패널은 그 높이에 맞춰 채우고 넘치면 내부 스크롤 */
+/* 좌측 표: 행 높이는 우측 fosSide 가 결정, 패널은 그 높이에 맞춰 채우고 넘치면 내부 스크롤 */
 .fosOrdersCol {
     position: relative;
     min-width: 0;
+    min-height: 400px;
 }
 .fosOrdersCol > * {
     position: absolute;
@@ -268,10 +351,10 @@
 /* ── 진행 중 수주 목록 ── */
 .fosOrders__row {
     display: grid;
-    grid-template-columns: 128px minmax(0, 1fr) 320px 88px;
+    grid-template-columns: 124px minmax(0, 1fr) 156px 84px;
     align-items: center;
     gap: 12px;
-    min-height: 54px;
+    min-height: 48px;
     padding: 0 4px;
     border-bottom: 1px solid var(--border, #ebecee);
     font-size: 13px;
@@ -307,92 +390,97 @@
     word-break: keep-all;
 }
 
-/* 단계: 거래처(수주)마다 4단계 중 현재 위치 표시. 헤더 라벨과 같은 4열 그리드라 열이 정확히 맞음 */
-.fosFlow {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+/* 단계: 4칸 중 현재 단계까지 채움 + 단계 이름 */
+.fosStage {
+    display: flex;
     align-items: center;
+    gap: 10px;
+    min-width: 0;
 }
-.fosFlow--head {
-    text-align: center;
+.fosStage__seg {
+    display: inline-flex;
+    flex: none;
+    gap: 3px;
 }
-.fosFlow--head em {
-    font-style: normal;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted, #64748b);
-    white-space: nowrap;
-}
-.fosFlow i {
-    position: relative;
-    display: grid;
-    place-items: center;
-    height: 26px;
-}
-/* 다음 단계로 이어지는 선 */
-.fosFlow i:not(:last-child)::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 100%;
-    height: 2px;
+.fosStage__seg i {
+    display: block;
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
     background: var(--fos-track);
-    transform: translateY(-50%);
 }
-.fosFlow i.is-done::before {
+.fosStage__seg i.is-on {
     background: var(--primary, #111827);
 }
-/* 원 안에 단계 번호 */
-.fosFlow i b {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    box-sizing: border-box;
-    border: 2px solid var(--fos-track);
-    border-radius: 50%;
-    background: var(--bg-card, #fff);
-    font-size: 11.5px;
-    font-weight: 600;
-    font-style: normal;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted, #64748b);
-}
-.fosFlow i.is-done b,
-.fosFlow i.is-now b {
-    border-color: var(--primary, #111827);
-    background: var(--primary, #111827);
-    color: var(--bg-card, #fff);
-}
-/* 현재 단계: 링으로 강조 */
-.fosFlow i.is-now b {
-    font-weight: 700;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #111827) 16%, transparent);
-}
-/* 납기 지난 수주는 현재 단계를 위험색으로 */
-.fosFlow--crit i.is-now b {
-    border-color: var(--fos-crit);
+/* 납기 지난 수주는 채워진 칸을 위험색으로 */
+.fosStage--crit .fosStage__seg i.is-on {
     background: var(--fos-crit);
-    color: #fff;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--fos-crit) 16%, transparent);
+}
+.fosStage__text {
+    overflow: hidden;
+    color: var(--text-body, #1e293b);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* ══════════════════════════════════════════
-   ② 수주 상태 (도넛)
+   ③ 거래처별 (한 줄 막대)
+══════════════════════════════════════════ */
+.fosPartners {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.fosPartners li {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) 64px;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+}
+.fosPartners__name {
+    overflow: hidden;
+    font-weight: 500;
+    color: var(--text-body, #1e293b);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fosPartners__num {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.fosPartners__num b {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-heading, #0f172a);
+}
+.fosPartners__num em {
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 600;
+    color: var(--fos-crit);
+    white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════
+   ④ 수주 상태 (도넛)
 ══════════════════════════════════════════ */
 .fosStatus {
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 20px;
 }
 .fosDonut {
     position: relative;
     flex: none;
-    width: 150px;
-    height: 150px;
+    width: 120px;
+    height: 120px;
 }
 .fosDonut__center {
     position: absolute;
@@ -405,9 +493,10 @@
     pointer-events: none;
 }
 .fosDonut__center b {
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
     font-family: 'montserrat', sans-serif;
+    line-height: 1;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
     color: var(--text-heading, #0f172a);
@@ -461,88 +550,12 @@
     border-radius: 2px;
 }
 .fosStatus__num {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 2px;
     font-variant-numeric: tabular-nums;
-    color: var(--text-muted, #64748b);
 }
 .fosStatus__num b {
     font-size: 15px;
     font-weight: 700;
     color: var(--text-heading, #0f172a);
-}
-.fosStatus__num em {
-    min-width: 34px;
-    margin-left: 6px;
-    font-size: 12px;
-    font-style: normal;
-    text-align: right;
-}
-
-/* ══════════════════════════════════════════
-   ③ 거래처별 (가로 누적 막대)
-══════════════════════════════════════════ */
-.fosLegend {
-    display: flex;
-    gap: 14px;
-    font-size: 12px;
-    color: var(--text-muted, #64748b);
-}
-.fosLegend span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-.fosLegend i {
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--primary, #111827);
-}
-.fosLegend i.is-crit {
-    background: var(--fos-crit);
-}
-
-.fosPartners {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-.fosPartners__top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 8px;
-    font-size: 13px;
-}
-.fosPartners__name {
-    overflow: hidden;
-    font-weight: 500;
-    color: var(--text-body, #1e293b);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.fosPartners__num {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    flex: none;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-muted, #64748b);
-}
-.fosPartners__num b {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--text-heading, #0f172a);
-}
-.fosPartners__num .fosBadge {
-    align-self: center;
-    margin-right: 2px;
 }
 
 /* ── 반응형 ── */
@@ -556,6 +569,9 @@
     .fosMain {
         grid-template-columns: 1fr;
     }
+    .fosOrdersCol {
+        min-height: 0;
+    }
     .fosOrdersCol > * {
         position: static;
     }
@@ -568,10 +584,26 @@
     .fosKpis {
         grid-template-columns: 1fr;
     }
-    .fosOrders__row {
-        grid-template-columns: 96px minmax(0, 1fr) 140px 72px;
+    .fosStages {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        row-gap: 20px;
     }
-    .fosFlow--head em {
+    .fosStages__item,
+    .fosStages__item:first-child,
+    .fosStages__item:last-child {
+        padding: 4px 16px;
+    }
+    .fosStages__item:nth-child(odd) {
+        padding-left: 0;
+        border-left: 0;
+    }
+    .fosStages__item::after {
+        display: none;
+    }
+    .fosOrders__row {
+        grid-template-columns: 96px minmax(0, 1fr) 100px 72px;
+    }
+    .fosStage__seg {
         display: none;
     }
 }

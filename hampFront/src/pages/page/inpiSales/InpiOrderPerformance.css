@@ -1,421 +1,72 @@
-/* ══════════════════════════════════════════
-   인피 수주실적현황 전용 (fop-)
-   - 색 토큰(--fd-real / --fd-plan 등)은 FiberDelivery.css 의 .fdScope 것을 그대로 쓴다.
-══════════════════════════════════════════ */
-
-.fopRow > .panel {
-  align-content: start;
-  grid-template-rows: auto 1fr; /* 제목 행 + 카드 */
+/* 인피 수주실적현황 전용 (fop-) — 레이아웃은 InpiDeliveryStatus.css(fdb-) 공용 */
+.fdScope {
+  --fop-open: color-mix(in srgb, var(--primary) 28%, var(--bg-card));
 }
 
-.fopRow .panelInner {
-  align-content: start;
-}
-
-.fdScope .panelTitleRow h2 {
-  font-size: 18px;
-}
-
-/* ── 헤더 바: 제목 + 기간 ── */
-.fopHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.fopHead__title {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  min-width: 0;
-}
-
-.fopHead__title h2 {
+.fopStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-heading);
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
-
-.fopHead__title span {
+.fopStat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 16px 20px;
+}
+.fopStat + .fopStat {
+  border-left: 1px solid var(--border);
+}
+.fopStat dt {
   font-size: 13px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── ② 달성도 (완료 / 품질 두 패널) ── */
-.fopRow {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 16px;
-  align-items: stretch;
-}
-
-.fopRow > * {
-  min-width: 0;
-}
-
-/* 수주 대비 완료 */
-.fopRate {
-  display: grid;
-  gap: 16px;
-}
-
-.fopRate__head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.fopRate__big {
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  color: var(--text-heading);
-  font-variant-numeric: tabular-nums;
-}
-
-.fopRate__sub {
-  flex: 1;
-  min-width: 200px;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--text-muted);
-}
-
-.fopRate__sub b {
-  color: var(--text-heading);
-  font-weight: 700;
-}
-
-.fopRate__bar {
-  display: flex;
-  gap: 2px;
-  height: 28px;
-  overflow: hidden;
-  border-radius: 8px;
-  background: var(--fd-track);
-}
-
-.fopRate__bar span {
-  display: block;
-  height: 100%;
-  min-width: 3px;
-  transition: width 0.25s ease;
-}
-
-.fopRate__bar .isReal { background: var(--fd-real); }
-.fopRate__bar .isPlan { background: var(--fd-plan); }
-
-.fopRate__legend {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-
-.fopRate__legend > div {
-  display: grid;
-  gap: 4px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--bg-subtle);
-  min-width: 0;
-}
-
-.fopRate__legend dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-.fopRate__legend dt i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-
-.fopRate__legend dd {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-heading);
-  font-variant-numeric: tabular-nums;
-}
-
-.fopRate__legend dd small {
-  margin-left: 8px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-/* 완료 품질 */
-.fopMeters {
-  display: grid;
-  gap: 22px;
-  padding-top: 4px;
-}
-
-.fopMeter {
-  display: grid;
-  gap: 8px;
-}
-
-.fopMeter__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 13.5px;
   font-weight: 600;
   color: var(--text-body);
 }
-
-.fopMeter__head b {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-heading);
+.fopStat dd {
+  margin: 0;
   font-variant-numeric: tabular-nums;
 }
-
-.fopMeter__track {
-  height: 10px;
+.fopStat__value {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+.fopStat__desc {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.fopStat__track {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin-top: 8px !important;
   overflow: hidden;
   border-radius: 999px;
   background: var(--fd-track);
 }
-
-.fopMeter__fill {
+.fopStat__track i {
+  display: block;
   height: 100%;
-  border-radius: 999px;
   background: var(--fd-real);
-  transition: width 0.25s ease;
 }
 
-.fopMeter__desc {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-/* ── ④ 거래처별 실적 (헤더가 있는 표형 리스트) ── */
-.fopPartnerTable {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.fopPartners {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fopPartner + .fopPartner {
-  border-top: 1px solid var(--border);
-}
-
-/* 헤더와 본문 행이 같은 컬럼 정의를 쓴다 */
-.fopPartner__row {
-  display: grid;
-  grid-template-columns:
-    minmax(130px, 190px) minmax(120px, 1fr) 64px 96px 96px 96px 20px;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  padding: 0 16px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 13.5px;
-  text-align: left;
-}
-
-button.fopPartner__row {
-  min-height: 56px;
-  cursor: pointer;
-}
-
-button.fopPartner__row:hover {
-  background: var(--bg-subtle);
-}
-
-button.fopPartner__row:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
-}
-
-.fopPartner__row--head {
-  height: 40px;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.fopPartner__row .isNum {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.fopPartner__name {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.fopPartner__name b {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-heading);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fopPartner__name small {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-/* 막대: 가장 큰 거래처를 100%로 두고 상대 길이, 안쪽은 완료 / 진행 중 비율 */
-.fopPartner__track {
-  display: block;
-  height: 12px;
-  border-radius: 6px;
-  background: var(--fd-track);
-  overflow: hidden;
-}
-
-.fopPartner__bar {
-  display: flex;
-  gap: 2px;
-  height: 100%;
-  min-width: 4px;
-}
-
-.fopPartner__bar .isReal { background: var(--fd-real); }
-.fopPartner__bar .isPlan { background: var(--fd-plan); }
-
-.fopPartner__bar span {
-  display: block;
-  min-width: 2px;
-  flex-basis: 0;
-}
-
-.fopPartner__rate {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-heading);
-}
-
-.fopPartner__chevron {
-  width: 18px;
-  height: 18px;
-  color: var(--text-muted);
-  transition: transform 0.18s ease;
-}
-
-.fopPartner.isOpen .fopPartner__chevron {
-  transform: rotate(180deg);
-}
-
-.fopPartner__detail {
-  display: grid;
-  gap: 2px;
-  padding: 6px 16px 14px;
-  background: var(--bg-subtle);
-  border-top: 1px dashed var(--border);
-}
-
-.fopOrderLine {
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) 90px 100px;
-  align-items: center;
-  gap: 12px;
-  min-height: 38px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.fopOrderLine i {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-
-.fopOrderLine__status {
-  color: var(--text-muted);
-}
-
-.fopOrderLine__fee {
-  text-align: right;
-  color: var(--text-heading);
-  font-weight: 600;
-}
-
-/* ── 반응형 (공용 레이아웃 컨테이너 기준) ── */
-@container content (max-width: 1024px) {
-  .fopRow {
+@container content (max-width: 720px) {
+  .fopStats {
     grid-template-columns: 1fr;
   }
-}
-
-@container content (max-width: 900px) {
-  .fopHideMd {
-    display: none;
-  }
-
-  .fopPartner__row {
-    grid-template-columns: minmax(110px, 170px) minmax(80px, 1fr) 64px 20px;
+  .fopStat + .fopStat {
+    border-left: 0;
+    border-top: 1px solid var(--border);
   }
 }
 
-@container content (max-width: 560px) {
-  .fopPartner__row {
-    grid-template-columns: minmax(0, 1fr) 56px 20px;
-    row-gap: 8px;
-  }
-
-  button.fopPartner__row {
-    padding-block: 10px;
-  }
-
-  .fopPartner__track {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .fopPartner__row--head span:nth-child(2) {
-    display: none;
-  }
-}
-
-@media (max-width: 640px) {
-  .fopRate__legend {
-    grid-template-columns: 1fr;
-  }
-
-  .fopOrderLine {
-    grid-template-columns: 10px minmax(0, 1fr) 70px 84px;
-    gap: 8px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fopRate__bar span,
-  .fopMeter__fill,
-  .fopPartner__chevron {
-    transition: none;
-  }
+.fopToggle {
+  justify-self: start;
+  align-self: flex-start;
 }
