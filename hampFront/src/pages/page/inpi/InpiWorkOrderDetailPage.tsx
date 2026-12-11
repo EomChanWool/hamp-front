@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -13,7 +13,9 @@ import {
   FiberWorkOrderApi,
   type FiberInputReceiptResponse,
   type FiberWorkOrderDetailResponse,
+  type FiberWorkOrderResponse,
 } from '@/api/inpi/FiberWorkOrder'
+import { FiberLotApi, type FiberLotResponse } from '@/api/inpi/FiberLot'
 import {
   FIBER_WO_STATUS_LABEL,
   FIBER_WO_STATUS_TONE,
@@ -31,6 +33,27 @@ import '@/pages/page/inpi/Inpi.css'
 import '@/pages/page/ioInpi/InpiOutbound.css'
 
 const LIST_PATH = '/inpi/work-orders'
+
+/**
+ * 수동 LOT 확인용 조회 크기
+ * - LOT 목록 API 에 workId 필터가 없어 수주번호 + 수동 + 정상으로 조회한 뒤 workId 로 다시 거른다
+ */
+const MANUAL_LOT_CHECK_SIZE = 100
+
+/** 이 작업지시 아래 수동 등록된 LOT 조회 (작업지시 취소 가능 여부 판단용) */
+async function fetchManualLots(wo: Pick<FiberWorkOrderResponse, 'workId' | 'orderCode'>): Promise<FiberLotResponse[]> {
+  const res = await FiberLotApi.getList({
+    orderCode: wo.orderCode,
+    sourceType: 'MANUAL',
+    status: 'NORMAL',
+    page: 0,
+    size: MANUAL_LOT_CHECK_SIZE,
+    sort: 'createdAt,desc',
+  })
+  return (res.data?.content ?? []).filter((lot) => lot.workId === wo.workId)
+}
+
+type ManualLotState = 'idle' | 'loading' | 'done' | 'error'
 
 const esc = (value: unknown) =>
   String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string)
@@ -152,6 +175,9 @@ export function InpiWorkOrderDetailPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [form, setForm] = useState({ workDate: '', managerId: '', note: '' })
   const [formError, setFormError] = useState('')
+  const [manualLots, setManualLots] = useState<FiberLotResponse[]>([])
+  const [manualLotState, setManualLotState] = useState<ManualLotState>('idle')
+  const manualLotReqSeq = useRef(0)
 
   const goList = () => navigate({ pathname: LIST_PATH, search: location.search })
 
@@ -175,6 +201,26 @@ export function InpiWorkOrderDetailPage() {
           console.error('투입 가능 원물 LOT 조회 실패:', error)
           setReceipts([])
         })
+      // 수동 LOT 이 걸려 있으면 작업지시를 취소할 수 없다 (LOT 삭제 기능 없음)
+      const seq = ++manualLotReqSeq.current
+      if (data.workOrder.status === 'CANCELLED') {
+        setManualLots([])
+        setManualLotState('idle')
+      } else {
+        setManualLotState('loading')
+        fetchManualLots(data.workOrder)
+          .then((list) => {
+            if (seq !== manualLotReqSeq.current) return
+            setManualLots(list)
+            setManualLotState('done')
+          })
+          .catch((error) => {
+            if (seq !== manualLotReqSeq.current) return
+            console.error('수동 LOT 조회 실패:', error)
+            setManualLots([])
+            setManualLotState('error')
+          })
+      }
     } catch (error) {
       console.error('섬유 작업지시 상세 조회 실패:', error)
       setLoadError(getErrorMessage(error, '작업지시 상세 정보를 불러오는 중 오류가 발생했습니다.'))
@@ -252,6 +298,10 @@ export function InpiWorkOrderDetailPage() {
   const editable = canEditWo(status)
   const receivedQty = receipts.reduce((sum, r) => sum + r.receiptQty, 0)
   const allocatedTotal = products.reduce((sum, p) => sum + p.allocatedQty, 0)
+  const hasManualLot = manualLots.length > 0
+  const manualLotQty = manualLots.reduce((sum, l) => sum + (l.lotQty ?? 0), 0)
+  /** 취소 버튼 노출: 대기/작업 중 + 수동 LOT 없음 */
+  const showCancelButton = (status === 'WAITING' || status === 'IN_PROGRESS') && !hasManualLot
 
   const handleSave = () => {
     if (!form.workDate) {
@@ -272,12 +322,17 @@ export function InpiWorkOrderDetailPage() {
   }
 
   // 작업지시는 삭제하지 않고 취소로만 관리한다 (기록 보존)
-  const handleCancel = () =>
-    runAction(
+  const handleCancel = () => {
+    if (hasManualLot) {
+      window.alert(`수동 등록 LOT ${manualLots.length}건이 있어 작업지시를 취소할 수 없습니다.`)
+      return
+    }
+    return runAction(
       `${wo.workId} 작업지시를 취소할까요?\n취소하면 같은 수주(${wo.orderCode})로 작업지시를 새로 만들 수 있습니다.`,
       () => FiberWorkOrderApi.cancel(wo.workId),
       '취소되었습니다.',
     )
+  }
 
   const handleRevertStart = () =>
     runAction(
@@ -315,6 +370,7 @@ export function InpiWorkOrderDetailPage() {
     { label: '시작일', value: form.workDate },
     { label: '담당자', value: selectedManager ? selectedManager.userNm ?? selectedManager.userId : wo.managerNm ?? '' },
     { label: '실적', value: `${perfCount}줄 · 투입 ${fmtKg(wo.inputQty)}kg · 생산 ${fmtKg(wo.outputQty)}kg` },
+    ...(hasManualLot ? [{ label: '수동 LOT', value: `${manualLots.length}건 · ${fmtKg(manualLotQty)}kg` }] : []),
   ]
 
   return (
@@ -644,6 +700,20 @@ export function InpiWorkOrderDetailPage() {
             {status === 'CANCELLED' && (
               <div className="fwo-info">취소된 작업지시입니다. 같은 수주로 작업지시를 새로 만들 수 있습니다.</div>
             )}
+            {status !== 'CANCELLED' && hasManualLot && (
+              <div className="fwo-info" role="note">
+                이 작업지시 아래 <b>수동 등록 LOT {manualLots.length}건</b>({fmtKg(manualLotQty)} kg)이 있어{' '}
+                <b>작업지시를 취소할 수 없습니다.</b>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {manualLots.slice(0, 5).map((l) => (
+                    <li key={l.lotCode}>
+                      <span className="fwo-code">{l.lotCode}</span> · {l.productItemNm || l.productItemCode} · {fmtKg(l.lotQty)} kg
+                    </li>
+                  ))}
+                  {manualLots.length > 5 && <li>외 {manualLots.length - 5}건</li>}
+                </ul>
+              </div>
+            )}
 
             <div className="formActions">
               {editable && (
@@ -671,19 +741,27 @@ export function InpiWorkOrderDetailPage() {
                   시작 취소 (잘못 스캔)
                 </button>
               )}
-              {(status === 'WAITING' || status === 'IN_PROGRESS') && (
+              {showCancelButton && (
                 <button
                   type="button"
                   className="btnDanger"
                   onClick={handleCancel}
-                  disabled={isBusy || !canCancelWo(status, perfCount)}
+                  disabled={isBusy || manualLotState === 'loading' || !canCancelWo(status, perfCount)}
+                  title={manualLotState === 'loading' ? '수동 LOT 확인 중입니다.' : undefined}
                 >
                   작업지시 취소
                 </button>
               )}
               {status === 'IN_PROGRESS' && perfCount > 0 && (
                 <p className="fwo-disabledReason">
-                  실적 줄이 {perfCount}개 있어 시작 취소/작업지시 취소를 할 수 없습니다. 실적을 먼저 삭제해야 합니다.
+                  {hasManualLot
+                    ? `실적 줄이 ${perfCount}개 있어 시작 취소를 할 수 없습니다. 실적을 먼저 삭제해야 합니다.`
+                    : `실적 줄이 ${perfCount}개 있어 시작 취소/작업지시 취소를 할 수 없습니다. 실적을 먼저 삭제해야 합니다.`}
+                </p>
+              )}
+              {showCancelButton && manualLotState === 'error' && (
+                <p className="fwo-disabledReason">
+                  수동 LOT 여부를 확인하지 못했습니다. 취소 시 서버에서 다시 확인합니다.
                 </p>
               )}
               <button type="button" className="ghostButton" onClick={goList} disabled={isBusy}>

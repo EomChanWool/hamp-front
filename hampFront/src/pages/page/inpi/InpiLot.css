@@ -487,6 +487,45 @@
   background: #1a3a2e;
 }
 
+/* 수동 등록 경고 (작업지시 선택 후, 한 줄 안내) */
+.flot-warn {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #8a5a0e;
+  background: #fdf7ea;
+  border: 1px solid #f1e0b8;
+  border-radius: 9px;
+}
+
+.flot-warn svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: #d08a17;
+}
+
+.flot-warn b {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .flot-warn {
+  color: #f5c46b;
+  background: rgba(245, 180, 60, 0.1);
+  border-color: rgba(245, 180, 60, 0.25);
+}
+
+[data-theme="dark"] .flot-warn svg {
+  color: #f5c46b;
+}
+
 .flot-errorBox {
   padding: 10px 14px;
   font-size: 13px;
