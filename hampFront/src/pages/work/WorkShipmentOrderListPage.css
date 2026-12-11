@@ -174,7 +174,7 @@
   color: #f87171;
 }
 
-/* ── 섹션 (출고 품목 / 출고 확정 LOT) ───────────────── */
+/* ── 섹션 (박스 스캔 / 출고 품목 / 스캔한 박스) ───────────────── */
 .workOutboundLinesSection {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -303,7 +303,7 @@
   color: #9cb5aa;
 }
 
-/* ── 출고 확정 LOT 목록 ───────────────────────────── */
+/* ── 박스 목록 행 (스캔한 박스 - 확정 전 목록에서 사용) ───────────────────────────── */
 .workOutboundLotCount {
   margin-left: auto;
   font-weight: 600;
@@ -687,20 +687,15 @@
   cursor: not-allowed;
 }
 
-/* ── 하단 출고 확정 바 (스크롤해도 하단에 고정) ───────────────── */
+/* ── 하단 출고 확정 바 (화면 맨 아래에 일반 섹션처럼 배치) ───────────────── */
 .workShipConfirmBar {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 14px 16px 16px;
   border-radius: 14px;
-  background: rgba(17, 24, 39, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(6px);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .workShipConfirmBar .woEntryWarn,
