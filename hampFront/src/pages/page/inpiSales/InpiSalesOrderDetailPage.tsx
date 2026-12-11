@@ -398,7 +398,8 @@ export function InpiSalesOrderDetailPage() {
     if (!order || isCancelling || isCancelled) return;
 
     const confirmed = window.confirm(
-      `${order.orderCode} 수주를 취소하시겠습니까?\n수정 중인 내용은 저장되지 않고, 상태만 '취소'로 변경됩니다.`
+      `${order.orderCode} 수주를 취소하시겠습니까?\n수주 상태가 '취소'로 변경되며, 취소 후에는 더 이상 수정할 수 없습니다.
+현재 수정 중인 내용은 저장되지 않고 취소됩니다.`
     );
     if (!confirmed) return;
 
