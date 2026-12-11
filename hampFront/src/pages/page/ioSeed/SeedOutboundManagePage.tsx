@@ -359,7 +359,7 @@ export function SeedOutboundManagePage() {
    * 승인 (CONFIRMED → DONE)
    * - 1건: POST /shipment-orders/{shipId}/approve
    * - 2건 이상: POST /shipment-orders/approve { shipIds } (다건 승인 API 한 번 호출)
-   * - 승인되면 서버가 SSE 신호를 보내고, 그 신호로 승인대기 목록을 다시 조회한다
+   * - 승인 성공 시 승인대기 목록을 바로 다시 조회한다 (SSE 신호로도 재조회됨)
    * - CONFIRMED 가 아니면 400 (SHIPMENT_STATUS_INVALID)
    */
   const approve = async (targets: ShipmentOrderListResponse[]) => {
@@ -383,6 +383,9 @@ export function SeedOutboundManagePage() {
         await ShipmentOrderApi.approveBulk(ids);
       }
       setSelected(new Set());
+      // 승인 응답은 서버 커밋 이후에 오므로, 여기서 바로 승인대기 목록을 다시 조회한다
+      // (SSE 신호에만 의존하면 신호 누락 / 커밋 전 발송 시 목록이 그대로 남음)
+      loadPending(true);
       // 아래 전체 목록의 상태(승인대기 → 완료)도 갱신
       setRefreshKey((key) => key + 1);
     } catch (error) {
