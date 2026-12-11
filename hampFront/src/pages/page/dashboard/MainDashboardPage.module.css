@@ -39,8 +39,8 @@
 }
 
 .kpiCard {
-  background: color-mix(in srgb, var(--accent) 14%, var(--bg-card));
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px;
   display: flex;
