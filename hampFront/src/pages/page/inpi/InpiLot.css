@@ -1,17 +1,136 @@
 /* 인피 LOT관리 전용 스타일 (flot- 접두사)
-   - 표/읽기 그리드/스테퍼/안내문은 Inpi.css 의 fwo- / fsh- 클래스를 그대로 쓴다. */
+   - 표/안내문/탭은 Inpi.css · ioInpi.css 의 fwo- / fsh- / toggle 클래스를 그대로 쓴다. */
 
 .flot-code {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 13.5px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #14181f);
+}
+
+.flot-code.is-cancelled {
+  color: var(--text-muted, #64748b);
+  text-decoration: line-through;
+}
+
+.flot-block {
+  display: block;
+}
+
+.flot-titleCode {
+  font-size: 17px;
+}
+
+.flot-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+/* ==========================================================================
+   목록 표시
+   ========================================================================== */
+
+.flot-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.flot-tag.is-auto {
+  background: #e9f0fa;
+  color: #2a5da8;
+}
+
+.flot-tag.is-manual {
+  background: #fcf3e0;
+  color: #9a6410;
+}
+
+.flot-tag.is-normal {
+  background: #e8f6ef;
+  color: #1b7a52;
+}
+
+.flot-tag.is-cancel {
+  background: #fbe9eb;
+  color: #c0293d;
+}
+
+[data-theme="dark"] .flot-tag.is-auto {
+  background: rgba(96, 140, 230, 0.18);
+  color: #a9c4ff;
+}
+
+[data-theme="dark"] .flot-tag.is-manual {
+  background: rgba(245, 180, 60, 0.15);
+  color: #f5c46b;
+}
+
+[data-theme="dark"] .flot-tag.is-normal {
+  background: rgba(52, 199, 135, 0.15);
+  color: #6ee7b7;
+}
+
+[data-theme="dark"] .flot-tag.is-cancel {
+  background: rgba(248, 113, 113, 0.15);
+  color: #f87171;
+}
+
+/* 포장 · 출고 막대 */
+.flot-pkg {
+  display: grid;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.flot-pkg__bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.flot-pkg__bar i {
+  flex: 1;
+  border-radius: 3px;
+  background: #e3e6ea;
+}
+
+.flot-pkg__bar.is-ratio {
+  gap: 0;
+  border-radius: 3px;
+  background: #e3e6ea;
+  overflow: hidden;
+}
+
+.flot-pkg__bar.is-ratio i {
+  flex: none;
+  border-radius: 0;
+}
+
+.flot-pkg__bar i.is-shipped {
+  background: #1b7a52;
+}
+
+.flot-pkg small {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
   font-variant-numeric: tabular-nums;
 }
 
-/* 목록 로딩 중 흐리게 */
-.flot-loading {
-  opacity: 0.55;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
+[data-theme="dark"] .flot-pkg__bar i,
+[data-theme="dark"] .flot-pkg__bar.is-ratio {
+  background: #2e3340;
+}
+
+[data-theme="dark"] .flot-pkg__bar i.is-shipped {
+  background: #6ee7b7;
 }
 
 /* ==========================================================================
@@ -34,7 +153,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 640px;
+  max-width: 680px;
   max-height: calc(100vh - 48px);
   background: var(--bg-card, #ffffff);
   border: 1px solid var(--border, #e3e6ea);
@@ -46,7 +165,7 @@
 }
 
 .flot-modal.is-lg {
-  max-width: 960px;
+  max-width: 900px;
 }
 
 .flot-modal__head {
@@ -82,6 +201,7 @@
 
 .flot-modal__metaText {
   font-size: 13px;
+  line-height: 1.5;
   color: var(--text-muted, #64748b);
   font-variant-numeric: tabular-nums;
 }
@@ -161,40 +281,45 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .flot-modalBackdrop,
-  .flot-modal {
-    animation: none;
-  }
+/* 읽기 그리드 (상세 / 작업지시 정보) */
+.flot-readGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
 }
 
-@media (max-width: 640px) {
-  .flot-modalBackdrop {
-    align-items: flex-end;
-    padding: 0;
-  }
+.flot-readGrid.is-wide {
+  grid-column: 1 / -1;
+}
 
-  .flot-modal,
-  .flot-modal.is-lg {
-    max-width: none;
-    max-height: 92vh;
-    border-radius: 16px 16px 0 0;
-  }
+.flot-readGrid > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #ebecee);
+  border-radius: 9px;
+  background: var(--bg-subtle, #f8fafc);
+}
 
-  .flot-modal__head,
-  .flot-modal__body {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
+.flot-readGrid > div.is-wide {
+  grid-column: 1 / -1;
+}
 
-  .flot-modal__foot {
-    flex-wrap: wrap;
-    padding: 12px 16px;
-  }
+.flot-readGrid dt {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
 
-  .flot-modal__footInfo {
-    flex-basis: 100%;
-  }
+.flot-readGrid dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.flot-readGrid dd .fwo-sub {
+  font-weight: 400;
 }
 
 /* ==========================================================================
@@ -203,11 +328,7 @@
 
 .flot-form {
   display: grid;
-  gap: 20px;
-}
-
-.flot-form .fwo-info {
-  margin: 0;
+  gap: 18px;
 }
 
 .flot-form .fwo-fieldError {
@@ -216,8 +337,8 @@
 
 .flot-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .flot-field {
@@ -233,7 +354,7 @@
 
 .flot-field > span {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-body, #5b6472);
 }
 
@@ -243,7 +364,8 @@
 }
 
 .flot-field input,
-.flot-field select {
+.flot-field select,
+.flot-field textarea {
   width: 100%;
   height: 40px;
   box-sizing: border-box;
@@ -257,9 +379,16 @@
   outline: none;
 }
 
+.flot-field textarea {
+  height: auto;
+  min-height: 64px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
 .flot-field input:focus-visible,
 .flot-field select:focus-visible,
-.flot-pack input:focus-visible {
+.flot-field textarea:focus-visible {
   border-color: #17875f;
   box-shadow: 0 0 0 3px rgba(23, 135, 95, 0.18);
 }
@@ -276,76 +405,101 @@
 
 [data-theme="dark"] .flot-field input,
 [data-theme="dark"] .flot-field select,
-[data-theme="dark"] .flot-pack input {
+[data-theme="dark"] .flot-field textarea {
   color-scheme: dark;
   border-color: #334155;
 }
 
-/* 포장 목록 */
-.flot-packs {
+/* 포장 행 */
+.flot-pkgRows {
   display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--border, #ebecee);
-  border-radius: 12px;
-  background: var(--bg-subtle, #f8fafc);
-}
-
-.flot-packs__head {
-  display: grid;
-  gap: 2px;
-  font-size: 14px;
-}
-
-.flot-packs__head span {
-  font-size: 12.5px;
-  color: var(--text-muted, #64748b);
-}
-
-.flot-packs__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.flot-pack {
+.flot-pkgRow {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  grid-template-columns: 190px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
-.flot-pack__seq {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 13px;
+.flot-pkgRow .flot-code {
+  font-size: 12.5px;
+  white-space: nowrap;
   color: var(--text-muted, #64748b);
 }
 
-.flot-pack input {
-  height: 36px;
-  min-width: 0;
-  padding: 0 10px;
-  font: inherit;
-  font-size: 14px;
+.flot-suffix {
+  position: relative;
+}
+
+.flot-field .flot-suffix input {
+  padding-right: 38px;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: var(--text-heading, #14181f);
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-strong, #c7cdd5);
-  border-radius: 8px;
-  outline: none;
 }
 
-.flot-pack__unit {
+.flot-suffix span {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
   font-size: 13px;
   color: var(--text-muted, #64748b);
+  pointer-events: none;
 }
 
-.flot-packs > .ghostButton {
-  justify-self: start;
+.flot-dashedBtn {
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body, #1e293b);
+  background: transparent;
+  border: 1px dashed var(--border-strong, #c7cdd5);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.flot-dashedBtn:hover {
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.flot-sumLine {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  color: var(--text-heading, #14181f);
+  background: #dff7ec;
+  border-radius: 9px;
+}
+
+.flot-sumLine b {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .flot-sumLine {
+  background: #1a3a2e;
+}
+
+.flot-errorBox {
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #c0293d;
+  background: #fbe9eb;
+  border-radius: 8px;
+}
+
+[data-theme="dark"] .flot-errorBox {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.15);
 }
 
 .flot-submit {
@@ -376,11 +530,12 @@
 
 .flot-detail {
   display: grid;
-  gap: 24px;
+  gap: 20px;
 }
 
 .flot-detail .fshCancelBar,
-.flot-detail .fwo-lockNote {
+.flot-detail .fwo-lockNote,
+.flot-detail .fwo-info {
   margin: 0;
 }
 
@@ -409,19 +564,60 @@
 
 /* 모달 안 표는 패널보다 행 높이를 낮춘다 */
 .flot-modal .fwo-table td {
-  height: 52px;
+  height: 48px;
   padding-top: 10px;
   padding-bottom: 10px;
 }
 
-@media (max-width: 900px) {
-  .flot-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* ==========================================================================
+   반응형 / 모션
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .flot-grid,
+  .flot-readGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .flot-pkgRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .flot-pkgRow .flot-code {
+    grid-column: 1 / -1;
+  }
+
+  .flot-modalBackdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .flot-modal,
+  .flot-modal.is-lg {
+    max-width: none;
+    max-height: 92vh;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .flot-modal__head,
+  .flot-modal__body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .flot-modal__foot {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .flot-modal__footInfo {
+    flex-basis: 100%;
   }
 }
 
-@media (max-width: 560px) {
-  .flot-grid {
-    grid-template-columns: 1fr;
+@media (prefers-reduced-motion: reduce) {
+  .flot-modalBackdrop,
+  .flot-modal {
+    animation: none;
   }
 }
