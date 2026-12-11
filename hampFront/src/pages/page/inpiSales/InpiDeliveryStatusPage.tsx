@@ -15,29 +15,24 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import type { ColumnDef } from '@tanstack/react-table';
 import { Panel } from '@/components/card/Panel';
+import { CusTable } from '@/components/table/CusTable';
 import { SearchBand, type SearchField } from '@components/search/SearchBand';
 import Spinner from '@/components/common/Spinner';
 import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from '@/api/sales/BusinessPartner';
 import {
   FiberDeliveryApi,
-  type FiberDeliveryRevenueMonthly,
   type FiberDeliveryRevenueOrder,
   type FiberDeliveryRevenuePartner,
   type FiberDeliveryRevenueResponse,
 } from '@/api/sales/FiberDelivery';
 import { formatDaysToDue, formatMan, formatWon, STAGE_LABEL } from './fiberDeliveryShared';
 import './FiberDelivery.css';
+import './InpiDeliveryStatus.css';
 import '@/App.css';
 
-const PERIOD_TABS: { months: number; label: string }[] = [
-  { months: 3, label: '최근 3개월' },
-  { months: 6, label: '최근 6개월' },
-  { months: 12, label: '최근 12개월' },
-];
-
-const AXIS_TICK = { fill: 'var(--text-muted, #64748b)', fontSize: 12 };
-const ORDER_LIST_LIMIT = 8;
+const PERIOD_TABS = [3, 6, 12];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 'yyyy-MM-dd' → UTC 기준 epoch(ms). 시간대 영향 없이 날짜 차이만 계산하기 위함 */
@@ -59,19 +54,9 @@ type OpenOrderRow = FiberDeliveryRevenueOrder & { daysToDue: number | null };
 
 const isOverdue = (o: OpenOrderRow) => o.daysToDue !== null && o.daysToDue < 0;
 
-/* ══════════════════════════════════════════
-   KPI 카드 (기존 그대로)
-══════════════════════════════════════════ */
 type KpiTone = 'blue' | 'orange' | 'green' | 'amber';
 
-function KpiCard({
-  Icon,
-  tone,
-  label,
-  value,
-  unit,
-  sub,
-}: {
+function KpiCard({ Icon, tone, label, value, unit, sub }: {
   Icon: typeof BanknotesIcon;
   tone: KpiTone;
   label: string;
@@ -96,174 +81,144 @@ function KpiCard({
   );
 }
 
-/* ══════════════════════════════════════════
-   수익 구성 : 실현(실선) | 남은 예정(사선) 단일 누적 막대
-══════════════════════════════════════════ */
-function CompositionBar({ data }: { data: FiberDeliveryRevenueResponse }) {
-  const real = data.realizedTotal ?? 0;
-  const plan = data.remainingTotal ?? 0;
-  const total = real + plan;
-  if (!total) return <div className="fdEmpty">집계할 수익이 없습니다.</div>;
+/* 월별 실현 : 막대 그래프 */
+const AXIS_TICK = { fill: 'var(--text-muted, #64748b)', fontSize: 12 };
 
-  const realPct = (real / total) * 100;
-  return (
-    <div className="fdComp">
-      <div className="fdCompFigures">
-        <div>
-          <span className="fdCompFigures__label">
-            <i className="fdSw fdSw--real" />
-            실현
-          </span>
-          <strong className="fdCompFigures__value">
-            {formatWon(real)}
-            <small>원</small>
-          </strong>
-          <span className="fdCompFigures__meta">
-            {Math.round(realPct)}% · {data.realizedCount}건
-          </span>
-        </div>
-        <div className="isRight">
-          <span className="fdCompFigures__label">
-            <i className="fdSw fdSw--plan" />
-            남은 예정
-          </span>
-          <strong className="fdCompFigures__value">
-            {formatWon(plan)}
-            <small>원</small>
-          </strong>
-          <span className="fdCompFigures__meta">
-            {100 - Math.round(realPct)}% · {data.remainingCount}건
-          </span>
-        </div>
-      </div>
-      <div
-        className="fdCompBar"
-        role="img"
-        aria-label={`실현 ${formatWon(real)}원, 남은 예정 ${formatWon(plan)}원`}
-      >
-        {real > 0 && <span className="fdCompSeg isReal" style={{ width: `${realPct}%` }} />}
-        {plan > 0 && <span className="fdCompSeg isPlan" style={{ width: `${100 - realPct}%` }} />}
-      </div>
-    </div>
-  );
-}
-
-/* ══════════════════════════════════════════
-   월별 툴팁 (월별 실현 수익)
-══════════════════════════════════════════ */
 function MonthlyTooltip({ active, payload }: any) {
   if (!active || !payload?.length) return null;
-  const m: FiberDeliveryRevenueMonthly = payload[0].payload;
+  const m = payload[0].payload as FiberDeliveryRevenueResponse['monthly'][number];
   return (
     <div className="fdTooltip">
-      <b>{m.month.replace('-', '년 ')}월 실현</b>
-      <div className="fdTooltip__row">
-        <span>
-          <i className="fdSw fdSw--real" />
-          실현 수익
-        </span>
-        <b>{formatWon(m.amount)}원</b>
-      </div>
-      <div className="fdTooltip__row">
-        <span>납품완료</span>
-        <b>{m.count}건</b>
-      </div>
+      <b>{m.month.replace('-', '년 ')}월</b>
+      <div className="fdTooltip__row"><span>실현 수익</span><b>{formatWon(m.amount)}원</b></div>
+      <div className="fdTooltip__row"><span>납품완료</span><b>{m.count}건</b></div>
       {m.forcedCount > 0 && (
-        <div className="fdTooltip__row">
-          <span>그중 강제 마감</span>
-          <span>{m.forcedCount}건</span>
-        </div>
+        <div className="fdTooltip__row"><span>그중 강제 마감</span><span>{m.forcedCount}건</span></div>
       )}
     </div>
   );
 }
 
-/* ══════════════════════════════════════════
-   남은 예정 수익 : 단계별 얇은 막대 리스트 (단계를 누르면 수주·납기 펼침)
-══════════════════════════════════════════ */
-function StageList({ stages, orders }: { stages: StageRow[]; orders: OpenOrderRow[] }) {
-  const max = Math.max(...stages.map((s) => s.amount), 1);
-  if (!stages.length) return <div className="fdEmpty">남은 예정 수익이 없습니다.</div>;
-
+function MonthlyChart({ monthly }: { monthly: FiberDeliveryRevenueResponse['monthly'] }) {
+  const rows = monthly.map((m) => ({ ...m, label: `${Number(m.month.slice(5))}월` }));
   return (
-    <ul className="fdRank">
-      {stages.map((st) => {
-        const list = orders.filter((o) => o.stage === st.stage);
-        const shown = list.slice(0, ORDER_LIST_LIMIT);
-        return (
-          <li key={st.stage}>
-            <details className="fdRank__item">
-              <summary className="fdRank__row">
-                <span className="fdRank__name">{st.label}</span>
-                <span className="fdRank__bar" aria-hidden>
-                  <i className="isPlan" style={{ width: `${(st.amount / max) * 100}%` }} />
-                </span>
-                <span className="fdRank__num">
-                  {formatMan(st.amount)}
-                  <small>{st.count}건</small>
-                </span>
-              </summary>
-              {shown.length > 0 && (
-                <ul className="fdRank__orders">
-                  {shown.map((o) => (
-                    <li key={o.orderCode}>
-                      <span className="fdCode">{o.orderCode}</span>
-                      <span>{o.bpNm}</span>
-                      <span className={isOverdue(o) ? 'fdOverText' : ''}>{formatDaysToDue(o.daysToDue)}</span>
-                    </li>
-                  ))}
-                  {list.length > shown.length && <li className="isMore">외 {list.length - shown.length}건</li>}
-                </ul>
-              )}
-            </details>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="fdChartBox">
+      <ResponsiveContainer width="100%" height={220}>
+        <BarChart data={rows} margin={{ top: 24, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--fd-grid)" />
+          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--fd-axis)' }} tick={AXIS_TICK} />
+          <YAxis width={56} tickLine={false} axisLine={false} tick={AXIS_TICK} tickFormatter={(v: number) => (v ? `${+(v / 10000).toFixed(1)}만` : '0')} />
+          <Tooltip cursor={{ fill: 'var(--fd-cursor)' }} content={<MonthlyTooltip />} />
+          <Bar dataKey="amount" fill="var(--fd-real)" radius={[4, 4, 0, 0]} maxBarSize={36}>
+            <LabelList
+              dataKey="count"
+              position="top"
+              className="fdDataLabel"
+              formatter={(v: any) => (v ? `${v}건` : '')}
+            />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 
-/* ══════════════════════════════════════════
-   거래처별 수익 : 얇은 누적 막대 리스트 (실현 실선 + 남은 예정 사선)
-══════════════════════════════════════════ */
-function PartnerList({ partners }: { partners: FiberDeliveryRevenuePartner[] }) {
-  const max = Math.max(...partners.map((p) => (p.realized ?? 0) + (p.remaining ?? 0)), 1);
+/* 진행 중 수주 컬럼 (납기순 고정이라 헤더 정렬은 끔) */
+const ORDER_COLUMNS: ColumnDef<OpenOrderRow>[] = [
+  { accessorKey: 'orderCode', header: '수주번호', enableSorting: false },
+  { accessorKey: 'bpNm', header: '거래처', enableSorting: false },
+  {
+    id: 'stage',
+    header: '진행 단계',
+    cell: ({ row: { original: o } }) => (o.stage ? STAGE_LABEL[o.stage] ?? o.stage : '-'),
+  },
+  {
+    id: 'processingFee',
+    header: '가공비',
+    cell: ({ row: { original: o } }) => `${formatWon(o.processingFee ?? 0)}원`,
+  },
+  { id: 'dueDate', header: '납기일', cell: ({ row: { original: o } }) => o.dueDate ?? '-' },
+  {
+    id: 'daysToDue',
+    header: '남은 일수',
+    cell: ({ row: { original: o } }) => (
+      <span className={isOverdue(o) ? 'fdOverText' : ''}>{formatDaysToDue(o.daysToDue)}</span>
+    ),
+  },
+];
+
+/* 진행 중 수주 */
+function OpenOrders({ stages, orders }: { stages: StageRow[]; orders: OpenOrderRow[] }) {
+  const [selected, setSelected] = useState('');
+  const active = stages.some((s) => s.stage === selected) ? selected : '';
+  const rows = active ? orders.filter((o) => o.stage === active) : orders;
+  const tabs = [
+    { key: '', label: '전체', count: orders.length },
+    ...stages.map((s) => ({ key: String(s.stage), label: s.label, count: s.count })),
+  ];
+
+  const overdueTotal = orders.filter(isOverdue).length;
+
   return (
-    <ul className="fdRank fdRank--partner">
-      {partners.map((p) => {
-        const real = p.realized ?? 0;
-        const plan = p.remaining ?? 0;
-        return (
-          <li key={p.bpCode ?? p.bpNm}>
-            <div className="fdRank__row">
-              <span className="fdRank__name" title={p.bpNm}>
-                {p.bpNm}
-              </span>
-              <span
-                className="fdRank__bar"
-                role="img"
-                aria-label={`${p.bpNm} 실현 ${formatWon(real)}원, 남은 예정 ${formatWon(plan)}원`}
-              >
-                <i className="isReal" style={{ width: `${(real / max) * 100}%` }} />
-                <i className="isPlan" style={{ width: `${(plan / max) * 100}%` }} />
-              </span>
-              <span className="fdRank__num">
-                {formatMan(real + plan)}
-                <small>
-                  실현 {formatMan(real)} · 예정 {formatMan(plan)}
-                </small>
-              </span>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <div className="fdbBar">
+        <div className="toggleGroup" role="group" aria-label="진행 단계 필터">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key || 'all'}
+              type="button"
+              className={`toggleButton${active === tab.key ? ' isActive' : ''}`}
+              aria-pressed={active === tab.key}
+              onClick={() => setSelected(tab.key)}
+            >
+              {tab.label}
+              <span className="toggleCount">{tab.count}</span>
+            </button>
+          ))}
+        </div>
+        {overdueTotal > 0 && <span className="fdOverText fdbOver">납기 지남 {overdueTotal}건</span>}
+      </div>
+      <div className="fdbTableBox">
+        <CusTable data={rows} columns={ORDER_COLUMNS} noDataMessage="진행 중인 수주가 없습니다." />
+      </div>
+    </>
   );
 }
 
-/* ══════════════════════════════════════════
-   페이지
-══════════════════════════════════════════ */
+/* 거래처별 수익 */
+const PARTNER_COLUMNS: ColumnDef<FiberDeliveryRevenuePartner>[] = [
+  { accessorKey: 'bpNm', header: '거래처', enableSorting: false },
+  { id: 'realized', header: '실현', cell: ({ row }) => formatMan(row.original.realized ?? 0) },
+  { id: 'remaining', header: '예정', cell: ({ row }) => formatMan(row.original.remaining ?? 0) },
+  {
+    id: 'total',
+    header: '합계',
+    meta: { width: '96px' },
+    cell: ({ row: { original: p } }) => <b>{formatMan((p.realized ?? 0) + (p.remaining ?? 0))}</b>,
+  },
+];
+
+const PARTNER_ROWS = 5;
+
+/** 합계 큰 순으로 자르고 나머지는 '그 외' 한 줄로 합산 (업체가 늘어도 높이 고정) */
+const toTopPartners = (partners: FiberDeliveryRevenuePartner[]) => {
+  const total = (p: FiberDeliveryRevenuePartner) => (p.realized ?? 0) + (p.remaining ?? 0);
+  const sorted = [...partners].sort((a, b) => total(b) - total(a));
+  if (sorted.length <= PARTNER_ROWS) return sorted;
+
+  const rest = sorted.slice(PARTNER_ROWS - 1);
+  return [
+    ...sorted.slice(0, PARTNER_ROWS - 1),
+    {
+      ...rest[0],
+      bpCode: 'ETC',
+      bpNm: `그 외 ${rest.length}곳`,
+      realized: rest.reduce((sum, p) => sum + (p.realized ?? 0), 0),
+      remaining: rest.reduce((sum, p) => sum + (p.remaining ?? 0), 0),
+    },
+  ];
+};
+
 export function InpiDeliveryStatusPage() {
   const [months, setMonths] = useState(6);
   const [bpCode, setBpCode] = useState('');
@@ -304,7 +259,6 @@ export function InpiDeliveryStatusPage() {
     };
   }, [months, bpCode]);
 
-  // 거래처 필터: SearchBand 공용 셀렉트 (고르면 바로 반영, 조회 버튼도 동작)
   const searchFields: SearchField[] = useMemo(
     () => [
       {
@@ -323,30 +277,21 @@ export function InpiDeliveryStatusPage() {
     [bpOptions, bpCode],
   );
 
-  // 차트 · 리스트 데이터
-  const monthlyData = useMemo(
-    () => (data?.monthly ?? []).map((m) => ({ ...m, label: `${Number(m.month.slice(5))}월` })),
-    [data],
-  );
   const stageData: StageRow[] = useMemo(
     () => (data?.remainingByStage ?? []).map((s) => ({ ...s, label: STAGE_LABEL[s.stage] ?? s.stage })),
     [data],
   );
-  const partnerData = useMemo(() => data?.byPartner ?? [], [data]);
 
-  // 진행 중(남은 예정) 수주 - 서버가 납기 순으로 줌, 남은 일수는 집계 종료일(오늘) 기준으로 계산
+  // 진행 중 수주 - 서버가 납기 순으로 줌, 남은 일수는 집계 종료일 기준
   const openOrders: OpenOrderRow[] = useMemo(() => {
     if (!data) return [];
-    const today = data.to;
     return (data.orders ?? [])
       .filter(isRemaining)
-      .map((o) => ({ ...o, daysToDue: calcDaysToDue(o.dueDate, today) }));
+      .map((o) => ({ ...o, daysToDue: calcDaysToDue(o.dueDate, data.to) }));
   }, [data]);
-  const overdueTotal = useMemo(() => openOrders.filter(isOverdue).length, [openOrders]);
 
   const thisMonthNum = data?.to ? Number(data.to.slice(5, 7)) : new Date().getMonth() + 1;
 
-  // 최초 로딩 / 에러
   if (!data) {
     return (
       <section className="screenStack fdScope">
@@ -365,185 +310,66 @@ export function InpiDeliveryStatusPage() {
         onReset={() => setBpCode('')}
       />
 
-      <Panel title="납품현황">
+      <div>
         <div className="fdFilterBar">
           <div className="toggleGroup" role="tablist" aria-label="실현 수익 기간 선택">
-            {PERIOD_TABS.map((tab) => (
+            {PERIOD_TABS.map((m) => (
               <button
-                key={tab.months}
+                key={m}
                 type="button"
                 role="tab"
-                aria-selected={months === tab.months}
-                className={`toggleButton${months === tab.months ? ' isActive' : ''}`}
-                onClick={() => setMonths(tab.months)}
+                aria-selected={months === m}
+                className={`toggleButton${months === m ? ' isActive' : ''}`}
+                onClick={() => setMonths(m)}
                 disabled={isLoading}
               >
-                {tab.label}
+                최근 {m}개월
               </button>
             ))}
           </div>
           <p className="fdFilterDesc">
-            <strong>
-              {data.from} ~ {data.to}
-            </strong>{' '}
-            확인 완료된 납품 실현 · 수주 약정 가공비 기준
+            <strong>{data.from} ~ {data.to}</strong> 확인 완료된 납품 실현 · 수주 약정 가공비 기준
           </p>
         </div>
         {isError && <div className="fdErrorBox">최신 데이터를 불러오지 못해 이전 결과를 보여주고 있습니다.</div>}
-      </Panel>
+      </div>
 
       <div className="fdKpis" role="group" aria-label="납품 수익 요약">
-        <KpiCard
-          Icon={BanknotesIcon}
-          tone="blue"
-          label={`실현 수익 · 최근 ${months}개월`}
-          value={formatWon(data.realizedTotal)}
-          unit="원"
-          sub={`확인 완료 ${data.realizedCount}건 (강제 마감 ${data.forcedCount}건 포함)`}
-        />
-        <KpiCard
-          Icon={ClockIcon}
-          tone="orange"
-          label="남은 예정 수익"
-          value={formatWon(data.remainingTotal)}
-          unit="원"
-          sub={`진행 중 수주 ${data.remainingCount}건 · 기간과 무관`}
-        />
-        <KpiCard
-          Icon={CalendarDaysIcon}
-          tone="green"
-          label={`이번 달 실현 (${thisMonthNum}월)`}
-          value={formatWon(data.thisMonthRealized)}
-          unit="원"
-          sub={`${data.thisMonthCount}건 확인 완료`}
-        />
-        <KpiCard
-          Icon={ExclamationTriangleIcon}
-          tone="amber"
-          label="이번 달 납기 도래"
-          value={formatWon(data.dueThisMonthTotal)}
-          unit="원"
-          sub={`${thisMonthNum}월 말까지 납기인 미납품 ${data.dueThisMonthCount}건 (지난 납기 포함)`}
-        />
+        <KpiCard Icon={BanknotesIcon} tone="blue" label={`실현 수익 · 최근 ${months}개월`}
+          value={formatWon(data.realizedTotal)} unit="원"
+          sub={`확인 완료 ${data.realizedCount}건 (강제 마감 ${data.forcedCount}건 포함)`} />
+        <KpiCard Icon={ClockIcon} tone="orange" label="남은 예정 수익"
+          value={formatWon(data.remainingTotal)} unit="원"
+          sub={`진행 중 수주 ${data.remainingCount}건 · 기간과 무관`} />
+        <KpiCard Icon={CalendarDaysIcon} tone="green" label={`이번 달 실현 (${thisMonthNum}월)`}
+          value={formatWon(data.thisMonthRealized)} unit="원"
+          sub={`${data.thisMonthCount}건 확인 완료`} />
+        <KpiCard Icon={ExclamationTriangleIcon} tone="amber" label="이번 달 납기 도래"
+          value={formatWon(data.dueThisMonthTotal)} unit="원"
+          sub={`${thisMonthNum}월 말까지 납기인 미납품 ${data.dueThisMonthCount}건 (지난 납기 포함)`} />
       </div>
 
-      <Panel title="수익 구성">
-        <span className="fdPanelDesc fdPanelDesc--top">
-          실현은 최근 {months}개월 확인 완료분, 남은 예정은 지금 열린 수주 전체
-        </span>
-        <CompositionBar data={data} />
-      </Panel>
-
-      <div className="fdChartGrid">
-        <Panel title="월별 실현 수익">
-          <div className="fdPanelHead fdPanelHead--top">
-            <span className="fdPanelDesc">납품 확인 월 기준 · 막대 위 숫자는 납품완료 건수</span>
-            <div className="fdLegend" aria-hidden>
-              <span><i className="fdSw fdSw--real" />실현 수익</span>
+      <Panel title="수익 현황">
+        <div className="fdbGrid">
+          <div>
+            <h4 className="fdbTitle">월별 실현 수익 <small>막대 위는 납품완료 건수</small></h4>
+            <MonthlyChart monthly={data.monthly ?? []} />
+          </div>
+          <div>
+            <h4 className="fdbTitle">거래처별 수익 <small>합계 큰 순</small></h4>
+            <div className="fdbTableBox">
+              <CusTable
+                data={toTopPartners(data.byPartner ?? [])}
+                columns={PARTNER_COLUMNS}
+                noDataMessage="집계할 거래처가 없습니다."
+              />
             </div>
           </div>
-          <div className="fdChartBox">
-            <ResponsiveContainer width="100%" height={320}>
-              <BarChart data={monthlyData} margin={{ top: 24, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="var(--fd-grid)" />
-                <XAxis
-                  dataKey="label"
-                  tickLine={false}
-                  axisLine={{ stroke: 'var(--fd-axis)' }}
-                  tick={AXIS_TICK}
-                />
-                <YAxis
-                  width={56}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={AXIS_TICK}
-                  tickFormatter={(v: number) => formatMan(v)}
-                />
-                <Tooltip cursor={{ fill: 'var(--fd-cursor)' }} content={<MonthlyTooltip />} />
-                <Bar dataKey="amount" fill="var(--fd-real)" radius={[4, 4, 0, 0]} maxBarSize={36}>
-                  <LabelList
-                    dataKey="count"
-                    content={(props: any) => {
-                      const { x, y, width, value } = props;
-                      if (!value) return null;
-                      return (
-                        <text
-                          x={Number(x) + Number(width) / 2}
-                          y={Number(y) - 8}
-                          textAnchor="middle"
-                          className="fdDataLabel"
-                        >
-                          {Number(value)}건
-                        </text>
-                      );
-                    }}
-                  />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Panel>
-
-        <Panel title="남은 예정 수익">
-          <span className="fdPanelDesc fdPanelDesc--top">진행 단계별 · 단계를 누르면 그 단계의 수주와 납기가 펼쳐집니다</span>
-          <StageList stages={stageData} orders={openOrders} />
-          <p className="fdChartNote">
-            작업지시 상태로 나눕니다 · 납품 대기 = 작업 완료(출고 · 납품 확인 남음), 생산 중 = 작업 중, 접수 = 작업 시작 전(입고 대기 포함)
-          </p>
-        </Panel>
-      </div>
-
-      <Panel title="거래처별 수익">
-        <div className="fdPanelHead fdPanelHead--top">
-          <span className="fdPanelDesc">실현 + 남은 예정 합계 큰 순</span>
-          <div className="fdLegend" aria-hidden>
-            <span><i className="fdSw fdSw--real" />실현</span>
-            <span><i className="fdSw fdSw--plan" />남은 예정</span>
-          </div>
         </div>
-        {partnerData.length === 0 ? (
-          <div className="fdEmpty">집계할 거래처가 없습니다.</div>
-        ) : (
-          <PartnerList partners={partnerData} />
-        )}
       </Panel>
 
-      <Panel title="진행 중 수주 납기">
-        <span className="fdPanelDesc fdPanelDesc--top">
-          납기 가까운 순 · 진행 {openOrders.length}건{overdueTotal > 0 && ` · 납기 지남 ${overdueTotal}건`}
-        </span>
-        <div className="fdTableWrap">
-          <table className="fdSubTable">
-            <thead>
-              <tr>
-                <th scope="col">수주번호</th>
-                <th scope="col">거래처</th>
-                <th scope="col">납기</th>
-                <th scope="col">단계</th>
-                <th scope="col" className="isNum">가공비</th>
-                <th scope="col" className="isNum">남은 일수</th>
-              </tr>
-            </thead>
-            <tbody>
-              {openOrders.length ? (
-                openOrders.map((o) => (
-                  <tr key={o.orderCode}>
-                    <td><span className="fdCode">{o.orderCode}</span></td>
-                    <td>{o.bpNm}</td>
-                    <td className="fdNum">{o.dueDate ?? '-'}</td>
-                    <td>{o.stage ? STAGE_LABEL[o.stage] ?? o.stage : '-'}</td>
-                    <td className="isNum">{formatWon(o.processingFee ?? 0)}원</td>
-                    <td className={`isNum${isOverdue(o) ? ' fdOverText' : ''}`}>
-                      {formatDaysToDue(o.daysToDue)}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr><td colSpan={6} className="fdEmptyCell">진행 중인 수주가 없습니다.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+      <Panel title="진행 중 수주">
+        <OpenOrders stages={stageData} orders={openOrders} />
       </Panel>
     </section>
   );
