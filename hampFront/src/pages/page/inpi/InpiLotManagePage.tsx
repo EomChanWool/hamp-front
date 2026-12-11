@@ -923,8 +923,7 @@ export function InpiLotManagePage() {
               </div>
             ) : lot.sourceType === "MANUAL" ? (
               <p className="fwo-info">
-                실적 기록 없이 작업지시 <b>{lot.workId ?? "-"}</b> 아래 수동으로 올린 LOT입니다. 수정·취소 기능이 없으니 잘못 등록했으면
-                재고관리에서 조정합니다.
+                실적 기록 없이 작업지시 <b>{lot.workId ?? "-"}</b> 아래 수동으로 올린 LOT입니다.
               </p>
             ) : null}
 
