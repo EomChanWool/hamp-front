@@ -982,10 +982,6 @@ export function InpiLotManagePage() {
                 <dd>{fmtKg(lot.lotQty)}</dd>
               </div>
               <div>
-                <dt>포장</dt>
-                <dd>{lot.packageCount}개</dd>
-              </div>
-              <div>
                 <dt>출고</dt>
                 <dd>
                   {lot.shippedPackageCount}개 · {fmtKg(lot.shippedQty)}
@@ -1020,10 +1016,6 @@ export function InpiLotManagePage() {
               <div>
                 <dt>등록일시</dt>
                 <dd>{fmtDateTime(lot.createdAt)}</dd>
-              </div>
-              <div>
-                <dt>수정일시</dt>
-                <dd>{fmtDateTime(lot.updatedAt)}</dd>
               </div>
               <div className="is-wide">
                 <dt>비고</dt>
@@ -1343,7 +1335,6 @@ export function InpiLotManagePage() {
                 placeholder="예: 3번 포대 실적 기록 누락분"
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
               />
-              <small>수주와 상관없는 재고는 여기가 아니라 재고관리의 재고 조정으로 처리합니다.</small>
             </label>
           </div>
 
