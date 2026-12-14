@@ -598,7 +598,7 @@
 /* ---------- 본문 레이아웃 ---------- */
 .fps-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.5fr);
   gap: 24px;
   align-items: start;
 }
@@ -800,38 +800,147 @@
   color: var(--fps-warn);
 }
 
-/* 제품별: 작은 링 + 이름 + 수치 */
+.fps-manager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 14px;
+  color: var(--text-muted, #64748b);
+}
+
+.fps-manager b {
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-completedText {
+  margin-left: 12px;
+}
+
+/* 제품별: 작은 바 + 이름 + 수치 */
 .fps-lines {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .fps-line {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
   font-size: 14px;
 }
 
-.fps-line .fps-ring {
-  --ring: 32px;
-  --ring-w: 5;
+.fps-line--row {
+  display: grid;
+  grid-template-columns: 110px minmax(80px, 1fr) 52px auto;
+  align-items: center;
+  gap: 10px;
 }
 
-.fps-line__nm {
+.fps-line--row .fps-line__nm {
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+  white-space: nowrap;
+}
+
+.fps-line--row .fps-line__bar {
+  width: 100%;
+  min-width: 0;
+}
+
+.fps-line--row .fps-line__pct {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fps-line--row .fps-line__val {
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+
+.fps-line__val b {
   font-weight: 600;
   color: var(--text-heading, #14181f);
 }
 
-.fps-line__val {
-  text-align: right;
+/* ---------- 카드 하단: 지금 작업 중 블록 ---------- */
+.fps-orderRunning {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-muted, #f5f7fa);
+  border: 1px solid var(--border, #e3e6ea);
+  display: grid;
+  gap: 6px;
+}
+
+.fps-orderRunning__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   font-size: 13px;
+}
+
+.fps-orderRunning__head > span:first-child {
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-heading, #14181f);
+}
+
+/* '지금 작업 중' 앞 원형 펄스 애니메이션 */
+.fps-orderRunning__head > span:first-child::before {
+  content: "";
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fps-accent, #17875f);
+  flex-shrink: 0;
+  animation: fps-pulse-dot 1.8s infinite;
+}
+
+@keyframes fps-pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 235, 86, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(37, 235, 47, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 235, 47, 0);
+  }
+}
+
+.fps-orderRunning__head > span:last-child {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-body, #5b6472);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-orderRunning__meta,
+.fps-orderRunning__nums {
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--text-muted, #64748b);
   font-variant-numeric: tabular-nums;
 }
 
-.fps-line__val b {
+
+.fps-orderRunning__nums b {
   font-weight: 600;
   color: var(--text-heading, #14181f);
 }
@@ -843,7 +952,7 @@
 
 .fps-person {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 40px minmax(0, 1fr) ;
   gap: 16px;
   align-items: center;
   padding: 16px 0;
