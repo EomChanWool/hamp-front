@@ -594,6 +594,15 @@
   color: var(--text-heading, #14181f);
 }
 
+/* 섹션 제목 + 오른쪽 버튼 (포장 · 라벨 → [라벨 출력]) */
+.flot-sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
 .flot-section h3 small {
   font-size: 12.5px;
   font-weight: 500;
