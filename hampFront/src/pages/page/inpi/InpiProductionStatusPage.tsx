@@ -127,11 +127,23 @@ function StatsSection({ summary, isToday }: { summary: FiberProductionSummaryRes
 
 // ── 수주별 진행률 ──────────────────────────────────────────────
 
-function OrderCard({ order }: { order: FiberProductionOrderResponse }) {
+function OrderCard({
+  order,
+  runningList = [],
+}: {
+  order: FiberProductionOrderResponse
+  runningList?: FiberProductionInProgressResponse[]
+}) {
   const pct = order.progressPercent ?? 0
   const over = pct > 100 // 배분보다 더 투입하면 100%를 넘음 → 막대는 가득 채우고 주황색
   const due = dueTag(order.dueDays, order.dueDate)
+  console.log('상위 runningList:', order)
+  const runningItem = runningList.find(
+    (w) =>
 
+      (order.workId && w.workId === order.workId) ||
+      w.orderCode === order.orderCode,
+  )
   return (
     <article className="fps-order">
       {/* 수주 전체 진행률 = 실적 투입 ÷ 배분 원물. 100% 초과는 한 바퀴를 채우고 주황 */}
@@ -150,7 +162,6 @@ function OrderCard({ order }: { order: FiberProductionOrderResponse }) {
             </code>
           </div>
           <div className="fps-tags">
-            {/* 작업지시 상태 (없으면 '작업지시 없음') */}
             {order.workStatus ? (
               <Badge tone={FIBER_WO_STATUS_TONE[order.workStatus] ?? 'muted'}>
                 {FIBER_WO_STATUS_LABEL[order.workStatus] ?? order.workStatus}
@@ -158,7 +169,6 @@ function OrderCard({ order }: { order: FiberProductionOrderResponse }) {
             ) : (
               <Badge tone="muted">작업지시 없음</Badge>
             )}
-            {/* 납기: 지남만 빨강, 2일 이내는 굵게, 나머지는 보조 글자색 */}
             <span className={`fps-tag ${due.cls}`}>{due.text}</span>
           </div>
         </div>
@@ -174,24 +184,72 @@ function OrderCard({ order }: { order: FiberProductionOrderResponse }) {
             생산 <b>{fmt(order.outputQty)}kg</b>
           </span>
           {over && <span className="fps-warnText">배분보다 더 투입됨</span>}
-          {order.workStatus === 'COMPLETED' && <span>작업은 끝남 · 수주 마감 처리 대기</span>}
         </div>
 
-        {/* 제품별 진행률: 작은 링 */}
+        <div className="fps-manager">
+          <span>
+            담당자 <b>{runningItem?.managerNm || '담당자 이름/미지정'}</b>
+            {order.workStatus === 'COMPLETED' && (
+              <span className="fps-completedText badge muted">
+                작업은 끝남 · 수주 마감 처리 대기
+              </span>
+            )}
+          </span>
+        </div>
+
+        {/* 제품별 진행률: 가로형 바 차트 */}
         <div className="fps-lines">
           {order.lines.map((l) => {
             const lp = l.progressPercent ?? 0
+            const isOver = lp > 100
+            const widthPct = Math.max(0, Math.min(100, lp))
+
             return (
-              <div className="fps-line" key={l.productItemCode}>
-                <ProgressRing pct={lp} over={lp > 100} quiet label={`${l.productItemNm} ${lp}%`} />
-                <span className="fps-line__nm">{l.productItemNm}</span>
+              <div className="fps-line fps-line--row" key={l.productItemCode}>
+                <span className="fps-line__nm" title={l.productItemNm}>
+                  {l.productItemNm}
+                </span>
+
+                <div
+                  className="fwo-prog__bar fps-line__bar"
+                  role="progressbar"
+                  aria-label={`${l.productItemNm} ${lp}%`}
+                  aria-valuenow={lp}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <span
+                    className={isOver ? 'is-over' : ''}
+                    style={{ width: `${widthPct}%` }}
+                  />
+                </div>
+
+                <b className="fps-line__pct">{fmt(lp)}%</b>
+
                 <span className="fps-line__val">
-                  <b>{fmt(lp)}%</b> · 투입 {fmt(l.completedInputQty)} / {fmt(l.allocatedQty)}kg · 생산 {fmt(l.outputQty)}kg
+                  투입 <b>{fmt(l.completedInputQty)}</b> / {fmt(l.allocatedQty)}kg · 생산 <b>{fmt(l.outputQty)}</b>kg
                 </span>
               </div>
             )
           })}
         </div>
+
+        {/* 작업 중(IN_PROGRESS)인 건일 때만 카드 하단에 표시 */}
+        {runningItem && (
+          <div className="fps-orderRunning">
+            <div className="fps-orderRunning__head">
+              <span>
+                지금 작업 중 · <b>{runningItem.managerNm || '미지정'}</b>
+              </span>
+              <span>{elapsed(runningItem.elapsedMinutes)}째</span>
+            </div>
+            <div className="fps-orderRunning__meta">
+              {runningItem.startAt.slice(5, 16).replace('T', ' ')} 시작 · 실적{' '}
+              {runningItem.performanceCount}줄
+            </div>
+            
+          </div>
+        )}
       </div>
     </article>
   )
@@ -236,43 +294,7 @@ function PeopleList({ managers, isToday }: { managers: FiberProductionManagerRes
   )
 }
 
-// ── 지금 작업 중 ───────────────────────────────────────────────
 
-function RunningList({ list }: { list: FiberProductionInProgressResponse[] }) {
-  if (list.length === 0) return <p className="fps-empty">지금 작업 중인 건이 없습니다.</p>
-
-  return (
-    <div className="fps-running">
-      {list.map((w) => {
-        // 요청 원물 대비 실적 투입 비율 (100% 초과 시 주황색)
-        const p = w.requestInputQty ? (w.inputQty / w.requestInputQty) * 100 : 0
-        return (
-          <div className="fps-runCard" key={w.workId}>
-            <ProgressRing pct={p} over={p > 100} quiet label={`${w.workId} 투입 ${Math.round(p)}%`}>
-              {Math.round(p)}
-              <small>%</small>
-            </ProgressRing>
-            <div className="fps-runBody">
-              <div className="fps-runCard__t">
-                <b>
-                  {w.bpNm} · {w.managerNm || '미지정'}
-                </b>
-                {/* 경과 시간 = 서버 응답 생성 시각 기준 */}
-                <span>{elapsed(w.elapsedMinutes)}째</span>
-              </div>
-              <div className="fps-runCard__s">
-                <code>{w.workId}</code> · {w.startAt.slice(5, 16).replace('T', ' ')} 시작 · 실적 {w.performanceCount}줄
-              </div>
-              <div className="fps-runNums">
-                투입 <b>{fmt(w.inputQty)}</b> / {fmt(w.requestInputQty)}kg · 생산 <b>{fmt(w.outputQty)}</b>kg
-              </div>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
 
 // ── 페이지 ────────────────────────────────────────────────────
 
@@ -404,7 +426,7 @@ export function InpiProductionStatusPage() {
                 {data.orders.length === 0 ? (
                   <p className="fps-empty">진행 중인 수주가 없습니다.</p>
                 ) : (
-                  data.orders.map((o) => <OrderCard key={o.orderCode} order={o} />)
+                  data.orders.map((o) => <OrderCard key={o.orderCode} order={o} runningList={data.inProgress} />)
                 )}
               </div>
               <p className="fps-note">
@@ -418,9 +440,7 @@ export function InpiProductionStatusPage() {
               <Panel title="담당자별 현황">
                 <PeopleList managers={data.managers} isToday={isToday} />
               </Panel>
-              <Panel title={`지금 작업 중 (${data.inProgress.length}건)`}>
-                <RunningList list={data.inProgress} />
-              </Panel>
+              
             </div>
           </div>
         </>
