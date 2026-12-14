@@ -64,24 +64,26 @@ const isIncrease = (row: FiberStockHistoryResponse) => (row.increaseQty ?? 0) > 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /**
- * 라벨 출력 범위
+ * 라벨 출력 범위 (재고관리는 조정으로 생긴 포장만 출력한다)
+ * - 생산 포장: 생산실적 화면 / LOT 전체: LOT관리 상세
  * - new: 방금 조정 증가로 생긴 포장
  * - adjusted: 이력의 조정 증가 줄에서 재출력 (LOT에 남은 조정 포장 전체)
- * - lot: 이력의 다른 생산품 줄에서 재출력 (LOT에 남은 재고 포장 전체)
  */
-type LabelScope = 'new' | 'adjusted' | 'lot';
+type LabelScope = 'new' | 'adjusted';
 
 const LABEL_SCOPE_TEXT: Record<LabelScope, string> = {
     new: '조정 증가 포장',
     adjusted: '조정 포장 (재고)',
-    lot: 'LOT 재고 포장',
 };
 
 const LABEL_SCOPE_NOTE: Partial<Record<LabelScope, string>> = {
     adjusted:
         '이 LOT에 재고 조정으로 붙인 포장 중 아직 재고로 남은 포장입니다. 같은 LOT에 조정 증가가 여러 번 있었다면 함께 표시됩니다.',
-    lot: '이 LOT에 지금 재고로 남은 포장입니다. 출고 · 감소된 포장은 표시되지 않습니다.',
 };
+
+/** 라벨 재출력 대상 줄: LOT이 있는 생산품의 조정 증가 */
+const isAdjustIncreaseRow = (row: FiberStockHistoryResponse) =>
+    row.category === CATEGORY_PRODUCT && !!row.lotCode && row.ioType === '조정' && isIncrease(row);
 
 /** 라벨을 찍을 대상 */
 interface AdjustLabelTarget {
@@ -988,26 +990,22 @@ export function InpiInventoryManagePage() {
         setLabelTarget({ scope: 'new', lot, packages, totalSeq: added.totalSeq });
     };
 
-    /** 이력 줄 → 그 LOT의 재고 포장 라벨 재출력 (조정 증가 줄은 조정 포장만) */
+    /** 조정 증가 줄 → 그 LOT에 남은 조정 포장 라벨 재출력 */
     const openHistoryLabels = useCallback(async (row: FiberStockHistoryResponse) => {
-        if (!row.lotCode) return;
+        if (!row.lotCode || !isAdjustIncreaseRow(row)) return;
         setLabelLoadingId(row.sthiId);
         try {
             const res = await FiberStockApi.getLots({ itemCode: row.itemCode, lotCode: row.lotCode });
             const lot = (res.data ?? []).find((l) => l.lotCode === row.lotCode);
-            if (!lot || lot.packages.length === 0) {
-                window.alert(`${row.lotCode}에는 재고로 남은 포장이 없어 라벨을 출력할 수 없습니다.`);
-                return;
-            }
-            const scope: LabelScope = row.ioType === '조정' && isIncrease(row) ? 'adjusted' : 'lot';
-            const packages =
-                scope === 'adjusted' ? lot.packages.filter((p) => p.origin === 'ADJUSTMENT') : lot.packages;
-            if (packages.length === 0) {
-                window.alert(`${row.lotCode}에는 재고 조정으로 붙인 포장 중 재고로 남은 포장이 없습니다.`);
+            const packages = lot ? lot.packages.filter((p) => p.origin === 'ADJUSTMENT') : [];
+            if (!lot || packages.length === 0) {
+                window.alert(
+                    `${row.lotCode}에는 재고 조정으로 붙인 포장 중 재고로 남은 포장이 없어 라벨을 출력할 수 없습니다.`
+                );
                 return;
             }
             setLabelTarget({
-                scope,
+                scope: 'adjusted',
                 lot,
                 packages,
                 totalSeq: Math.max(0, ...lot.packages.map((p) => p.packageSeq)),
@@ -1107,9 +1105,9 @@ export function InpiInventoryManagePage() {
                 header: '포장 · 라벨',
                 enableSorting: false,
                 cell: ({ row }) => {
-                    const { category, lotCode, sthiId } = row.original;
-                    // 원물이거나 LOT이 없는 줄은 포장 단위가 아님
-                    if (category !== CATEGORY_PRODUCT || !lotCode) {
+                    const { lotCode, sthiId } = row.original;
+                    // 조정 증가 줄만 출력 (생산 포장은 생산실적, LOT 전체는 LOT관리에서)
+                    if (!isAdjustIncreaseRow(row.original)) {
                         return <span className="fstk-dash">–</span>;
                     }
                     const loading = labelLoadingId === sthiId;
