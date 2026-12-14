@@ -1,23 +1,10 @@
 import { useEffect, useState } from "react";
+import type { PackagePicks, ShippableLotGroup } from "@/utils/fiberShipment";
 import "./FiberShipmentPackagePicker.css";
 
-export interface ShippablePackage {
-  packageId: number;
-  packageCode: string;
-  seq: number;
-  qty: number;
-}
-
-export interface ShippableLotGroup {
-  perfId: number;
-  productLotCode: string;
-  workDate?: string;
-  productItemCode: string;
-  productItemNm?: string;
-  packages: ShippablePackage[];
-}
-
-export type PackagePicks = Set<number>;
+// 타입은 utils/fiberShipment 한 곳에서만 정의한다 (여기서 따로 선언하면 한쪽만 바뀌어 어긋남)
+export type { PackagePicks, ShippableLotGroup } from "@/utils/fiberShipment";
+type ShippablePackage = ShippableLotGroup["packages"][number];
 
 interface Props {
   lots?: ShippableLotGroup[];
@@ -26,6 +13,13 @@ interface Props {
   loading?: boolean;
   disabled?: boolean;
 }
+
+/**
+ * LOT 구분 키.
+ * perfId는 수동(MANUAL) LOT에서 null이라 여러 LOT이 같은 키가 되므로 쓰면 안 된다.
+ * 제품 LOT 번호(productLotCode)는 LOT마다 유일하다.
+ */
+const lotKeyOf = (lot: ShippableLotGroup) => lot.productLotCode;
 
 const fmtKg = (val: number) =>
   Number(val || 0).toLocaleString("ko-KR", {
@@ -72,6 +66,15 @@ const DEMO_LOTS: ShippableLotGroup[] = [
       { packageId: 2004, packageCode: "PKG-2004", seq: 4, qty: 248.9 },
     ],
   },
+  {
+    // 수동 LOT 예시 (perfId 없음)
+    perfId: null,
+    productLotCode: "LOT-20261204-M1",
+    workDate: "2026-12-04",
+    productItemCode: "FBR-PSF-002",
+    productItemNm: "재생 폴리에스터 단섬유 3.0D × 51mm",
+    packages: [{ packageId: 3001, packageCode: "PKG-3001", seq: 1, qty: 10.0 }],
+  },
 ];
 
 export function FiberShipmentPackagePicker({
@@ -90,13 +93,14 @@ export function FiberShipmentPackagePicker({
     onChange?.(next);
   };
 
-  const [expanded, setExpanded] = useState<Set<number>>(() => new Set([101]));
+  // 펼친 LOT (productLotCode 기준)
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setExpanded((prev) => {
       const next = new Set(prev);
       lots.forEach((l) => {
-        if (isPartiallyPicked(l, picks)) next.add(l.perfId);
+        if (isPartiallyPicked(l, picks)) next.add(lotKeyOf(l));
       });
       return next;
     });
@@ -120,11 +124,11 @@ export function FiberShipmentPackagePicker({
     handleChange(next);
   };
 
-  const toggleExpand = (perfId: number) =>
+  const toggleExpand = (lotKey: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
-      if (next.has(perfId)) next.delete(perfId);
-      else next.add(perfId);
+      if (next.has(lotKey)) next.delete(lotKey);
+      else next.add(lotKey);
       return next;
     });
 
@@ -162,16 +166,17 @@ export function FiberShipmentPackagePicker({
         ) : (
           <ul className="fpk__list">
             {rows.map((lot) => {
+              const lotKey = lotKeyOf(lot);
               const pkgs = sortedPackages(lot);
               const ids = pkgs.map((p) => p.packageId);
               const sel = pkgs.filter((p) => picks.has(p.packageId));
               const lotAll = sel.length === pkgs.length;
               const lotSome = sel.length > 0 && !lotAll;
-              const open = expanded.has(lot.perfId);
+              const open = expanded.has(lotKey);
               const ratio = pkgs.length > 0 ? Math.round((sel.length / pkgs.length) * 100) : 0;
 
               return (
-                <li key={lot.perfId} className={`fpk__lot${sel.length > 0 ? " is-on" : ""}`}>
+                <li key={lotKey} className={`fpk__lot${sel.length > 0 ? " is-on" : ""}`}>
                   <div className="fpk__row">
                     <input
                       type="checkbox"
@@ -208,7 +213,7 @@ export function FiberShipmentPackagePicker({
                       type="button"
                       className="fpk__toggle"
                       aria-expanded={open}
-                      onClick={() => toggleExpand(lot.perfId)}
+                      onClick={() => toggleExpand(lotKey)}
                     >
                       <span>{open ? "접기" : "상세"}</span>
                       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">

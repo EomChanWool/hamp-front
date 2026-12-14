@@ -80,7 +80,9 @@ export interface ShipPackageItem {
 
 /** 화면용 LOT 묶음 - GET /shippable-packages(포장 단위 목록)를 제품 LOT별로 묶은 것 */
 export interface ShippableLotGroup {
-  perfId: number
+  /** 섬유 작업실적 ID (수동 LOT은 null) - LOT 구분에 쓰지 말 것 */
+  perfId: number | null
+  /** 제품 LOT 번호(FP-) - LOT마다 유일, LOT 구분 키 */
   productLotCode: string
   productItemCode: string
   productItemNm: string
@@ -89,21 +91,26 @@ export interface ShippableLotGroup {
   packages: ShipPackageItem[]
 }
 
-/** 포장 목록 → LOT별 묶음 (서버가 준 LOT 순서 유지, LOT 안은 순번 순) */
+/**
+ * 포장 목록 → LOT별 묶음 (서버가 준 LOT 순서 유지, LOT 안은 순번 순)
+ * 묶는 기준은 제품 LOT 번호(productLotCode).
+ * perfId는 수동(MANUAL) LOT에서 null이라 기준으로 쓰면 수동 LOT들이 한 묶음으로 합쳐진다.
+ */
 export function groupPackagesByLot(list: FiberShippablePackageResponse[]): ShippableLotGroup[] {
-  const map = new Map<number, ShippableLotGroup>()
+  const map = new Map<string, ShippableLotGroup>()
   list.forEach((p) => {
-    let g = map.get(p.perfId)
+    const lotKey = p.productLotCode
+    let g = map.get(lotKey)
     if (!g) {
       g = {
-        perfId: p.perfId,
+        perfId: p.perfId ?? null,
         productLotCode: p.productLotCode,
         productItemCode: p.productItemCode,
         productItemNm: p.productItemNm,
         workDate: p.workDate,
         packages: [],
       }
-      map.set(p.perfId, g)
+      map.set(lotKey, g)
     }
     g.packages.push({ packageId: p.packageId, packageCode: p.packageCode, seq: p.packageSeq, qty: p.packageQty })
   })
