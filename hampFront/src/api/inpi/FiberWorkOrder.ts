@@ -15,6 +15,41 @@ export type FiberWorkOrderStatus = 'WAITING' | 'IN_PROGRESS' | 'COMPLETED' | 'CA
  */
 export type FiberWorkOrderScanAction = 'WORK_STARTED' | 'INPUT_OPENED' | 'INPUT_SCANNED' | 'INPUT_CLOSED';
 
+/**
+ * 섬유 작업지시 목록 조회 요청 파라미터
+ * - GET /fiber-work-orders 의 쿼리 파라미터
+ */
+export interface FiberWorkOrderListParams {
+    /** 작업지시번호 */
+    workId?: string;
+    /** 섬유 수주번호 */
+    orderCode?: string;
+    /** 거래처 코드 */
+    bpCode?: string;
+    /** 작업상태 (WAITING/IN_PROGRESS/COMPLETED/CANCELLED) */
+    status?: FiberWorkOrderStatus | string;
+    /** 담당자 ID */
+    managerId?: string;
+    /** 예정 작업 시작일 시작 (yyyy-MM-dd) */
+    workDateFrom?: string;
+    /** 예정 작업 시작일 종료 (yyyy-MM-dd) */
+    workDateTo?: string;
+    /**
+     * 지금 출고지시서를 만들 수 있는 작업지시만 조회할지 여부 (출고지시서 등록 화면의 수주 선택용)
+     * - true  : 작업지시 완료 + 수주가 완료/취소 아님 + 아직 출고지시서에 안 실린 포장이 남은 것만
+     *           (취소된 출고지시서에 잡혔던 포장은 남은 것으로 침)
+     * - false : 전체 조회 (서버 기본값)
+     */
+    shippableOnly?: boolean;
+    /** 페이지 번호 (0부터 시작) */
+    page?: number;
+    /** 페이지 크기 */
+    size?: number;
+    /** 정렬 조건 (예: 'workDate,desc') */
+    sort?: string | string[];
+    [key: string]: any;
+}
+
 /** 섬유 작업지시 등록 요청 (수주 1건당 작업지시 1개, 취소 건 제외) */
 export interface FiberWorkOrderCreateRequest {
     orderCode: string; // 섬유 임가공 수주번호 (최대 30자) 예: "FSO-0001"
@@ -59,6 +94,8 @@ export interface FiberWorkOrderResponse {
     performanceCount: number; // 실적 줄 수
     inputQty: number; // 실적 실제 투입 합계(kg)
     outputQty: number; // 실적 생산 합계(kg)
+    manualLotCount: number; // 수동 등록 LOT 수(취소 제외) - 실적 없이 이 작업지시 아래 올린 LOT
+    manualLotQty: number; // 수동 등록 LOT 수량 합계(kg). 실제 생산량 = outputQty + manualLotQty
     note: string | null; // 작업 지시사항 및 비고
     createdAt: string; // 생성 일시
     updatedAt: string; // 수정 일시
@@ -146,20 +183,11 @@ export type ApiResponseFiberInputReceiptList = ApiResponse<FiberInputReceiptResp
 // ── 섬유 작업지시 관리 API 함수 ────────────────────────────────────────────────────
 
 export const FiberWorkOrderApi = {
-    /** 섬유 작업지시 목록 조회 (페이징 및 검색 조건) */
-    getList: async (params?: {
-        workId?: string;
-        orderCode?: string;
-        bpCode?: string;
-        status?: string;
-        managerId?: string;
-        workDateFrom?: string;
-        workDateTo?: string;
-        page?: number;
-        size?: number;
-        sort?: string;
-        [key: string]: any;
-    }): Promise<ApiResponsePageFiberWorkOrderResponse> => {
+    /**
+     * 섬유 작업지시 목록 조회 (페이징 및 검색 조건)
+     * @param params.shippableOnly true면 지금 출고지시서를 만들 수 있는 작업지시만 (출고지시서 등록 화면용)
+     */
+    getList: async (params?: FiberWorkOrderListParams): Promise<ApiResponsePageFiberWorkOrderResponse> => {
         const res = await apiClient.get('/fiber-work-orders', { params });
         return res.data;
     },

@@ -26,10 +26,37 @@ import "@/pages/page/ioInpi/InpiOutbound.css";
 import { CubeIcon, Square3Stack3DIcon } from "@heroicons/react/24/outline";
 
 const LIST_PATH = "/io-inpi/outbound-manage";
-/** 완료된 작업지시를 한 번에 가져올 개수 (출고 가능한 수주 후보) */
+/** 출고 가능 작업지시를 한 페이지에 가져올 개수 */
 const ORDER_FETCH_SIZE = 500;
+/** 출고 가능 작업지시를 가져올 최대 페이지 수 (무한 반복 방지) */
+const ORDER_FETCH_MAX_PAGES = 20;
 // 필수: 수주 · 출고 예정일 · 포장
 const REQUIRED_TOTAL = 3;
+
+/**
+ * 출고 가능한 작업지시를 모든 페이지에 걸쳐 가져온다.
+ * GET /fiber-work-orders?status=COMPLETED&shippableOnly=true
+ * - 작업지시 완료 + 수주가 완료/취소 아님 + 출고지시서에 안 잡힌 포장이 1개 이상 남은 것만 내려옴
+ */
+async function fetchAllShippableWorkOrders(): Promise<FiberWorkOrderResponse[]> {
+  const all: FiberWorkOrderResponse[] = [];
+  for (let page = 0; page < ORDER_FETCH_MAX_PAGES; page++) {
+    const res = await FiberWorkOrderApi.getList({
+      status: "COMPLETED",
+      shippableOnly: true,
+      page,
+      size: ORDER_FETCH_SIZE,
+    });
+    const content = res.data?.content ?? [];
+    all.push(...content);
+    const totalPages = res.data?.totalPages ?? 1;
+    if (content.length < ORDER_FETCH_SIZE || page + 1 >= totalPages) break;
+  }
+  return all;
+}
+
+/** 출고 가능한 수주 = shippableOnly 로 내려온 완료 작업지시 (수주 1건당 작업지시 1개) */
+type ShippableOrder = FiberWorkOrderResponse;
 
 export function InpiOutboundManageCreatePage() {
   const navigate = useNavigate();
@@ -46,8 +73,8 @@ export function InpiOutboundManageCreatePage() {
     note: "",
   });
 
-  /** 출고 가능한 수주 = 작업지시가 완료된 수주 (완료된 작업지시 목록에서 뽑는다) */
-  const [orders, setOrders] = useState<FiberWorkOrderResponse[]>([]);
+  const [orders, setOrders] = useState<ShippableOrder[]>([]);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [userOptions, setUserOptions] = useState<UserOptionResponse[]>([]);
   const [lots, setLots] = useState<ShippableLotGroup[]>([]);
   const [isLotLoading, setIsLotLoading] = useState(false);
@@ -56,25 +83,25 @@ export function InpiOutboundManageCreatePage() {
   const orderSelectRef = useRef<HTMLButtonElement>(null);
   const shipDateRef = useRef<HTMLInputElement>(null);
 
-  // 완료 작업지시(=출고 가능 수주) + 담당자 옵션
+  // 출고 가능 작업지시(shippableOnly=true) / 담당자 옵션
   useEffect(() => {
     let ignore = false;
-    Promise.allSettled([
-      FiberWorkOrderApi.getList({ status: "COMPLETED", page: 0, size: ORDER_FETCH_SIZE }),
-      UserApi.getOptions(),
-    ]).then(([woRes, userRes]) => {
+    Promise.allSettled([fetchAllShippableWorkOrders(), UserApi.getOptions()]).then(([woRes, userRes]) => {
       if (ignore) return;
+
       if (woRes.status === "fulfilled") {
         // 수주 1건당 작업지시 1개지만, 혹시 몰라 수주번호로 중복 제거
-        const map = new Map<string, FiberWorkOrderResponse>();
-        (woRes.value.data?.content ?? []).forEach((wo) => {
-          if (!map.has(wo.orderCode)) map.set(wo.orderCode, wo);
+        const map = new Map<string, ShippableOrder>();
+        woRes.value.forEach((wo) => {
+          if (wo.orderCode && !map.has(wo.orderCode)) map.set(wo.orderCode, wo);
         });
-        setOrders([...map.values()]);
+        setOrders(Array.from(map.values()));
       } else {
-        console.error("출고 가능 수주(완료 작업지시) 조회 실패:", woRes.reason);
+        console.error("출고 가능 수주 조회 실패:", woRes.reason);
         window.alert(getErrorMessage(woRes.reason, "출고할 수 있는 수주 목록을 불러오지 못했습니다."));
       }
+      setOrdersLoaded(true);
+
       if (userRes.status === "fulfilled") setUserOptions(userRes.value.data ?? []);
     });
     return () => {
@@ -112,10 +139,10 @@ export function InpiOutboundManageCreatePage() {
 
   const orderSelectOptions = useMemo<SelectBoxOption[]>(
     () =>
-      orders.map((wo) => ({
-        value: wo.orderCode,
-        label: `${wo.orderCode} · ${wo.bpNm ?? "-"}`,
-        description: `${wo.rawItemNm || wo.rawItemCode || "-"} · 납기 ${wo.dueDate || "-"}`,
+      orders.map((o) => ({
+        value: o.orderCode,
+        label: `${o.orderCode} · ${o.bpNm ?? "-"}`,
+        description: `${o.rawItemNm || o.rawItemCode || "-"} · 납기 ${o.dueDate || "-"}`,
       })),
     [orders],
   );
@@ -230,7 +257,7 @@ export function InpiOutboundManageCreatePage() {
                     수주
                   </h2>
                   <p className="formCardDesc">
-                    출고할 거래처 수주를 고릅니다. 작업지시가 완료된 수주만 표시되고, 한 수주를 여러 장으로 나눠
+                    출고할 거래처 수주를 고릅니다. 출고할 포장이 남은 수주만 표시되며, 한 수주를 여러 장으로 나눠
                     출고해도 됩니다.
                   </p>
                 </div>
@@ -256,8 +283,8 @@ export function InpiOutboundManageCreatePage() {
                     invalid={isInvalid("orderCode")}
                     onChange={(orderCode) => setForm((prev) => ({ ...prev, orderCode }))}
                   />
-                  {orders.length === 0 && (
-                    <span className="fwo-sub">작업지시가 완료된 수주가 없습니다. 작업 완료 후 출고할 수 있습니다.</span>
+                  {ordersLoaded && orders.length === 0 && (
+                    <span className="fwo-sub">출고할 포장이 남은 수주가 없습니다.</span>
                   )}
                 </div>
               </div>
@@ -285,7 +312,9 @@ export function InpiOutboundManageCreatePage() {
 
                     <div className="fshPick__cell">
                       <dt className="is-sub">작업지시 {selectedOrder.workId}</dt>
-                      <dd className="is-sub">완료 {selectedOrder.endAt ? formatDateTime(selectedOrder.endAt) : "-"}</dd>
+                      <dd className="is-sub">
+                        완료 {selectedOrder.endAt ? formatDateTime(selectedOrder.endAt) : "-"}
+                      </dd>
                     </div>
                     <div className="fshPick__cell">
                       <dt>납기 예정일</dt>
@@ -337,9 +366,7 @@ export function InpiOutboundManageCreatePage() {
                         *
                       </span>
                     </h2>
-                    <p className="formCardDesc">
-                      실적 화면에서 나눈 포장(베일·캔)입니다.
-                    </p>
+                    <p className="formCardDesc">실적 화면에서 나눈 포장(베일·캔)입니다.</p>
                   </div>
                 </div>
                 <FiberShipmentPackagePicker
@@ -416,7 +443,7 @@ export function InpiOutboundManageCreatePage() {
                     id="fsh-dest"
                     className="formInput"
                     maxLength={255}
-                    placeholder="예) 거래처 본사 창고 (경기 평택시 …)"
+                    placeholder="예) 거래처 본사 창고 (경북 안동시 …)"
                     value={form.shipDest}
                     disabled={isSubmitting}
                     onChange={(e) => setForm((prev) => ({ ...prev, shipDest: e.target.value }))}

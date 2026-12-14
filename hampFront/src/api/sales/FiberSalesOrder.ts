@@ -253,7 +253,7 @@ export interface FiberSalesOrderListParams {
 export interface FiberSalesOrderOptionParams {
     /** 거래처 코드 - 지정하면 해당 거래처의 수주만 조회, 생략 시 전체 */
     bpCode?: string;
-     /**
+    /**
      * 미배정 수주만 조회할지 여부
      * - true  : 미배정 수주만 조회
      * - false : 전체 수주 조회 (서버 기본값)
