@@ -157,7 +157,7 @@ export function SeedDeliveryRegisterModal({ orderCode, onClose, onRegistered }: 
                                 ) : (
                                     <tr>
                                         <td colSpan={3} className="sdEmptyCell">
-                                            DONE 출고 품목이 없습니다.
+                                            출고 품목이 없습니다.
                                         </td>
                                     </tr>
                                 )}
