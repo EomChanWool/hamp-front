@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronRightIcon } from '@heroicons/react/24/outline'
 import { Badge } from '@components/common/Badge'
 import type {
@@ -232,9 +232,17 @@ export function OrderList({
   view: ViewMode
   isToday: boolean
 }) {
-  // 기본은 전체 펼침. 사용자가 직접 접은 행만 flipped에 기록한다.
-  const [flipped, setFlipped] = useState<Set<string>>(() => new Set())
+  // 열린 orderCode 딱 하나만 저장 (null이면 모두 닫힘)
+  const [openCode, setOpenCode] = useState<string | null>(null)
+  const [initialized, setInitialized] = useState(false)
   const day = isToday ? '오늘' : '기준일'
+
+  useEffect(() => {
+    if (!initialized && orders.length > 0) {
+      setOpenCode(orders[0].orderCode)
+      setInitialized(true)
+    }
+  }, [orders, initialized])
 
   const runningOf = (order: Order) =>
     running.find((work) => (order.workId && work.workId === order.workId) || work.orderCode === order.orderCode)
@@ -243,11 +251,7 @@ export function OrderList({
   const unlinked = orders.some((order) => order.workId && !runningOf(order))
 
   const toggle = (code: string) =>
-    setFlipped((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(code)) next.add(code)
-      return next
-    })
+    setOpenCode((prev) => (prev === code ? null : code))
 
   const rows = (list: Order[]) => (
     <ul className="fpl-list">
@@ -259,7 +263,7 @@ export function OrderList({
             key={order.orderCode}
             order={order}
             running={work}
-            open={!flipped.has(order.orderCode)}
+            open={openCode === order.orderCode}
             onToggle={() => toggle(order.orderCode)}
           />
         )

@@ -70,6 +70,10 @@
   box-shadow: inset 3px 0 0 var(--fps-accent);
 }
 
+.fpl-row[aria-expanded='true'] {
+  background: var(--bg-subtle, #f8fafc);
+}
+
 .fpl-bp {
   display: grid;
   gap: 2px;
@@ -189,7 +193,7 @@
 /* ---------- 제품별 진행률 카드 ---------- */
 .fpl-lines {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   min-width: 0;
 }
