@@ -1335,7 +1335,6 @@ export function InpiLotManagePage() {
                 placeholder="예: 3번 포대 실적 기록 누락분"
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
               />
-              <small>수주와 상관없는 재고는 여기가 아니라 재고관리의 재고 조정으로 처리합니다.</small>
             </label>
           </div>
 
