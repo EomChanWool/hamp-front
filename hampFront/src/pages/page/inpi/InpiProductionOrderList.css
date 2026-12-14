@@ -1,0 +1,372 @@
+/* 색 변수(--fps-*)는 Inpi.css의 .fps-board 값을 그대로 사용 */
+
+/* ---------- 거래처 중심 목록 ---------- */
+.fpl-viewToggle {
+  justify-self: start;
+  width: fit-content;
+  margin-bottom: 16px;
+}
+
+.fpl-cols,
+.fpl-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1.3fr) 90px minmax(140px, 1fr) 140px 150px 110px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+}
+
+.fpl-cols {
+  height: 42px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  background: var(--bg-subtle, #f8fafc);
+  border-radius: 8px;
+}
+
+.fpl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fpl-item {
+  border-bottom: 1px solid var(--border, #e3e6ea);
+}
+
+.fpl-row {
+  width: 100%;
+  min-height: 68px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: var(--text-body, #5b6472);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fpl-row:hover {
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fpl-row:focus-visible {
+  outline: 2px solid var(--fps-accent);
+  outline-offset: -2px;
+}
+
+.fpl-chev {
+  width: 16px;
+  height: 16px;
+  transition: transform 160ms ease;
+}
+
+.fpl-row[aria-expanded='true'] .fpl-chev {
+  transform: rotate(90deg);
+}
+
+.fpl-item.is-running .fpl-row {
+  box-shadow: inset 3px 0 0 var(--fps-accent);
+}
+
+.fpl-bp {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fpl-bp b {
+  font-size: 16px;
+  color: var(--text-heading, #14181f);
+}
+
+.fpl-bp small {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fpl-mgr {
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+}
+
+.fpl-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 10px;
+}
+
+.fpl-progress b {
+  text-align: right;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.fpl-progress b.is-over,
+.fpl-line__head strong.is-over {
+  color: var(--fps-warn);
+}
+
+.fpl-bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  background: var(--fps-track);
+  border-radius: 999px;
+}
+
+.fpl-bar i {
+  display: block;
+  height: 100%;
+  background: var(--fps-accent);
+  border-radius: inherit;
+}
+
+.fpl-bar i.is-over {
+  background: var(--fps-warn);
+}
+
+.fpl-qty,
+.fpl-line__stats b {
+  font-variant-numeric: tabular-nums;
+}
+
+.fpl-qty b {
+  color: var(--text-heading, #14181f);
+}
+
+.fpl-tag {
+  justify-self: start;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fpl-tag.soon {
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+}
+
+.fpl-tag.late {
+  font-weight: 700;
+  color: var(--fps-danger);
+}
+
+/* ---------- 상세 영역 ---------- */
+.fpl-detail {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px 16px 44px;
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fpl-now {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.fpl-now i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fps-accent);
+}
+
+.fpl-now b {
+  color: var(--text-heading, #14181f);
+}
+
+.fpl-now span {
+  color: var(--text-muted, #64748b);
+}
+
+/* ---------- 제품별 진행률 카드 ---------- */
+.fpl-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.fpl-line {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #e3e6ea);
+  border-radius: 12px;
+}
+
+.fpl-line__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fpl-line__nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+}
+
+.fpl-line__head strong {
+  flex-shrink: 0;
+  font-size: 16px;
+  color: var(--fps-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.fpl-line__progress {
+  min-width: 0;
+}
+
+.fpl-line__progress .fpl-bar {
+  height: 9px;
+}
+
+.fpl-line__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #e3e6ea);
+}
+
+.fpl-line__stats span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fpl-line__stats small {
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+}
+
+.fpl-line__stats b {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+  white-space: nowrap;
+}
+
+.fpl-detail__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fpl-detail__foot em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--fps-warn);
+}
+
+/* ---------- 담당자별 그룹 ---------- */
+.fpl-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 16px;
+  padding: 24px 12px 8px;
+  border-bottom: 2px solid var(--border-strong, #c7cdd5);
+}
+
+.fpl-group__head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-heading, #14181f);
+}
+
+.fpl-group__head p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.fpl-empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted, #64748b);
+}
+
+.fpl-group__empty {
+  padding: 14px 12px;
+}
+
+.fpl-note {
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted, #64748b);
+}
+
+/* ---------- 반응형 ---------- */
+@media (max-width: 1100px) {
+  .fpl-cols {
+    display: none;
+  }
+
+  .fpl-row {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 12px;
+  }
+
+  .fpl-bp {
+    grid-column: 2;
+  }
+
+  .fpl-status {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .fpl-mgr,
+  .fpl-qty,
+  .fpl-row > .fpl-tag {
+    grid-column: 2;
+  }
+
+  .fpl-row > .fpl-progress {
+    grid-column: 2 / -1;
+  }
+
+  .fpl-detail {
+    padding-left: 16px;
+  }
+
+  .fpl-lines {
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .fpl-lines {
+    grid-template-columns: 1fr;
+  }
+
+  .fpl-line {
+    padding: 14px;
+  }
+}
