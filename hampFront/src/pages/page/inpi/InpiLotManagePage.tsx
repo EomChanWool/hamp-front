@@ -982,10 +982,6 @@ export function InpiLotManagePage() {
                 <dd>{fmtKg(lot.lotQty)}</dd>
               </div>
               <div>
-                <dt>포장</dt>
-                <dd>{lot.packageCount}개</dd>
-              </div>
-              <div>
                 <dt>출고</dt>
                 <dd>
                   {lot.shippedPackageCount}개 · {fmtKg(lot.shippedQty)}
@@ -1020,10 +1016,6 @@ export function InpiLotManagePage() {
               <div>
                 <dt>등록일시</dt>
                 <dd>{fmtDateTime(lot.createdAt)}</dd>
-              </div>
-              <div>
-                <dt>수정일시</dt>
-                <dd>{fmtDateTime(lot.updatedAt)}</dd>
               </div>
               <div className="is-wide">
                 <dt>비고</dt>
