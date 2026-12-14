@@ -11,6 +11,9 @@ import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
  */
 export type FiberShipmentStatus = 'WAITING' | 'CHECKING' | 'SCANNED' | 'SHIPPED' | 'CANCELLED';
 
+/** 제품 LOT 생성 구분 - AUTO: 작업실적에서 자동 생성 / MANUAL: 수동 생성(작업실적 없음, perfId null) */
+export type FiberLotSourceType = 'AUTO' | 'MANUAL';
+
 /** 섬유 출고지시서 상태 → 화면 표시 라벨 */
 export const FIBER_SHIPMENT_STATUS_LABEL: Record<FiberShipmentStatus, string> = {
     WAITING: '출고 대기',
@@ -121,9 +124,9 @@ export interface FiberShipmentLineResponse {
     packageCode: string;
     /** 포장 순번 */
     packageSeq: number;
-    /** 섬유 작업실적 ID */
-    perfId: number;
-    /** 제품 LOT 번호(FP-) */
+    /** 섬유 작업실적 ID (수동 LOT은 null) */
+    perfId: number | null;
+    /** 제품 LOT 번호(FP-) - LOT 구분은 이 값으로 */
     productLotCode: string;
     /** 제품 품목코드 */
     productItemCode: string;
@@ -186,9 +189,9 @@ export interface FiberShippablePackageResponse {
     packageSeq: number;
     /** 포장 무게(kg) */
     packageQty: number;
-    /** 섬유 작업실적 ID */
-    perfId: number;
-    /** 제품 LOT 번호(FP-) */
+    /** 섬유 작업실적 ID (수동 LOT은 null) */
+    perfId: number | null;
+    /** 제품 LOT 번호(FP-) - LOT 구분은 이 값으로 */
     productLotCode: string;
     /** 제품 품목코드 */
     productItemCode: string;
@@ -196,6 +199,8 @@ export interface FiberShippablePackageResponse {
     productItemNm: string;
     /** 작업일(생산일) */
     workDate: string;
+    /** LOT 생성 구분 (AUTO: 실적에서 자동 생성 / MANUAL: 수동 생성) */
+    lotSourceType?: FiberLotSourceType | string;
 }
 
 // ── API 최종 응답 타입 ────────────────────────────────────────────────────────

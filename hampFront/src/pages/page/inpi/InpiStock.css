@@ -927,3 +927,263 @@ legend.fstk-label {
     flex: 1;
   }
 }
+
+/* =========================================================================
+   재고 조정: 생산품 (LOT 선택 · 포장 선택 · 새 포장 무게)
+   ========================================================================= */
+.fstk-modal--wide {
+  width: min(600px, 100%);
+}
+
+.fstk-mono {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+}
+
+.fstk-errorBox--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fstk-linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 선택한 LOT 정보 */
+.fstk-lotInfo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fstk-lotInfo > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fstk-lotInfo dt {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fstk-lotInfo dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading, #0f172a);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* 포장 목록 머리줄 (전체 선택 / 합계, 포장 추가 / 합계) */
+.fstk-pkgHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fstk-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-body, #1e293b);
+  cursor: pointer;
+}
+
+.fstk-check input,
+.fstk-pkgRow input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #c0293d;
+  cursor: pointer;
+}
+
+/* 감소: 뺄 포장 체크 목록 */
+.fstk-pkgList {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-gutter: stable;
+}
+
+.fstk-pkgRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-card, #ffffff);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.fstk-pkgRow:hover {
+  border-color: var(--text-muted, #94a3b8);
+}
+
+.fstk-pkgRow.is-checked {
+  border-color: #c0293d;
+  background: color-mix(in srgb, #c0293d 6%, transparent);
+}
+
+.fstk-pkgRow__seq {
+  flex: none;
+  min-width: 28px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.fstk-pkgRow__code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-heading, #0f172a);
+}
+
+.fstk-pkgRow__qty {
+  flex: none;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading, #0f172a);
+}
+
+.fstk-tag {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.fstk-tag.muted {
+  background: var(--bg-subtle, #f1f5f9);
+  color: var(--text-muted, #64748b);
+}
+
+/* 증가: 새 포장 무게 입력 */
+.fstk-newPkgList {
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.fstk-newPkgRow {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+}
+
+.fstk-newPkgRow__err {
+  grid-column: 2 / -1;
+}
+
+.fstk-addButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px dashed var(--border, #cbd5e1);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-body, #475569);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fstk-addButton:hover:not(:disabled) {
+  border-color: #1b7a52;
+  color: #1b7a52;
+}
+
+.fstk-addButton:disabled,
+.fstk-iconButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.fstk-addButton:focus-visible {
+  outline: 2px solid var(--primary, #57d3a1);
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] .fstk-lotInfo,
+[data-theme="dark"] .fstk-pkgRow {
+  background: #232733;
+  border-color: #343a46;
+}
+
+[data-theme="dark"] .fstk-pkgRow.is-checked {
+  border-color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+}
+
+[data-theme="dark"] .fstk-tag {
+  background: rgba(99, 102, 241, 0.18);
+  color: #a5b4fc;
+}
+
+[data-theme="dark"] .fstk-tag.muted {
+  background: #2e3240;
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .fstk-addButton {
+  border-color: #3f4552;
+  color: #cbd5e1;
+}
+
+@media (max-width: 480px) {
+  .fstk-lotInfo {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 이력 테이블: 포장 라벨 재출력 버튼 */
+.fstk-labelButton {
+  white-space: nowrap;
+}
+
+.fstk-labelButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

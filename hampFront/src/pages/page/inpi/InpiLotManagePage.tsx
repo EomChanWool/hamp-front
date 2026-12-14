@@ -18,6 +18,7 @@ import { SearchBand, type SearchField } from "@components/search/SearchBand";
 import { CusTable } from "@components/table/CusTable";
 import { CusPagination } from "@components/table/CusPagination";
 import Spinner from "@/components/common/Spinner";
+import { LabelPrintModal, type LabelItem } from "@/components/modal/LabelPrintModal";
 import { useTableSorting } from "@/hooks/useTableSorting";
 import type { StatusTone } from "@/types";
 import {
@@ -121,6 +122,32 @@ const toLocalDate = (v: string | null | undefined) => {
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return v.slice(0, 10);
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+
+/**
+ * LOT 상세 → 포장 라벨 목록 (LabelPrintModal 용)
+ * 실적 화면 buildPackageLabelItems 와 같은 배치. 작업일 대신 생산일을 찍는다.
+ */
+const buildLotLabelItems = (detail: FiberLotDetailResponse): LabelItem[] => {
+  const { lot } = detail;
+  const packages = [...detail.packages].sort((a, b) => a.packageSeq - b.packageSeq);
+  // 중간 순번이 빠졌을 수 있어 마지막 순번과 개수 중 큰 값을 분모로
+  const total = Math.max(packages.length, ...packages.map((p) => p.packageSeq));
+  const productNm = lot.productItemNm || lot.productItemCode;
+  const partner = [lot.bpNm, lot.orderCode].filter(Boolean).join(" · ");
+
+  return packages.map((pkg) => ({
+    id: pkg.packageCode,
+    barcode: pkg.packageCode,
+    title: productNm,
+    badge: `${pad2(pkg.packageSeq)} / ${pad2(total)}`,
+    subLeft: partner || undefined,
+    subRight: lot.productionDate ? `생산일 ${lot.productionDate}` : undefined,
+    name: `제품 LOT ${lot.lotCode}`,
+    qtyLabel: "중량",
+    qty: Number(pkg.packageQty),
+    unit: "kg",
+  }));
 };
 
 // ── 작은 표시 컴포넌트 ────────────────────────────────────────────────────────
@@ -291,6 +318,9 @@ export function InpiLotManagePage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const detailReqSeq = useRef(0);
+
+  // 포장 라벨 출력 (상세의 LOT 기준). 닫으면 상세로 돌아간다
+  const [labelOpen, setLabelOpen] = useState(false);
 
   // 수동 등록
   const [formOpen, setFormOpen] = useState(false);
@@ -538,6 +568,18 @@ export function InpiLotManagePage() {
 
   const closeDetail = () => setDetailOpen(false);
 
+  // ── 포장 라벨 ──
+  // 모달이 겹치지 않게 상세를 닫고 라벨 창을 연다
+  const openLabels = () => {
+    setDetailOpen(false);
+    setLabelOpen(true);
+  };
+
+  const closeLabels = () => {
+    setLabelOpen(false);
+    if (detail) setDetailOpen(true);
+  };
+
   // ── 수동 등록 ──
   const loadWorkOrders = async () => {
     setWoLoading(true);
@@ -663,13 +705,14 @@ export function InpiLotManagePage() {
       next.set("page", "0");
       setSearchParams(next);
       setRefreshKey((k) => k + 1);
-      // 등록 결과(발급된 포장 바코드)를 바로 상세로 보여준다
+      // 발급된 포장 바코드 라벨 출력 창을 바로 띄운다 (닫으면 등록된 LOT 상세)
       if (created) {
         detailReqSeq.current++;
         setDetail(created);
         setDetailError(null);
         setDetailLoading(false);
-        setDetailOpen(true);
+        if (created.packages.length > 0) setLabelOpen(true);
+        else setDetailOpen(true);
       }
     } catch (err) {
       setFormError(getErrorMessage(err, "LOT 등록에 실패했습니다."));
@@ -786,6 +829,8 @@ export function InpiLotManagePage() {
   );
 
   const lot = detail?.lot;
+  const labelItems = useMemo(() => (detail ? buildLotLabelItems(detail) : []), [detail]);
+  const labelTotalQty = labelItems.reduce((sum, item) => sum + (item.qty ?? 0), 0);
 
   return (
     <section className="screenStack">
@@ -987,9 +1032,23 @@ export function InpiLotManagePage() {
             </dl>
 
             <section className="flot-section">
-              <h3>
-                포장 <small>라벨 바코드 · 실린 출고지시서 · {detail.packages.length}개</small>
-              </h3>
+              <div className="flot-sectionHead">
+                <h3>
+                  포장 · 라벨 <small>라벨 바코드 · 실린 출고지시서 · {detail.packages.length}개</small>
+                </h3>
+                {/* 취소된 LOT은 포장이 지워져 라벨이 없다 */}
+                {lot.status !== "CANCELLED" && (
+                  <button
+                    type="button"
+                    className="miniButton"
+                    disabled={detail.packages.length === 0}
+                    title={detail.packages.length === 0 ? "포장이 없어 라벨을 출력할 수 없습니다." : undefined}
+                    onClick={openLabels}
+                  >
+                    라벨 출력
+                  </button>
+                )}
+              </div>
               <div className="fwo-tableWrap">
                 <table className="fwo-table">
                   <thead>
@@ -1075,6 +1134,24 @@ export function InpiLotManagePage() {
           </div>
         )}
       </FlotModal>
+
+      {/* ── 포장 라벨 출력 (상세 · 수동 등록 직후) ── */}
+      <LabelPrintModal
+        key={lot?.lotCode ?? "none"}
+        isOpen={labelOpen && !!detail}
+        onClose={closeLabels}
+        items={labelItems}
+        selectable
+        modalTitle={lot ? `포장 라벨 출력 · ${lot.lotCode}` : undefined}
+        subtitle={
+          lot
+            ? `${lot.productItemNm || lot.productItemCode} · ${lot.bpNm || "-"} · 포장 ${labelItems.length}개 / ${fmtKg(
+                Math.round(labelTotalQty * 100) / 100,
+              )}`
+            : undefined
+        }
+        footerNote="출고된 포장도 함께 표시됩니다. 다시 뽑을 라벨만 고르려면 '고른 라벨만'을 쓰세요."
+      />
 
       {/* ── 수동 등록 모달 ── */}
       <FlotModal
