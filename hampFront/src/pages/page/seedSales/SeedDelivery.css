@@ -1,0 +1,356 @@
+/* ══════════════════════════════════════════
+   식품(씨드) 납품관리 전용 (sd*)
+   - 버튼 · 배지 · 모달 껍데기 · 토글 · 입력은 App.css 공용 클래스를 그대로 쓰고,
+     여기에는 이 화면에만 있는 것(표 셀, 모달 내부 요약/노트/서브테이블)만 둔다.
+   - 인피(fd*)와 분리된 독립 스타일
+══════════════════════════════════════════ */
+.sdScope {
+  --sd-warn-fg: #9a6410;
+  --sd-good-fg: #1b7a52;
+  --sd-info-bg: color-mix(in srgb, var(--primary) 8%, transparent);
+  --sd-info-fg: var(--text-body);
+  --sd-warn-bg: color-mix(in srgb, #e0a028 16%, transparent);
+  --sd-good-bg: color-mix(in srgb, #34c787 14%, transparent);
+  --sd-danger-bg: var(--dl-danger-soft);
+  --sd-danger-fg: var(--dl-danger);
+}
+
+[data-theme="dark"] .sdScope,
+.sdScope[data-theme="dark"] {
+  --sd-warn-fg: #e9b95b;
+  --sd-good-fg: #6ee7b7;
+}
+
+/* ---------- 공통 ---------- */
+.sdStateBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.sdErrorBox {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--dl-danger-soft);
+  color: var(--dl-danger);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sdPanelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sdPanelHead--top {
+  margin: -8px 0 0;
+}
+
+.sdPanelDesc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.sdPanelDesc b {
+  font-weight: 600;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.sdCode {
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.sdSub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sdStackCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.sdDash {
+  color: var(--text-muted);
+}
+
+.sdNum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 취소 사유 / 비고는 한 줄 말줄임 (전체는 title, 상세 모달에서 확인) */
+.sdCancelLine,
+.sdNoteCell {
+  display: block;
+  max-width: 200px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+.sdNoteCell {
+  font-size: 13.5px;
+  color: var(--text-body);
+}
+
+/* ── 표 영역: 로딩 중에도 높이 유지, 스피너만 덮기 ── */
+.sdScope .sdTableArea {
+  position: relative;
+  min-height: 300px;
+}
+
+.sdScope .sdTableArea.isLoading > :not(.sdTableArea__spinner) {
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.sdScope .sdTableArea__spinner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sdScope .miniButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ══════════════════════════════════════════
+   모달 내부 (껍데기는 App.css detailModal)
+══════════════════════════════════════════ */
+.detailModalBody.sdModalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 본문이 길어도 표가 높이 0 으로 줄어들지 않고 본문이 스크롤되게 */
+.detailModalBody.sdModalBody > * {
+  flex-shrink: 0;
+}
+
+.detailModal.sdModal--narrow {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.sdModalTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.sdModalBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* App.css `.detailModalHeader span`(부제목용 block) 이 Badge 에도 걸리는 것 해제 */
+.detailModalHeader .sdModalBadges > * {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+
+.sdSumBox {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sdSumBox--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sdSumBox > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  min-width: 0;
+}
+
+.sdSumBox small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sdSumBox b {
+  font-size: 16px;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.sdSumBox b.isText {
+  font-size: 14px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.sdNote {
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.sdNote b { color: inherit; }
+.sdNote--warn { background: var(--sd-warn-bg); color: var(--sd-warn-fg); }
+.sdNote--info { background: var(--sd-info-bg); color: var(--sd-info-fg); }
+.sdNote--good { background: var(--sd-good-bg); color: var(--sd-good-fg); }
+.sdNote--danger { background: var(--sd-danger-bg); color: var(--sd-danger-fg); }
+.sdNote--muted { background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border); }
+
+/* 입력 영역 */
+fieldset.sdEditBox {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.sdEditBox:disabled {
+  opacity: 0.55;
+}
+
+.sdSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.sdTwoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+/* 공용 label(grid, gap 8px, 700) 위에 크기만 맞춤 */
+.sdField {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.sdField .tableInput {
+  font-weight: 400;
+}
+
+.sdHint {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.sdFieldError {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dl-danger);
+}
+
+.tableInput.sdInvalid {
+  border-color: var(--dl-danger);
+}
+
+.sdSectionLabel {
+  margin: 4px 0 -8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+/* 서브 테이블 (품목 / 출고지시서) */
+.sdTableWrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.sdSubTable {
+  width: 100%;
+  min-width: 420px;
+  border-collapse: collapse;
+}
+
+.sdSubTable th,
+.sdSubTable td {
+  height: auto; /* Custable.css 전역 td/th 높이 해제 */
+  min-width: 0;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sdSubTable th {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.sdSubTable th:first-child { border-radius: 8px 0 0 8px; }
+.sdSubTable th:last-child { border-radius: 0 8px 8px 0; }
+
+/* 전역 td:last-child 가운데 정렬 대신 왼쪽 */
+.sdSubTable td:last-child,
+.sdSubTable th:last-child {
+  text-align: left;
+}
+
+.sdSubTable tbody tr:hover td {
+  background: var(--bg-subtle);
+}
+
+/* 숫자 칸: 위 last-child 규칙보다 뒤에 둬야 오른쪽 정렬이 이김 */
+.sdSubTable td.isNum,
+.sdSubTable th.isNum {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sdEmptyCell {
+  padding: 20px 0 !important;
+  text-align: center !important;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .sdSumBox,
+  .sdTwoCol {
+    grid-template-columns: 1fr;
+  }
+}
