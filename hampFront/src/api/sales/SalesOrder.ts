@@ -363,6 +363,110 @@ export interface SalesOrderPerformanceKpiResponse {
     completedLineCount: number;
 }
 
+// ── 수주실적현황 금액/납기 집계 타입 ──────────────────────────────────────────
+//
+// GET /sales-orders/performance/summary
+// 수주일 기준, 이번 달을 포함한 최근 N개월의 금액/납기 집계
+
+/** 수주실적 결과 */
+export type SalesOrderPerformanceResult = 'COMPLETED' | 'IN_PROGRESS';
+
+/** 수주실적현황 금액/납기 집계 조회 요청 파라미터 */
+export interface SalesOrderPerformanceSummaryParams {
+    /** 조회 개월 수 (1~24, 이번 달 포함 최근 N개월, 서버 기본값 6) */
+    months?: number;
+    /** 거래처 코드 */
+    bpCode?: string;
+}
+
+/** 금액/납기 집계 - 수주월별 */
+export interface SalesOrderPerformanceMonthly {
+    /** 수주월 (yyyy-MM) */
+    month: string;
+    /** 수주 금액(원) */
+    orderedAmount: number;
+    /** 수주 수 */
+    orderedCount: number;
+    /** 그중 완료 금액(원) */
+    completedAmount: number;
+    /** 그중 완료 수 */
+    completedCount: number;
+    /** 완료율(%) - 수주 금액이 0이면 null */
+    completionRate: number | null;
+}
+
+/** 금액/납기 집계 - 거래처별 */
+export interface SalesOrderPerformancePartner {
+    /** 거래처 코드 */
+    bpCode: string;
+    /** 거래처명 */
+    bpNm: string;
+    /** 수주 금액(원) */
+    orderedAmount: number;
+    /** 수주 수 */
+    orderedCount: number;
+    /** 완료 금액(원) */
+    completedAmount: number;
+    /** 완료 수 */
+    completedCount: number;
+    /** 완료율(%) - 수주 금액이 0이면 null */
+    completionRate: number | null;
+}
+
+/** 금액/납기 집계 - 수주별 목록 행 (도표 툴팁용) */
+export interface SalesOrderPerformanceOrder {
+    /** 수주번호 */
+    orderCode: string;
+    /** 거래처 코드 */
+    bpCode: string;
+    /** 거래처명 */
+    bpNm: string;
+    /** 수주일 */
+    orderDate: string;
+    /** 납기 - 미입력 수주는 null */
+    dueDate: string | null;
+    /** 수주 금액(원) - 미입력 수주는 null */
+    orderAmount: number | null;
+    /** 결과 (COMPLETED/IN_PROGRESS) */
+    result: SalesOrderPerformanceResult | string;
+    /** 납품일 - 완료 건만 값이 있고, 그 외엔 null */
+    deliveryDate: string | null;
+}
+
+/** 수주실적현황 금액/납기 집계 응답 (GET /sales-orders/performance/summary) */
+export interface SalesOrderPerformanceSummaryResponse {
+    /** 집계 시작일 (기간 첫 달 1일, 수주일 기준) */
+    from: string;
+    /** 집계 종료일 (오늘) */
+    to: string;
+    /** 수주 금액 합계(원) */
+    orderedTotal: number;
+    /** 수주 수 */
+    orderedCount: number;
+    /** 완료 금액(원) - 그중 납품완료된 수주 금액 */
+    completedTotal: number;
+    /** 완료 수 */
+    completedCount: number;
+    /** 완료율(%) = 완료 금액 ÷ 수주 금액 (소수 1자리) - 수주 금액이 0이면 null */
+    completionRate: number | null;
+    /** 진행 중 금액(원) - 아직 납품 전 */
+    inProgressTotal: number;
+    /** 진행 중 수 */
+    inProgressCount: number;
+    /** 평균 소요일 (수주일 → 납품일, 완료 건, 소수 1자리) - 완료가 없으면 null */
+    avgLeadDays: number | null;
+    /** 납기 준수 수 (납기가 있는 완료 건 중 납품일 ≤ 납기) */
+    onTimeCount: number;
+    /** 납기 준수율(%) = 납기 준수 수 ÷ 납기가 있는 완료 수 (소수 1자리) - 대상이 없으면 null */
+    onTimeRate: number | null;
+    /** 수주월별 집계 (오래된 달부터, 수주 없는 달도 0으로 포함) */
+    monthly: SalesOrderPerformanceMonthly[];
+    /** 거래처별 집계 (수주 금액 큰 순) */
+    byPartner: SalesOrderPerformancePartner[];
+    /** 수주별 목록 (수주일 순, 도표 툴팁용) */
+    orders: SalesOrderPerformanceOrder[];
+}
+
 // ── 수주현황 오버뷰 타입 ──────────────────────────────────────────────────────
 //
 // GET /sales-orders/overview
@@ -672,6 +776,9 @@ export type ApiResponseListSalesOrderPerformanceTrendSeriesResponse = ApiRespons
 /** 수주실적현황 KPI API 최종 응답 타입 */
 export type ApiResponseSalesOrderPerformanceKpiResponse = ApiResponse<SalesOrderPerformanceKpiResponse>;
 
+/** 수주실적현황 금액/납기 집계 API 최종 응답 타입 */
+export type ApiResponseSalesOrderPerformanceSummaryResponse = ApiResponse<SalesOrderPerformanceSummaryResponse>;
+
 /** 수주현황 오버뷰 API 최종 응답 타입 */
 export type ApiResponseSalesOrderOverviewResponse = ApiResponse<SalesOrderOverviewResponse>;
 
@@ -797,6 +904,21 @@ export const SalesOrderApi = {
         [key: string]: any;
     }): Promise<ApiResponseListSalesOrderPerformanceTrendSeriesResponse> => {
         const res = await apiClient.get('/sales-orders/performance/trend', { params });
+        return res.data;
+    },
+
+    /**
+     * 수주실적현황 금액/납기 집계 조회
+     * - GET /sales-orders/performance/summary
+     * - 수주일 기준, 이번 달 포함 최근 N개월 (months: 1~24, 생략 시 서버 기본값 6)
+     */
+    getPerformanceSummary: async (
+        params?: SalesOrderPerformanceSummaryParams,
+    ): Promise<ApiResponseSalesOrderPerformanceSummaryResponse> => {
+        const res = await apiClient.get<ApiResponseSalesOrderPerformanceSummaryResponse>(
+            '/sales-orders/performance/summary',
+            { params },
+        );
         return res.data;
     },
 

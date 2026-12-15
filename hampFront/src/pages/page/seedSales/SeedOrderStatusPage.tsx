@@ -95,6 +95,11 @@ const SHIPMENT_STATUS_META: Record<string, { label: string; tone: StatusTone }> 
     DONE: { label: "완료", tone: "good" },
 };
 
+/** 납품 상태 표시명 (정의되지 않은 값은 서버 값 그대로 표시) */
+const DELIVERY_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
+    CONFIRMED: { label: "확정", tone: "good" },
+};
+
 const fmt = (n: number | null | undefined) =>
     (n ?? 0).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 
@@ -547,6 +552,7 @@ export function SeedOrderStatusPage() {
         if (!selectedOrder) return null;
         const o = selectedOrder;
         const stageBadge = getRowStageBadge(o);
+        const deliMeta = o.deliStatus ? DELIVERY_STATUS_META[o.deliStatus] : undefined;
 
         return (
             <div
@@ -577,18 +583,10 @@ export function SeedOrderStatusPage() {
                         {/* 원료입고 */}
                         <section className="sos-modal__section">
                             <h4>원료입고</h4>
-                            <table className="sos-modal__table">
-                                <thead>
-                                    <tr><th>계약수량</th><th>누적입고</th><th>입고건수</th></tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>{fmt(o.orderQty)}{o.unit ?? ""}</td>
-                                        <td>{fmt(o.receivedQty)}{o.unit ?? ""}</td>
-                                        <td>{fmt(o.receiptCount)}건</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                            <div className="sos-modal__receipt">
+                                <QtyBar done={o.receivedQty} plan={o.orderQty} unit={o.unit} />
+                                <span className="sos-modal__receiptCount">입고 {fmt(o.receiptCount)}건</span>
+                            </div>
                         </section>
 
                         {/* 생산 */}
@@ -599,19 +597,24 @@ export function SeedOrderStatusPage() {
                             {(o.productionLines?.length ?? 0) === 0 ? (
                                 <div className="sos-modal__empty">작업지시가 아직 등록되지 않았습니다.</div>
                             ) : (
-                                <table className="sos-modal__table">
+                                <table className="sos-modal__table sos-modal__table--prod">
                                     <thead>
-                                        <tr><th>산출품목</th><th>예정</th><th>실제</th><th>진행률</th></tr>
+                                        <tr>
+                                            <th>산출품목</th>
+                                            <th className="sos-num">예정</th>
+                                            <th className="sos-num">실제</th>
+                                            <th className="sos-num">진행률</th>
+                                        </tr>
                                     </thead>
                                     <tbody>
                                         {o.productionLines.map((l) => {
-                                            const pct = l.planQty ? Math.min(100, Math.round((l.producedQty / l.planQty) * 100)) : null;
+                                            const pct = l.planQty ? Math.round((l.producedQty / l.planQty) * 100) : null;
                                             return (
                                                 <tr key={l.itemCode}>
                                                     <td>{l.itemNm || l.itemCode}</td>
-                                                    <td>{l.planQty != null ? fmt(l.planQty) : <span className="sos-muted">수율 미확정</span>}</td>
-                                                    <td>{fmt(l.producedQty)}</td>
-                                                    <td>{pct === null ? "-" : `${pct}%`}</td>
+                                                    <td className="sos-num">{l.planQty != null ? fmt(l.planQty) : <span className="sos-muted">수율 미확정</span>}</td>
+                                                    <td className="sos-num">{fmt(l.producedQty)}</td>
+                                                    <td className="sos-num">{pct === null ? <span className="sos-muted">-</span> : `${pct}%`}</td>
                                                 </tr>
                                             );
                                         })}
@@ -623,18 +626,19 @@ export function SeedOrderStatusPage() {
                         {/* 출고 · 납품 */}
                         <section className="sos-modal__section">
                             <h4>출고 · 납품</h4>
-                            {(o.shipmentOrders?.length ?? 0) === 0 ? (
+                            {(o.shipmentOrders?.length ?? 0) === 0 && !o.deliCode ? (
                                 <div className="sos-modal__empty">등록된 출고지시서가 없습니다.</div>
                             ) : (
-                                <table className="sos-modal__table">
+                                <table className="sos-modal__table sos-modal__table--ship">
                                     <thead>
-                                        <tr><th>출고지시서</th><th>출고예정일</th><th>상태</th></tr>
+                                        <tr><th>구분</th><th>문서번호</th><th>출고예정일</th><th>상태</th></tr>
                                     </thead>
                                     <tbody>
-                                        {o.shipmentOrders.map((s) => {
+                                        {(o.shipmentOrders ?? []).map((s) => {
                                             const meta = SHIPMENT_STATUS_META[s.status];
                                             return (
                                                 <tr key={s.shipId}>
+                                                    <td>출고</td>
                                                     <td className="sos-code">{s.shipId}</td>
                                                     <td>{s.shipDate || "-"}</td>
                                                     <td>
@@ -643,14 +647,22 @@ export function SeedOrderStatusPage() {
                                                 </tr>
                                             );
                                         })}
+                                        {o.deliCode && (
+                                            <tr>
+                                                <td>납품</td>
+                                                <td className="sos-code">{o.deliCode}</td>
+                                                <td><span className="sos-muted">-</span></td>
+                                                <td>
+                                                    {o.deliStatus ? (
+                                                        <Badge tone={deliMeta?.tone ?? "good"}>{deliMeta?.label ?? o.deliStatus}</Badge>
+                                                    ) : (
+                                                        "-"
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        )}
                                     </tbody>
                                 </table>
-                            )}
-                            {o.deliCode && (
-                                <div className="sos-modal__deli">
-                                    납품: <span className="sos-code">{o.deliCode}</span>
-                                    {o.deliStatus && <Badge tone="good">{o.deliStatus}</Badge>}
-                                </div>
                             )}
                         </section>
                     </div>

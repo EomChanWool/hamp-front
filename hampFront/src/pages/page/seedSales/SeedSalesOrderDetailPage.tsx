@@ -291,7 +291,7 @@ export function SeedSalesOrderDetailPage() {
         itemCode: RAW_ITEM_CODE,
         orderQty: form.orderQty ? Number(form.orderQty) : null,
         orderAmount: form.orderAmount ? Number(form.orderAmount) : null,
-        toleranceRate: parseDecimalInput(form.toleranceRate ?? ""),
+        toleranceRate: parseDecimalInput(form.toleranceRate ?? "") ?? 0, // 비우면 0%로 저장
         // 기존 라인은 같은 품목의 salesOrderLineId를 이어받아 갱신한다
         lines: buildAllocationLines(percents, order.lines || []),
       };

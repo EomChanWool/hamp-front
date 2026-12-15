@@ -1,0 +1,300 @@
+/* 식품(씨드) 수주실적현황 전용 (sop-)
+   - 섬유 쪽 fd- / fdb- / fop- 클래스와 변수에 의존하지 않는다 */
+.sopScope {
+  --sop-done: var(--primary);
+  --sop-open: color-mix(in srgb, var(--primary) 28%, var(--bg-card));
+  --sop-track: color-mix(in srgb, var(--text-muted) 20%, var(--bg-card));
+  --sop-grid: var(--chart-grid, var(--border));
+  --sop-axis: var(--chart-axis, var(--text-muted));
+  --sop-cursor: color-mix(in srgb, var(--text-muted) 10%, transparent);
+  --sop-danger: var(--dl-danger, #c0293d);
+}
+
+/* ── 로딩 / 오류 ── */
+.sopStateBox {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.sopErrorBox {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--sop-danger);
+  background: color-mix(in srgb, var(--sop-danger) 10%, var(--bg-card));
+}
+
+/* ── 기간 필터 ── */
+.sopFilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sopFilterDesc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.sopFilterDesc strong {
+  font-weight: 600;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+.sopToggle {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+/* ── KPI 카드 ── */
+.sopKpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.sopKpi {
+  --k: #257de0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 118px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+.sopKpi--orange { --k: #f47230; }
+.sopKpi--green { --k: #10b981; }
+.sopKpi--amber { --k: #f59e0b; }
+.sopKpi__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.sopKpi__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--k);
+  background: color-mix(in srgb, var(--k) 14%, transparent);
+}
+.sopKpi__icon svg {
+  width: 18px;
+  height: 18px;
+}
+.sopKpi__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.sopKpi__value {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+.sopKpi__value small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.sopKpi__sub {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 완료율 / 납기 준수율 (식품은 강제 마감이 없어 2칸) ── */
+.sopStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.sopStat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 16px 20px;
+}
+.sopStat + .sopStat {
+  border-left: 1px solid var(--border);
+}
+.sopStat dt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+.sopStat dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sopStat .sopStat__value {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+.sopStat .sopStat__desc {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.sopStat .sopStat__track {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sop-track);
+}
+.sopStat__track i {
+  display: block;
+  height: 100%;
+  background: var(--sop-done);
+}
+
+/* ── 월별 차트 / 거래처별 막대 ── */
+.sopGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 16px;
+}
+.sopTitle {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+.sopTitle small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.sopChartBox {
+  min-width: 0;
+}
+.sopDataLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  fill: var(--text-heading);
+}
+.sopRank {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sopRank__row {
+  display: grid;
+  grid-template-columns: minmax(0, 110px) minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  font-size: 13.5px;
+}
+.sopRank__row + .sopRank__row {
+  border-top: 1px solid var(--border);
+}
+.sopRank__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-body);
+}
+.sopRank__bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--sop-track);
+}
+.sopRank__bar i {
+  display: block;
+  flex: none;
+  height: 100%;
+}
+.sopRank__bar .isDone {
+  background: var(--sop-done);
+}
+.sopRank__bar .isOpen {
+  background: var(--sop-open);
+}
+/* 막대 시작/끝이 행마다 어긋나지 않도록 숫자 칸 폭을 고정 */
+.sopRank__num {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 170px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+.sopRank__num small {
+  min-width: 46px;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: right;
+  color: var(--text-muted);
+}
+.sopEmpty {
+  margin: 0;
+  padding: 20px;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.sopTableBox {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+@container content (max-width: 1000px) {
+  .sopKpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sopGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container content (max-width: 720px) {
+  .sopStats {
+    grid-template-columns: 1fr;
+  }
+  .sopStat + .sopStat {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+@container content (max-width: 480px) {
+  .sopRank__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 10px 0;
+  }
+  .sopRank__bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .sopKpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

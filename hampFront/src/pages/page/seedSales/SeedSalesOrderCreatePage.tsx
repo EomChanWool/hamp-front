@@ -40,7 +40,7 @@ export function SeedSalesOrderCreatePage() {
     orderQty: null,
     orderAmount: null,
   });
-  // 오차범위는 선택 입력 (비우면 null)
+  // 오차범위는 선택 입력 (비우면 저장할 때 0%로 보낸다)
   const [toleranceRate, setToleranceRate] = useState<number | null>(null);
   const [percents, setPercents] = useState<AllocationPercents>({
     oilPercent: DEFAULT_OIL_PERCENT,
@@ -130,7 +130,7 @@ export function SeedSalesOrderCreatePage() {
     const payload: SalesOrderCreateRequest = {
       ...form,
       itemCode: form.itemCode || null,
-      toleranceRate,
+      toleranceRate: toleranceRate ?? 0, // 미입력이면 0%로 저장
       // 시뮬레이션 응답을 기다리지 않고 현재 입력된 비율로 보낸다 (그룹별 합은 항상 100)
       lines: buildAllocationLines(percents),
     };
@@ -178,7 +178,7 @@ export function SeedSalesOrderCreatePage() {
     },
     {
       label: "오차범위",
-      value: toleranceRate != null ? `${toleranceRate}%` : "",
+      value: `${toleranceRate ?? 0}%`,
     },
     {
       label: "가공비",
