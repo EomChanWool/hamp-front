@@ -56,6 +56,13 @@ interface MaterialSummary {
 
 const PAGE_SIZE = 10;
 
+/**
+ * 작업지시를 운영하는 구역 (식품동)
+ * 작업지시 API 에 구역 구분이 없어 조회하면 식품동 건이 그대로 내려온다 → 그 외 구역(섬유동)은 조회하지 않고 안내만 보여준다
+ * TODO: 섬유동 작업지시를 운영하게 되면 백엔드에 구역 조건을 추가하고 이 제한을 제거
+ */
+const WORK_ORDER_ZONE = '1';
+
 const STATUS_LABEL: Record<string, string> = {
   WAIT: '대기',
   PROGRESS: '진행중',
@@ -2206,7 +2213,7 @@ export function WorkOrderListPage() {
   }, []);
 
   useEffect(() => {
-    if (!isValidWorkZone(zone)) return;
+    if (zone !== WORK_ORDER_ZONE) return;
     loadOrders(0);
   }, [zone, loadOrders]);
 
@@ -2507,6 +2514,20 @@ export function WorkOrderListPage() {
   };
 
   /* ── 목록 화면 ── */
+  const renderUnsupportedZoneView = () => (
+    <div className="woListView">
+      <div className="woListHead">
+        <div>
+          <h1>작업지시 목록</h1>
+        </div>
+      </div>
+      <div className="woState">
+        <ClipboardDocumentListIcon className="woStateIcon" aria-hidden="true" />
+        <p>{zoneLabel} 작업지시는 준비 중입니다.</p>
+      </div>
+    </div>
+  );
+
   const renderListView = () => (
     <div className="woListView">
       <div className="woListHead">
@@ -2825,7 +2846,7 @@ export function WorkOrderListPage() {
               )}
             </div>
 
-            {viewMode === 'list' && renderListView()}
+            {viewMode === 'list' && (zone === WORK_ORDER_ZONE ? renderListView() : renderUnsupportedZoneView())}
             {viewMode === 'detail' && renderDetailView()}
             {viewMode === 'entry' && renderEntryView()}
             {viewMode === 'pretreat' && renderPretreatView()}
