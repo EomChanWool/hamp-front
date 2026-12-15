@@ -18,7 +18,11 @@ export interface SalesOrderCreateRequest {
     orderQty?: number | null;
     /** 가공비 */
     orderAmount?: number | null;
-    /** 투입원료 수량 오차범위(%) */
+    /**
+     * 투입원료 수량 오차범위(%) (0~100)
+     * - 실제 입고량이 이 범위 안이면 작업지시 등록 시 방식(①②③)을 고르지 않고 계약 수량 그대로 진행
+     * - 미입력 시 이 기능을 쓰지 않음
+     */
     toleranceRate?: number | null;
     /** 산출 라인 목록 */
     lines?: SalesOrderLineRequest[];
@@ -40,21 +44,44 @@ export interface SalesOrderUpdateRequest {
     orderQty?: number | null;
     /** 가공비 */
     orderAmount?: number | null;
-    /** 투입원료 수량 오차범위(%) */
+    /** 투입원료 수량 오차범위(%) (0~100) */
     toleranceRate?: number | null;
     /** 산출 라인 목록 */
     lines?: SalesOrderLineRequest[];
 }
 
-/** 수주 목록 조회 아이템 응답 */
+/**
+ * 수주 기본 응답
+ * - 목록 조회(content 아이템), 등록/수정 응답에서 공통 사용
+ */
 export interface SalesOrderResponse {
+    /** 수주 코드 */
     orderCode: string;
+    /** 거래처 코드 */
     bpCode: string;
+    /** 거래처명 */
     bpNm: string;
+    /** 납기일 */
     dueDate: string;
+    /** 상태 */
     status: string;
+    /** 비고 */
     note: string;
+    /** 투입원료 품목 코드 */
+    itemCode: string | null;
+    /** 투입원료 품목명 */
+    itemNm: string | null;
+    /** 투입원료 단위 */
+    unit: string | null;
+    /** 투입원료 수량 */
+    orderQty: number | null;
+    /** 가공비 */
+    orderAmount: number | null;
+    /** 투입원료 수량 오차범위(%) - 미설정이면 null */
+    toleranceRate: number | null;
+    /** 생성 일시 */
     createdAt: string;
+    /** 수정 일시 */
     updatedAt: string;
 }
 
@@ -82,13 +109,18 @@ export interface SalesOrderDetailResponse {
     orderQty: number | null;
     /** 투입원료 누적 입고수량 (실제) */
     receivedQty: number | null;
-    /** 실제 누적 입고수량을 전처리(탈각) 수율로 환산한 탈피씨드 가능량 */
+    /**
+     * 실제 누적 입고수량을 전처리(탈각) 수율로 환산한 탈피씨드 가능량
+     * - 투입원료가 HEMP_SEED 가 아니거나 입고가 없으면 null
+     */
     receivedSemiSeedQty: number | null;
     /** 가공비 */
     orderAmount: number | null;
-    /** 투입원료 수량 오차범위(%) */
+    /** 투입원료 수량 오차범위(%) - 미설정이면 null */
     toleranceRate: number | null;
+    /** 생성 일시 */
     createdAt: string;
+    /** 수정 일시 */
     updatedAt: string;
     /** 산출 라인 목록 */
     lines: SalesOrderLineResponse[];
@@ -148,7 +180,9 @@ export interface SalesOrderLineResponse {
     shippedQty: number;
     /** 생산현황 (생산완료/일부생산/생산중) */
     productionStatus: string;
+    /** 생성 일시 */
     createdAt: string;
+    /** 수정 일시 */
     updatedAt: string;
 }
 
@@ -247,63 +281,237 @@ export interface InstructQtyPreviewResponse {
 
 // ── 수주현황 / 실적현황 타입 ──────────────────────────────────────────────────
 
-/** 수주현황 조회 아이템 응답 */
+/** 수주현황 조회 아이템 응답 (GET /sales-orders/status) */
 export interface SalesOrderStatusLineResponse {
+    /** 수주 라인 ID */
     salesOrderLineId: number;
+    /** 수주 코드 */
     orderCode: string;
+    /** 산출 품목 코드 */
     itemCode: string;
+    /** 산출 품목명 */
     itemNm: string;
+    /** 단위 */
     unit: string;
-    orderQty: number;
-    orderAmount: number;
+    /** 예정 산출수량 */
+    planQty: number;
+    /** 생산량 */
     producedQty: number;
+    /** 진행률(%, 예정 산출수량 대비 생산량) */
     progressRate: number;
 }
 
-/** 수주현황 그룹별 생산 진행률 응답 */
+/** 수주현황 그룹별 생산 진행률 응답 (GET /sales-orders/status/summary) */
 export interface SalesOrderStatusGroupResponse {
+    /** 그룹 키 (품목코드/거래처코드/수주코드) */
     groupKey: string;
+    /** 그룹 라벨 (품목명/거래처명/수주코드) */
     groupLabel: string;
+    /** 합산된 라인 건수 */
     lineCount: number;
-    totalOrderQty: number;
-    totalOrderAmount: number;
+    /** 합산 예정 산출수량 */
+    totalPlanQty: number;
+    /** 합산 생산량 */
     totalProducedQty: number;
+    /** 진행률(%, 예정 산출수량 대비 생산량) */
     progressRate: number;
 }
 
 /** 수주실적현황 기간별 추이 데이터 포인트 응답 */
 export interface SalesOrderPerformanceTrendPointResponse {
+    /** 기간 라벨 (예: 2026-03, 25.Q4, 2024) */
     periodLabel: string;
+    /** 기간 시작일 */
     periodStart: string;
+    /** 기간 종료일 */
     periodEnd: string;
-    totalOrderQty: number;
+    /** 해당 기간 납기 기준 합산 예정 산출수량 */
+    totalPlanQty: number;
+    /** 해당 기간 실제 생산일자 기준 합산 생산량 */
     totalProducedQty: number;
+    /** 진행률(%, 예정 산출수량 대비 생산량) */
     progressRate: number;
 }
 
-/** 수주실적현황 기간별 추이 시리즈 응답 */
+/** 수주실적현황 기간별 추이 시리즈 응답 (GET /sales-orders/performance/trend) */
 export interface SalesOrderPerformanceTrendSeriesResponse {
+    /** 그룹 키 (품목코드/거래처코드) */
     groupKey: string;
+    /** 그룹 라벨 (품목명/거래처명) */
     groupLabel: string;
+    /** 기간별 데이터 포인트 */
     points: SalesOrderPerformanceTrendPointResponse[];
 }
 
-/** 수주실적현황 KPI 응답 */
+/** 수주실적현황 KPI 응답 (GET /sales-orders/performance/kpi) */
 export interface SalesOrderPerformanceKpiResponse {
+    /** 조회 기간 단위 (month/quarter/year) */
     period: string;
+    /** 조회 기간 시작일 */
     periodStart: string;
+    /** 조회 기간 종료일 */
     periodEnd: string;
+    /** 해당 기간 라인 건수 */
     totalLineCount: number;
-    totalOrderQty: number;
-    totalOrderAmount: number;
+    /** 합산 예정 산출수량 */
+    totalPlanQty: number;
+    /** 합산 생산량 */
     totalProducedQty: number;
+    /** 진행률(%, 예정 산출수량 대비 생산량) */
     progressRate: number;
+    /** 완료(생산량이 예정 산출수량 이상인) 라인 건수 */
     completedLineCount: number;
 }
 
+// ── 수주현황 오버뷰 타입 ──────────────────────────────────────────────────────
+//
+// GET /sales-orders/overview
+// KPI + 진행단계별 집계 + 수주 상태별 집계 + 수주 목록을 한 번에 반환
+
+/**
+ * 수주 진행단계
+ * - CLOSED(수주종료: 납품 없이 종료된 수주)는 백엔드 추가 예정 - 미리 정의해 둠
+ */
+export type SalesOrderStage =
+    | 'RECEIVING'
+    | 'PRODUCING'
+    | 'SHIPPING'
+    | 'PENDING_DELIVERY'
+    | 'COMPLETED'
+    | 'CLOSED';
+
+/** 수주 상태 원본값 */
+export type SalesOrderStatus = 'OPEN' | 'COMPLETED';
+
+/** 출고지시서 상태 */
+export type SalesOrderShipmentStatus = 'WAIT' | 'PROGRESS' | 'CONFIRMED' | 'DONE';
+
+/** 수주현황 오버뷰 조회 요청 파라미터 */
+export interface SalesOrderOverviewParams {
+    orderCode?: string;
+    bpCode?: string;
+    itemCode?: string;
+    /** 진행단계 필터 */
+    stage?: SalesOrderStage | string;
+}
+
+/** 오버뷰 KPI */
+export interface SalesOrderOverviewKpiResponse {
+    /** 전체 수주 건수 */
+    totalCount: number;
+    /** 진행중 수주 건수 (OPEN이고 납품 전) */
+    openCount: number;
+    /** 이번달 접수 건수 (수주 등록일 기준) */
+    receivedThisMonthCount: number;
+    /** 출고가능(납품 대기) 건수 */
+    pendingDeliveryCount: number;
+    /** 이번달 납품완료 건수 (납품 확정일 기준) */
+    deliveredThisMonthCount: number;
+}
+
+/** 오버뷰 진행단계별 건수 */
+export interface SalesOrderOverviewStageCountResponse {
+    /** 진행단계 */
+    stage: SalesOrderStage | string;
+    /** 진행단계 표시용 한글명 */
+    label: string;
+    /** 건수 */
+    count: number;
+}
+
+/** 오버뷰 수주 상태별 건수 */
+export interface SalesOrderOverviewStatusCountResponse {
+    /** 수주 상태 */
+    status: SalesOrderStatus | string;
+    /** 건수 */
+    count: number;
+}
+
+/** 오버뷰 행 상세 - 생산 라인별 예정/실제 산출량 */
+export interface SalesOrderOverviewProductionLineResponse {
+    /** 산출 품목코드 */
+    itemCode: string;
+    /** 산출 품목명 */
+    itemNm: string;
+    /** 예정 산출수량 (수율 불확실 분기면 null) */
+    planQty: number | null;
+    /** 실제 생산량 */
+    producedQty: number;
+}
+
+/** 오버뷰 행 상세 - 출고지시서 */
+export interface SalesOrderOverviewShipmentOrderResponse {
+    /** 출고지시서 번호 */
+    shipId: string;
+    /** 출고예정일 */
+    shipDate: string;
+    /** 상태 (WAIT/PROGRESS/CONFIRMED/DONE) */
+    status: SalesOrderShipmentStatus | string;
+}
+
+/** 오버뷰 수주 목록 행 */
+export interface SalesOrderOverviewLineResponse {
+    /** 수주코드 */
+    orderCode: string;
+    /** 거래처명 */
+    bpNm: string;
+    /** 납기일 */
+    dueDate: string;
+    /** 수주 상태 원본값 (OPEN/COMPLETED) */
+    orderStatus: SalesOrderStatus | string;
+    /** 단위 */
+    unit: string;
+    /** 계약 투입원료 수량 */
+    orderQty: number;
+    /** 누적 입고수량 */
+    receivedQty: number;
+    /** 입고 건수 */
+    receiptCount: number;
+    /** 작업지시 상태 (없으면 null) */
+    workOrderStatus: string | null;
+    /** 예정 산출수량 합계 */
+    productionPlanQtySum: number;
+    /** 생산량 합계 */
+    productionProducedQtySum: number;
+    /** 미출고 가용수량 */
+    availableQty: number;
+    /** 출고지시서 건수 */
+    shipmentOrderCount: number;
+    /** 출고지시서 중 DONE 건수 */
+    shipmentDoneCount: number;
+    /** 납품코드 (없으면 null) */
+    deliCode: string | null;
+    /** 납품 상태 (없으면 null) */
+    deliStatus: string | null;
+    /** 진행단계 (RECEIVING/PRODUCING/SHIPPING/PENDING_DELIVERY/COMPLETED, CLOSED 추가 예정) */
+    stage: SalesOrderStage | string;
+    /** 진행단계 표시용 한글명 */
+    stageLabel: string;
+    /** 행 클릭 상세용 - 생산 라인별 예정/실제 산출량 */
+    productionLines: SalesOrderOverviewProductionLineResponse[];
+    /** 행 클릭 상세용 - 출고지시서 목록 */
+    shipmentOrders: SalesOrderOverviewShipmentOrderResponse[];
+}
+
+/** 수주현황 오버뷰 응답 */
+export interface SalesOrderOverviewResponse {
+    /** KPI */
+    kpi: SalesOrderOverviewKpiResponse;
+    /** 진행단계별 건수 */
+    byStage: SalesOrderOverviewStageCountResponse[];
+    /** 수주 상태별 건수 */
+    byStatus: SalesOrderOverviewStatusCountResponse[];
+    /** 수주 목록 */
+    orders: SalesOrderOverviewLineResponse[];
+}
+
+// ── 옵션 타입 ─────────────────────────────────────────────────────────────────
+
 /** 수주 옵션 조회 응답 */
 export interface SalesOrderOptionResponse {
+    /** 수주 코드 */
     orderCode: string;
+    /** 거래처명 */
     bpNm: string;
 }
 
@@ -320,40 +528,61 @@ export interface SalesOrderOptionParams {
     unassignedOnly?: boolean;
 }
 
+// ── 시뮬레이션 타입 ───────────────────────────────────────────────────────────
+
 /** 시뮬레이션 부산물 추정량 */
 export interface SalesOrderSimulationByproduct {
+    /** 부산물 품목코드 */
     itemCode: string;
+    /** 부산물 품목명 */
     itemNm: string;
+    /** 부산물 품목 단위 */
     unit: string;
+    /** 부산물 추정량(해당 품목 단위 기준, 올림) */
     qty: number | null;
 }
 
 /** 시뮬레이션 공통 구간(분기 전) 생산 가능량 */
 export interface SalesOrderSimulationCapacity {
+    /** 다음 단계로 이어지는 품목코드 - 더 진행할 수 없으면 null */
     itemCode: string | null;
+    /** 다음 단계로 이어지는 품목명 */
     itemNm: string | null;
+    /** 다음 단계로 이어지는 품목 단위 */
     unit: string | null;
+    /** 다음 단계로 이어지는 수량 - 계산 불가하면 null */
     qty: number | null;
+    /** 이 구간에서 함께 발생하는 부산물 추정량 - 없으면 빈 리스트 */
     byproducts: SalesOrderSimulationByproduct[];
+    /** 계산 가정/상태 설명(참고용) */
     note: string | null;
 }
 
 /** 시뮬레이션 분기별 배분 결과 (수율 불확실 분기는 qty가 항상 null) */
 export interface SalesOrderSimulationAllocationBase {
+    /** 이 분기에 배분한 비율(%) */
     percent: number;
+    /** 이 분기의 품목코드 */
     itemCode: string;
+    /** 이 분기의 품목명 */
     itemNm: string;
+    /** 이 분기의 품목 단위 */
     unit: string;
+    /** 이 분기의 산출량 - 수율 확정 분기만 값이 있고, 불확실한 분기는 null */
     qty: number | null;
+    /** 이 분기에서 함께 발생하는 부산물 추정량 - 없으면 빈 리스트 */
     byproducts: SalesOrderSimulationByproduct[];
+    /** 계산 가정/상태 설명(참고용) */
     note: string | null;
 }
 
+/** 원물 시뮬레이션 분기 (탈피씨드 배분) */
 export interface SalesOrderSemiSeedAllocation extends SalesOrderSimulationAllocationBase {
     /** 이 분기에 배분된 탈피씨드 투입량 */
     semiSeedQty: number | null;
 }
 
+/** 부산물 시뮬레이션 분기 (건조 헴프박 배분) */
 export interface SalesOrderParkAllocation extends SalesOrderSimulationAllocationBase {
     /** 이 분기에 배분된 건조 헴프박 투입량 */
     dryParkQty: number | null;
@@ -361,41 +590,59 @@ export interface SalesOrderParkAllocation extends SalesOrderSimulationAllocation
 
 /** 원물 투입 시뮬레이션 요청 */
 export interface SalesOrderRawMaterialSimulationRequest {
+    /** 투입할 원물(HEMP_SEED) 무게 */
     rawWeight: number;
+    /** 탈피씨드 중 헴프오일에 배분할 비율(%) - 나머지는 헴프씨드(포장)에 배분 */
     oilPercent: number;
 }
 
 /** 원물 투입 시뮬레이션 응답 */
 export interface SalesOrderRawMaterialSimulationResponse {
+    /** 원물 품목코드 (고정값) */
     rawItemCode: string;
+    /** 원물 품목명 */
     rawItemNm: string;
+    /** 원물 품목 단위 */
     rawUnit: string;
+    /** 요청으로 받은 원물 투입 무게 */
     rawWeight: number;
+    /** 전처리 단계 생산 가능량 (탈피씨드 + 부산물 껍질, 분기 전 공통 구간) */
     semiSeedCapacity: SalesOrderSimulationCapacity;
+    /** 헴프오일 분기 (수율 확정) */
     oilCapacity: SalesOrderSemiSeedAllocation;
+    /** 헴프씨드(포장) 분기 (수율 불확실 - qty 항상 null) */
     seedCapacity: SalesOrderSemiSeedAllocation;
 }
 
 /** 부산물(헴프박) 재투입 시뮬레이션 요청 */
 export interface SalesOrderByproductSimulationRequest {
+    /** 재투입할 헴프박(HEMP_PARK) 무게 */
     parkWeight: number;
+    /** 헴프박 중 헴프박분말에 배분할 비율(%) - 나머지는 헴프박농축에 배분 */
     powderPercent: number;
 }
 
 /** 부산물(헴프박) 재투입 시뮬레이션 응답 */
 export interface SalesOrderByproductSimulationResponse {
+    /** 재투입 대상 부산물 품목코드 (고정값) */
     parkItemCode: string;
+    /** 재투입 대상 부산물 품목명 */
     parkItemNm: string;
+    /** 재투입 대상 부산물 품목 단위 */
     parkUnit: string;
+    /** 요청으로 받은 헴프박 투입 무게 */
     parkWeight: number;
+    /** 건조 단계 생산 가능량 (HEMP_PARK_DRY, 분기 전 공통 구간 - 수율 100%) */
     dryParkCapacity: SalesOrderSimulationCapacity;
+    /** 헴프박분말 분기 (수율 확정) */
     powderCapacity: SalesOrderParkAllocation;
+    /** 헴프박농축 분기 (수율 불확실 - qty 항상 null) */
     concCapacity: SalesOrderParkAllocation;
 }
 
 // ── API 최종 응답 타입 ────────────────────────────────────────────────────────
 
-/** 수주 단건/기본 응답 API 최종 응답 타입 */
+/** 수주 단건/기본 응답 API 최종 응답 타입 (등록/수정) */
 export type ApiResponseSalesOrderResponse = ApiResponse<SalesOrderResponse>;
 
 /** 수주 상세 조회 API 최종 응답 타입 */
@@ -425,8 +672,17 @@ export type ApiResponseListSalesOrderPerformanceTrendSeriesResponse = ApiRespons
 /** 수주실적현황 KPI API 최종 응답 타입 */
 export type ApiResponseSalesOrderPerformanceKpiResponse = ApiResponse<SalesOrderPerformanceKpiResponse>;
 
+/** 수주현황 오버뷰 API 최종 응답 타입 */
+export type ApiResponseSalesOrderOverviewResponse = ApiResponse<SalesOrderOverviewResponse>;
+
 /** 수주 옵션 목록 API 최종 응답 타입 */
 export type ApiResponseListSalesOrderOptionResponse = ApiResponse<SalesOrderOptionResponse[]>;
+
+/** 원물 투입 시뮬레이션 API 최종 응답 타입 */
+export type ApiResponseSalesOrderRawMaterialSimulationResponse = ApiResponse<SalesOrderRawMaterialSimulationResponse>;
+
+/** 부산물 재투입 시뮬레이션 API 최종 응답 타입 */
+export type ApiResponseSalesOrderByproductSimulationResponse = ApiResponse<SalesOrderByproductSimulationResponse>;
 
 // ── 수주 관리 API 함수 ────────────────────────────────────────────────────────
 
@@ -489,23 +745,23 @@ export const SalesOrderApi = {
         return res.data;
     },
 
-    /** 원물 투입 시뮬레이션 (RAW 그룹 배분 미리보기) */
+    /** 원물 투입 시뮬레이션 (RAW 그룹 배분 미리보기, 참고용 추정치) */
     simulateRawMaterial: async (
         data: SalesOrderRawMaterialSimulationRequest,
-    ): Promise<ApiResponse<SalesOrderRawMaterialSimulationResponse>> => {
+    ): Promise<ApiResponseSalesOrderRawMaterialSimulationResponse> => {
         const res = await apiClient.post('/sales-orders/simulate-raw-material', data);
         return res.data;
     },
 
-    /** 부산물(헴프박) 재투입 시뮬레이션 (PARK 그룹 배분 미리보기) */
+    /** 부산물(헴프박) 재투입 시뮬레이션 (PARK 그룹 배분 미리보기, 참고용 추정치) */
     simulateByproduct: async (
         data: SalesOrderByproductSimulationRequest,
-    ): Promise<ApiResponse<SalesOrderByproductSimulationResponse>> => {
+    ): Promise<ApiResponseSalesOrderByproductSimulationResponse> => {
         const res = await apiClient.post('/sales-orders/simulate-byproduct', data);
         return res.data;
     },
 
-    /** 수주현황 조회 */
+    /** 수주현황 조회 (라인 단위, 페이징) */
     getStatusList: async (params?: {
         orderCode?: string;
         bpCode?: string;
@@ -533,6 +789,7 @@ export const SalesOrderApi = {
     /** 수주실적현황 기간별 추이 조회 */
     getPerformanceTrend: async (params: {
         groupBy: string;
+        /** 기간 단위 (month/quarter/year) */
         period: string;
         orderCode?: string;
         bpCode?: string;
@@ -545,6 +802,7 @@ export const SalesOrderApi = {
 
     /** 수주실적현황 KPI 조회 */
     getPerformanceKpi: async (params: {
+        /** 기간 단위 (month/quarter/year) */
         period: string;
         orderCode?: string;
         bpCode?: string;
@@ -552,6 +810,16 @@ export const SalesOrderApi = {
         [key: string]: any;
     }): Promise<ApiResponseSalesOrderPerformanceKpiResponse> => {
         const res = await apiClient.get('/sales-orders/performance/kpi', { params });
+        return res.data;
+    },
+
+    /**
+     * 수주현황 오버뷰 조회
+     * - GET /sales-orders/overview
+     * - KPI + 진행단계별 집계 + 수주 상태별 집계 + 수주 목록을 한 번에 반환
+     */
+    getOverview: async (params?: SalesOrderOverviewParams): Promise<ApiResponseSalesOrderOverviewResponse> => {
+        const res = await apiClient.get<ApiResponseSalesOrderOverviewResponse>('/sales-orders/overview', { params });
         return res.data;
     },
 
