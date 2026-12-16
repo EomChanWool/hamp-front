@@ -14,7 +14,7 @@ import { Badge } from "@components/common/Badge";
 
 import { KpiGrid, type KpiItem } from "@/components/kpi/KpiGrid";
 import type { StatusTone } from "@/types";
-import { WorkOrderApi, type WorkOrderResponse } from "@/api/WorkOrder";
+import { WorkOrderApi, type WorkOrderResponse } from "@/api/seed/WorkOrder";
 import '@/pages/page/food/Food.css';
 
 export function FoodWorkOrdersPage() {

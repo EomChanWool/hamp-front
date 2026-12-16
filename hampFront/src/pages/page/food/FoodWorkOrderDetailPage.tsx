@@ -7,7 +7,7 @@ import { CusTable } from "@/components/table/CusTable";
 import { Badge } from "@/components/common/Badge";
 import Spinner from "@/components/common/Spinner";
 import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
-import { WorkOrderApi, type WorkOrderRoutingStepResponse, type WorkOrderRoutingStepMaterialResponse } from "@/api/WorkOrder";
+import { WorkOrderApi, type WorkOrderRoutingStepResponse, type WorkOrderRoutingStepMaterialResponse } from "@/api/seed/WorkOrder";
 import { UserApi, type UserOptionResponse } from "@/api/User";
 import { SalesOrderApi, type SalesOrderDetailResponse } from "@/api/sales/SalesOrder";
 import { unitText } from "@/utils/workOrderCalc";
