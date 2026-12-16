@@ -76,11 +76,11 @@ export function SalesOrderModal({ isOpen, onClose, onSelect }: SalesOrderModalPr
         cell: ({ row }) => <span className="sales-order-item-name">{row.original.itemNm}</span>,
       },
       {
-        accessorKey: 'orderQty',
-        header: '주문수량',
+        accessorKey: 'planQty',
+        header: '예정 산출수량',
         cell: ({ row }) => (
           <div className="sales-order-qty-cell">
-            <span>{row.original.orderQty?.toLocaleString()}</span>
+            <span>{row.original.planQty?.toLocaleString() ?? '-'}</span>
             <span className="sales-order-qty-unit">
               {row.original.unit || ''}
             </span>

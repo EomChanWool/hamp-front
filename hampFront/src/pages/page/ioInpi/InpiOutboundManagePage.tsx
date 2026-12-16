@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Panel } from '@components/card/Panel'
@@ -35,8 +35,6 @@ const SCANNED_SIZE = 100
 const CHECKING_SIZE = 5
 /** 검수 중 / 확인 대기 패널 자동 새로고침 간격 */
 const LIVE_POLL_MS = 15000
-/** PC 대체 스캔 기록 표시 개수 */
-const SCAN_LOG_MAX = 8
 
 const TABS = [{ label: '전체', value: '' }, ...FIBER_SHIP_STATUS_OPTIONS]
 
@@ -51,15 +49,6 @@ function PackageProgress({ checked, total, status }: { checked: number; total: n
       {checked} / {total}
     </span>
   )
-}
-
-type ScanLog = { key: number; ok: boolean; code: string; message: string; detail: string; at: string }
-
-/** 스캔 결과 구분 라벨 */
-const SCAN_ACTION_LABEL: Record<string, string> = {
-  CHECK_STARTED: '검수 시작',
-  PACKAGE_CHECKED: '포대 확인',
-  CHECK_FINISHED: '검수 완료',
 }
 
 export function InpiOutboundManagePage() {
@@ -86,12 +75,6 @@ export function InpiOutboundManagePage() {
   const [isScannedLoading, setIsScannedLoading] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [isBusy, setIsBusy] = useState(false)
-
-  // PC 대체 스캔 입력
-  const [scanCode, setScanCode] = useState('')
-  const [isScanning, setIsScanning] = useState(false)
-  const [scanLog, setScanLog] = useState<ScanLog[]>([])
-  const scanInputRef = useRef<HTMLInputElement>(null)
 
   const { sorting, sortParams, handleSortingChange } = useTableSorting()
   const today = todayString()
@@ -408,48 +391,6 @@ export function InpiOutboundManagePage() {
     }
   }
 
-  // 바코드 스캔 (현장은 공용 바코드 프로그램이 같은 API를 호출한다. 여기는 PC 대체 입력용)
-  // 지시서 바코드(FSH-…)와 포대 라벨(FP-…-01) 모두 같은 API로 보내고, 서버가 구분해서 처리한다
-  // 스캐너는 연속으로 찍으므로 alert 대신 아래 기록에 쌓고 입력칸에 포커스를 유지한다
-  const handleScan = async (e: FormEvent) => {
-    e.preventDefault()
-    const code = scanCode.trim()
-    if (!code || isScanning) return
-    setIsScanning(true)
-    const push = (ok: boolean, message: string, detail = '') =>
-      setScanLog((prev) =>
-        [
-          { key: Date.now() + Math.random(), ok, code, message, detail, at: new Date().toTimeString().slice(0, 8) },
-          ...prev,
-        ].slice(0, SCAN_LOG_MAX),
-      )
-    try {
-      const res = await FiberShipmentApi.scan(code)
-      const d = res.data
-      const detail = d
-        ? [
-            SCAN_ACTION_LABEL[d.action] ?? d.action,
-            d.shipId,
-            d.packageCode && d.packageQty != null ? `${d.packageCode} ${fmtKg(d.packageQty)} kg` : '',
-            `포대 ${d.checkedCount ?? 0} / ${d.lineCount ?? 0}`,
-            d.action === 'CHECK_FINISHED' && d.scannedAt ? `마감 ${formatDateTime(d.scannedAt)}` : '',
-          ]
-            .filter(Boolean)
-            .join(' · ')
-        : ''
-      push(true, d?.message || res.message || '처리되었습니다.', detail)
-      setScanCode('')
-      refresh()
-    } catch (error) {
-      console.error('섬유 출고 바코드 스캔 실패:', error)
-      push(false, getErrorMessage(error, '스캔 처리에 실패했습니다.'))
-      setScanCode('')
-    } finally {
-      setIsScanning(false)
-      window.setTimeout(() => scanInputRef.current?.focus(), 0)
-    }
-  }
-
   const columns: ColumnDef<FiberShipmentResponse>[] = useMemo(
     () => [
       {
@@ -720,41 +661,117 @@ export function InpiOutboundManagePage() {
         </div>
       </Panel>
 
-      <Panel title="출고 바코드 스캔 (현장 대체 입력)">
-        <p className="fwo-hint">
-          섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-shipments/scan</code>)를 호출합니다.
-        </p>
-        <form className="fwo-scan" onSubmit={handleScan}>
-          <input
-            ref={scanInputRef}
-            value={scanCode}
-            onChange={(e) => setScanCode(e.target.value)}
-            placeholder="FSH-20261127-01 또는 FP-20261124-02-01"
-            aria-label="지시서 또는 포대 바코드 값"
-            autoComplete="off"
-            disabled={isScanning}
-          />
-          <button type="submit" className="ghostButton" disabled={isScanning || !scanCode.trim()}>
-            {isScanning ? '처리 중...' : '스캔'}
-          </button>
-        </form>
-        {scanLog.length > 0 && (
-          <ul className="fsh-scanFeed" aria-live="polite">
-            {scanLog.map((item) => (
-              <li key={item.key} className={item.ok ? 'is-ok' : 'is-err'}>
-                <i aria-hidden="true" />
-                <div>
-                  <span className="fwo-code">{item.code}</span> · {item.message}
-                  <small>
-                    {item.at}
-                    {item.detail && ` · ${item.detail}`}
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+      {/* [PC 스캔 1/2] 아래 한 줄 주석 처리 */}
+      <PcScanPanel onScanned={refresh} />
     </section>
   )
 }
+
+// ============================================================================
+// [PC 스캔 2/2] 시작 - PC 대체 스캔 입력 (필요 없어지면 여기부터 '끝'까지 주석 처리)
+// ============================================================================
+// PC 대체 스캔 기록 표시 개수
+const SCAN_LOG_MAX = 8
+type ScanLog = { key: number; ok: boolean; code: string; message: string; detail: string; at: string }
+
+// 스캔 결과 구분 라벨
+const SCAN_ACTION_LABEL: Record<string, string> = {
+  CHECK_STARTED: '검수 시작',
+  PACKAGE_CHECKED: '포대 확인',
+  CHECK_FINISHED: '검수 완료',
+}
+
+function PcScanPanel({ onScanned }: { onScanned: () => void }) {
+  const [scanCode, setScanCode] = useState('')
+  const [isScanning, setIsScanning] = useState(false)
+  const [scanLog, setScanLog] = useState<ScanLog[]>([])
+  const scanInputRef = useRef<HTMLInputElement>(null)
+
+  // 바코드 스캔 (현장은 공용 바코드 프로그램이 같은 API를 호출한다. 여기는 PC 대체 입력용)
+  // 지시서 바코드(FSH-…)와 포대 라벨(FP-…-01) 모두 같은 API로 보내고, 서버가 구분해서 처리한다
+  // 스캐너는 연속으로 찍으므로 alert 대신 아래 기록에 쌓고 입력칸에 포커스를 유지한다
+  const handleScan = async () => {
+    const code = scanCode.trim()
+    if (!code || isScanning) return
+    setIsScanning(true)
+    const push = (ok: boolean, message: string, detail = '') =>
+      setScanLog((prev) =>
+        [
+          { key: Date.now() + Math.random(), ok, code, message, detail, at: new Date().toTimeString().slice(0, 8) },
+          ...prev,
+        ].slice(0, SCAN_LOG_MAX),
+      )
+    try {
+      const res = await FiberShipmentApi.scan(code)
+      const d = res.data
+      const detail = d
+        ? [
+            SCAN_ACTION_LABEL[d.action] ?? d.action,
+            d.shipId,
+            d.packageCode && d.packageQty != null ? `${d.packageCode} ${fmtKg(d.packageQty)} kg` : '',
+            `포대 ${d.checkedCount ?? 0} / ${d.lineCount ?? 0}`,
+            d.action === 'CHECK_FINISHED' && d.scannedAt ? `마감 ${formatDateTime(d.scannedAt)}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : ''
+      push(true, d?.message || res.message || '처리되었습니다.', detail)
+      setScanCode('')
+      onScanned()
+    } catch (error) {
+      console.error('섬유 출고 바코드 스캔 실패:', error)
+      push(false, getErrorMessage(error, '스캔 처리에 실패했습니다.'))
+      setScanCode('')
+    } finally {
+      setIsScanning(false)
+      window.setTimeout(() => scanInputRef.current?.focus(), 0)
+    }
+  }
+
+  return (
+    <Panel title="출고 바코드 스캔 (현장 대체 입력)">
+      <p className="fwo-hint">
+        섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-shipments/scan</code>)를 호출합니다.
+      </p>
+      <form
+        className="fwo-scan"
+        onSubmit={(e) => {
+          e.preventDefault()
+          handleScan()
+        }}
+      >
+        <input
+          ref={scanInputRef}
+          value={scanCode}
+          onChange={(e) => setScanCode(e.target.value)}
+          placeholder="FSH-20261127-01 또는 FP-20261124-02-01"
+          aria-label="지시서 또는 포대 바코드 값"
+          autoComplete="off"
+          disabled={isScanning}
+        />
+        <button type="submit" className="ghostButton" disabled={isScanning || !scanCode.trim()}>
+          {isScanning ? '처리 중...' : '스캔'}
+        </button>
+      </form>
+      {scanLog.length > 0 && (
+        <ul className="fsh-scanFeed" aria-live="polite">
+          {scanLog.map((item) => (
+            <li key={item.key} className={item.ok ? 'is-ok' : 'is-err'}>
+              <i aria-hidden="true" />
+              <div>
+                <span className="fwo-code">{item.code}</span> · {item.message}
+                <small>
+                  {item.at}
+                  {item.detail && ` · ${item.detail}`}
+                </small>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+// ============================================================================
+// [PC 스캔 2/2] 끝
+// ============================================================================

@@ -1,8 +1,6 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { isValidWorkZone } from '@/utils/common';
-import { getLastWorkZone } from '@/pages/work/WorkZoneStorage';
 import '@/pages/work/WorkTabletHome.css';
 import '@/pages/work/WorkTabletLoginPage.css';
 import '@/pages/work/WorkTabletScale.css';
@@ -18,12 +16,8 @@ export function WorkTabletLoginPage() {
 
   // 로그인 후 이동할 곳
   // 1) 가드에 막혀서 온 경우 -> 원래 가려던 화면
-  // 2) 직접 로그인 화면으로 온 경우 -> 이 태블릿에서 마지막으로 쓴 생산동 메뉴(없으면 생산동 선택 화면)
-  const lastZone = getLastWorkZone();
-  const defaultPath = isValidWorkZone(lastZone)
-    ? `/work/home?zone=${encodeURIComponent(lastZone)}`
-    : '/work';
-  const from = (location.state as { from?: string } | null)?.from || defaultPath;
+  // 2) 직접 로그인 화면으로 온 경우 -> 태블릿 메뉴
+  const from = (location.state as { from?: string } | null)?.from || '/work';
 
   useEffect(() => {
     if (isAuthenticated) {

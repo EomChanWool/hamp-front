@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Panel } from '@components/card/Panel'
@@ -39,14 +39,14 @@ export function InpiWorkOrdersPage() {
   const [totalPages, setTotalPages] = useState(0)
   const [isLoading, setIsLoading] = useState(false)
   const [isReady, setIsReady] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
+  const [
+    refreshKey,
+    setRefreshKey, // [PC 스캔 2/3] 스캔 후 목록 새로고침용 - 이 줄 주석 처리
+  ] = useState(0)
 
   const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null)
   const [bpOptions, setBpOptions] = useState<BusinessPartnerOptionResponse[]>([])
   const [userOptions, setUserOptions] = useState<UserOptionResponse[]>([])
-
-  const [scanCode, setScanCode] = useState('')
-  const [isScanning, setIsScanning] = useState(false)
 
   const { sorting, sortParams, handleSortingChange } = useTableSorting()
 
@@ -250,25 +250,6 @@ export function InpiWorkOrdersPage() {
     navigate(`${LIST_PATH}/create${qs ? `?${qs}` : ''}`)
   }
 
-  // 작업지시서 바코드 스캔 = 작업 시작 (현장은 공용 바코드 프로그램이 같은 API를 호출한다. 여기는 PC 대체 입력용)
-  const handleScan = async (e: FormEvent) => {
-    e.preventDefault()
-    const code = scanCode.trim()
-    if (!code || isScanning) return
-    setIsScanning(true)
-    try {
-      const res = await FiberWorkOrderApi.scan(code)
-      window.alert(res.data?.message || res.message || '작업이 시작되었습니다.')
-      setScanCode('')
-      setRefreshKey((key) => key + 1)
-    } catch (error) {
-      console.error('섬유 작업지시서 스캔 실패:', error)
-      window.alert(getErrorMessage(error, '스캔 처리에 실패했습니다.'))
-    } finally {
-      setIsScanning(false)
-    }
-  }
-
   const columns: ColumnDef<FiberWorkOrderResponse>[] = useMemo(
     () => [
       {
@@ -406,24 +387,64 @@ export function InpiWorkOrdersPage() {
         </div>
       </Panel>
 
-      <Panel title="작업지시서 바코드 스캔 (작업 시작)">
-        <p className="fwo-hint">
-          섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-work-orders/scan</code>)를 호출합니다.
-        </p>
-        <form className="fwo-scan" onSubmit={handleScan}>
-          <input
-            value={scanCode}
-            onChange={(e) => setScanCode(e.target.value)}
-            placeholder="FWO-20261126-01"
-            aria-label="작업지시서 바코드 값"
-            autoComplete="off"
-            disabled={isScanning}
-          />
-          <button type="submit" className="ghostButton" disabled={isScanning || !scanCode.trim()}>
-            {isScanning ? '처리 중...' : '스캔'}
-          </button>
-        </form>
-      </Panel>
+      {/* [PC 스캔 1/3] 아래 한 줄 주석 처리 */}
+      <PcScanPanel onScanned={() => setRefreshKey((key) => key + 1)} />
     </section>
   )
 }
+
+// ============================================================================
+// [PC 스캔 3/3] 시작 - PC 대체 스캔 입력 (필요 없어지면 여기부터 '끝'까지 주석 처리)
+// ============================================================================
+function PcScanPanel({ onScanned }: { onScanned: () => void }) {
+  const [scanCode, setScanCode] = useState('')
+  const [isScanning, setIsScanning] = useState(false)
+
+  // 작업지시서 바코드 스캔 = 작업 시작 (현장은 공용 바코드 프로그램이 같은 API를 호출한다. 여기는 PC 대체 입력용)
+  const handleScan = async () => {
+    const code = scanCode.trim()
+    if (!code || isScanning) return
+    setIsScanning(true)
+    try {
+      const res = await FiberWorkOrderApi.scan(code)
+      window.alert(res.data?.message || res.message || '작업이 시작되었습니다.')
+      setScanCode('')
+      onScanned()
+    } catch (error) {
+      console.error('섬유 작업지시서 스캔 실패:', error)
+      window.alert(getErrorMessage(error, '스캔 처리에 실패했습니다.'))
+    } finally {
+      setIsScanning(false)
+    }
+  }
+
+  return (
+    <Panel title="작업지시서 바코드 스캔 (작업 시작)">
+      <p className="fwo-hint">
+        섬유동 현장에서는 공용 바코드 프로그램이 같은 API(<code>POST /api/fiber-work-orders/scan</code>)를 호출합니다.
+      </p>
+      <form
+        className="fwo-scan"
+        onSubmit={(e) => {
+          e.preventDefault()
+          handleScan()
+        }}
+      >
+        <input
+          value={scanCode}
+          onChange={(e) => setScanCode(e.target.value)}
+          placeholder="FWO-20261126-01"
+          aria-label="작업지시서 바코드 값"
+          autoComplete="off"
+          disabled={isScanning}
+        />
+        <button type="submit" className="ghostButton" disabled={isScanning || !scanCode.trim()}>
+          {isScanning ? '처리 중...' : '스캔'}
+        </button>
+      </form>
+    </Panel>
+  )
+}
+// ============================================================================
+// [PC 스캔 3/3] 끝
+// ============================================================================

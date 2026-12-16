@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   ArchiveBoxIcon,
   ArrowPathIcon,
@@ -8,26 +8,24 @@ import {
   ClipboardDocumentListIcon,
   ExclamationTriangleIcon,
   LockClosedIcon,
-  MapPinIcon,
   QrCodeIcon,
 } from '@heroicons/react/24/outline';
 import axios from 'axios';
 import { apiClient } from '@/api/apiClient';
-import type { WorkOrderResponse } from '@/api/WorkOrder';
-import { WorkPerformanceApi } from '@/api/WorkPerformance';
+import type { WorkOrderResponse } from '@/api/seed/WorkOrder';
+import { WorkPerformanceApi } from '@/api/seed/WorkPerformance';
 import type {
   FinishReadyLineResponse,
   WorkOrderPerformanceDefectRequest,
   WorkOrderPerformanceMaterialQtyRequest,
   WorkOrderPerformanceStatusResponse,
   WorkOrderProductionLineResponse,
-} from '@/api/WorkPerformance';
-import { WorkPretreatmentApi, WORK_PRETREATMENT_SCAN_ERROR_MESSAGE } from '@/api/WorkPretreatment';
-import type { WorkPretreatmentDetailResponse } from '@/api/WorkPretreatment';
-import { WorkDryingApi } from '@/api/WorkDrying';
+} from '@/api/seed/WorkPerformance';
+import { WorkPretreatmentApi, WORK_PRETREATMENT_SCAN_ERROR_MESSAGE } from '@/api/seed/WorkPretreatment';
+import type { WorkPretreatmentDetailResponse } from '@/api/seed/WorkPretreatment';
+import { WorkDryingApi } from '@/api/seed/WorkDrying';
 import type { ItemOptionResponse } from '@/api/master/Item';
 import { DefectApi, type DefectOptionResponse } from '@/api/master/Defect';
-import { isValidWorkZone } from '@/utils/common';
 import { useNativeQrScan } from '@/hooks/useNativeQrScan';
 import '@/pages/work/WorkTabletHome.css';
 import '@/pages/work/WorkTabletScan.css';
@@ -55,13 +53,6 @@ interface MaterialSummary {
 }
 
 const PAGE_SIZE = 10;
-
-/**
- * 작업지시를 운영하는 구역 (식품동)
- * 작업지시 API 에 구역 구분이 없어 조회하면 식품동 건이 그대로 내려온다 → 그 외 구역(섬유동)은 조회하지 않고 안내만 보여준다
- * TODO: 섬유동 작업지시를 운영하게 되면 백엔드에 구역 조건을 추가하고 이 제한을 제거
- */
-const WORK_ORDER_ZONE = '1';
 
 const STATUS_LABEL: Record<string, string> = {
   WAIT: '대기',
@@ -1224,14 +1215,12 @@ const PRETREAT_HULL = 'HULL';
 function PretreatmentView({
   workId,
   productionLine,
-  zoneVariant,
   onCancel,
   onDone,
   onDirtyChange,
 }: {
   workId: string;
   productionLine: WorkOrderProductionLineResponse;
-  zoneVariant: string;
   onCancel: () => void;
   onDone: (message: string) => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -1680,7 +1669,7 @@ function PretreatmentView({
 
             {receipts.length === 0 ? (
               <div className="workScanWaiting">
-                <div className={`workScanTarget workScanTarget--${zoneVariant}`}>
+                <div className="workScanTarget">
                   <span className="workScanTargetCorner workScanTargetCorner--tl" />
                   <span className="workScanTargetCorner workScanTargetCorner--tr" />
                   <span className="workScanTargetCorner workScanTargetCorner--bl" />
@@ -1695,7 +1684,7 @@ function PretreatmentView({
                 {isNative && (
                   <button
                     type="button"
-                    className={`workPtCamBtn workPtCamBtn--${zoneVariant}`}
+                    className="workPtCamBtn"
                     onClick={startScan}
                     disabled={isSubmitting}
                     aria-label="QR 카메라로 스캔"
@@ -1710,7 +1699,7 @@ function PretreatmentView({
                 {isNative && (
                   <button
                     type="button"
-                    className={`workPtCamBtn workPtCamBtn--${zoneVariant} workPtCamBtn--compact`}
+                    className="workPtCamBtn workPtCamBtn--compact"
                     onClick={startScan}
                     disabled={isSubmitting}
                     aria-label="QR 카메라로 스캔"
@@ -2140,8 +2129,6 @@ function DryingView({
 
 export function WorkOrderListPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const zone = searchParams.get('zone') ?? '';
 
   /* ── 목록 ── */
   const [orders, setOrders] = useState<WorkOrderResponse[]>([]);
@@ -2213,9 +2200,8 @@ export function WorkOrderListPage() {
   }, []);
 
   useEffect(() => {
-    if (zone !== WORK_ORDER_ZONE) return;
     loadOrders(0);
-  }, [zone, loadOrders]);
+  }, [loadOrders]);
 
   /* ── 생산라인 현황 조회 ── */
   const loadLines = useCallback(async (workId: string, silent = false) => {
@@ -2373,20 +2359,12 @@ export function WorkOrderListPage() {
     window.scrollTo({ top: 0 });
   }, [viewMode]);
 
-  if (!isValidWorkZone(zone)) {
-    return <Navigate to="/work" replace />;
-  }
-
-  const isFoodZone = zone === '1';
-  const zoneLabel = isFoodZone ? '식품동' : '섬유동';
-  const zoneVariant = isFoodZone ? 'food' : 'crop';
-
   const isSubView = viewMode === 'entry' || viewMode === 'pretreat' || viewMode === 'drying';
 
   const handleBack = () => {
     if (isSubView) closeEntry();
     else if (viewMode === 'detail') closeDetail();
-    else navigate(`/work/home?zone=${encodeURIComponent(zone)}`);
+    else navigate('/work');
   };
 
   const backLabel = isSubView ? '← 상세' : viewMode === 'detail' ? '← 목록' : '← 돌아가기';
@@ -2514,20 +2492,6 @@ export function WorkOrderListPage() {
   };
 
   /* ── 목록 화면 ── */
-  const renderUnsupportedZoneView = () => (
-    <div className="woListView">
-      <div className="woListHead">
-        <div>
-          <h1>작업지시 목록</h1>
-        </div>
-      </div>
-      <div className="woState">
-        <ClipboardDocumentListIcon className="woStateIcon" aria-hidden="true" />
-        <p>{zoneLabel} 작업지시는 준비 중입니다.</p>
-      </div>
-    </div>
-  );
-
   const renderListView = () => (
     <div className="woListView">
       <div className="woListHead">
@@ -2775,7 +2739,6 @@ export function WorkOrderListPage() {
         key={`${selectedWorkId}:${pretreatLine.seq}`}
         workId={selectedWorkId}
         productionLine={pretreatLine}
-        zoneVariant={zoneVariant}
         onCancel={closeEntry}
         onDone={handlePerformanceDone}
         onDirtyChange={handleDirtyChange}
@@ -2803,7 +2766,7 @@ export function WorkOrderListPage() {
   return (
     <div className="workTabletPage">
       <div className="workScanPanel">
-        <div className={`workScanContainer workScanContainer--${zoneVariant}`}>
+        <div className="workScanContainer">
           <div className="workScanTopBar">
             <button type="button" className="workScanHomeBtn" onClick={handleBack}>
               {backLabel}
@@ -2812,18 +2775,13 @@ export function WorkOrderListPage() {
 
           <div className="workScanMain">
             <div className="workTabletScanHeader">
-              <span className={`workTabletScanZoneBadge workTabletScanZoneBadge--${zoneVariant}`}>
-                <MapPinIcon aria-hidden="true" />
-                {zoneLabel}
-              </span>
-              <ChevronRightIcon className="workTabletScanArrow" aria-hidden="true" />
-              <span className={`workTabletScanProcessBadge workTabletScanProcessBadge--${zoneVariant}`}>
+              <span className="workTabletScanProcessBadge">
                 작업지시
               </span>
               {viewMode === 'entry' && (
                 <>
                   <ChevronRightIcon className="workTabletScanArrow" aria-hidden="true" />
-                  <span className={`workTabletScanProcessBadge workTabletScanProcessBadge--${zoneVariant}`}>
+                  <span className="workTabletScanProcessBadge">
                     공정 입력
                   </span>
                 </>
@@ -2831,7 +2789,7 @@ export function WorkOrderListPage() {
               {viewMode === 'pretreat' && (
                 <>
                   <ChevronRightIcon className="workTabletScanArrow" aria-hidden="true" />
-                  <span className={`workTabletScanProcessBadge workTabletScanProcessBadge--${zoneVariant}`}>
+                  <span className="workTabletScanProcessBadge">
                     전처리
                   </span>
                 </>
@@ -2839,14 +2797,14 @@ export function WorkOrderListPage() {
               {viewMode === 'drying' && (
                 <>
                   <ChevronRightIcon className="workTabletScanArrow" aria-hidden="true" />
-                  <span className={`workTabletScanProcessBadge workTabletScanProcessBadge--${zoneVariant}`}>
+                  <span className="workTabletScanProcessBadge">
                     건조
                   </span>
                 </>
               )}
             </div>
 
-            {viewMode === 'list' && (zone === WORK_ORDER_ZONE ? renderListView() : renderUnsupportedZoneView())}
+            {viewMode === 'list' && renderListView()}
             {viewMode === 'detail' && renderDetailView()}
             {viewMode === 'entry' && renderEntryView()}
             {viewMode === 'pretreat' && renderPretreatView()}

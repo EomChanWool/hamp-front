@@ -8,7 +8,7 @@ import {
   type WorkOrderPerformanceDefectRequest,
   type WorkOrderPerformanceMaterialQtyRequest,
   type WorkOrderRequiredMaterialResponse,
-} from '@/api/WorkPerformance'
+} from '@/api/seed/WorkPerformance'
 import './FoodProductionResults.css'
 
 /**

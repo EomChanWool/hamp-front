@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   ArchiveBoxIcon,
   ArrowPathIcon,
   ChevronRightIcon,
   ClipboardDocumentListIcon,
   ExclamationTriangleIcon,
-  MapPinIcon,
   QrCodeIcon,
 } from '@heroicons/react/24/outline';
 import axios from 'axios';
@@ -18,8 +17,7 @@ import {
   type ShipmentOrderLotScanResponse,
   type ShipmentOrderResponse,
   type ShipmentOrderStatus,
-} from '@/api/ShipmentOrder';
-import { isValidWorkZone } from '@/utils/common';
+} from '@/api/ioSeed/ShipmentOrder';
 import { useNativeQrScan } from '@/hooks/useNativeQrScan';
 import '@/pages/work/WorkTabletHome.css';
 import '@/pages/work/WorkTabletScan.css';
@@ -114,8 +112,6 @@ const getBannerInfo = (status: string): { variant: string; text: string } => {
 
 export function WorkShipmentOrderListPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const zone = searchParams.get('zone') ?? '';
 
   /* ── 목록 ── */
   const [orders, setOrders] = useState<ShipmentOrderListResponse[]>([]);
@@ -195,9 +191,8 @@ export function WorkShipmentOrderListPage() {
   }, []);
 
   useEffect(() => {
-    if (!isValidWorkZone(zone)) return;
     loadOrders(0);
-  }, [zone, loadOrders]);
+  }, [loadOrders]);
 
   /* ── 상세 조회 ── */
   const loadDetail = useCallback(async (shipId: string, silent = false) => {
@@ -544,14 +539,6 @@ export function WorkShipmentOrderListPage() {
     }
   };
 
-  if (!isValidWorkZone(zone)) {
-    return <Navigate to="/work" replace />;
-  }
-
-  const isFoodZone = zone === '1';
-  const zoneLabel = isFoodZone ? '식품동' : '섬유동';
-  const zoneVariant = isFoodZone ? 'food' : 'crop';
-
   const handleBack = () => {
     if (viewMode === 'detail') {
       if (isConfirming) return;
@@ -563,7 +550,7 @@ export function WorkShipmentOrderListPage() {
       }
       closeDetail();
     } else {
-      navigate(`/work/home?zone=${encodeURIComponent(zone)}`);
+      navigate('/work');
     }
   };
 
@@ -745,7 +732,7 @@ export function WorkShipmentOrderListPage() {
             {isNative && (
               <button
                 type="button"
-                className={`workPtCamBtn workPtCamBtn--${zoneVariant} workPtCamBtn--compact`}
+                className="workPtCamBtn workPtCamBtn--compact"
                 onClick={startScan}
                 disabled={isConfirming}
                 aria-label="QR 카메라로 스캔"
@@ -757,7 +744,7 @@ export function WorkShipmentOrderListPage() {
           </>
         ) : (
           <div className="workScanWaiting">
-            <div className={`workScanTarget workScanTarget--${zoneVariant}`}>
+            <div className="workScanTarget">
               <span className="workScanTargetCorner workScanTargetCorner--tl" />
               <span className="workScanTargetCorner workScanTargetCorner--tr" />
               <span className="workScanTargetCorner workScanTargetCorner--bl" />
@@ -776,7 +763,7 @@ export function WorkShipmentOrderListPage() {
             {isNative && (
               <button
                 type="button"
-                className={`workPtCamBtn workPtCamBtn--${zoneVariant}`}
+                className="workPtCamBtn"
                 onClick={startScan}
                 disabled={isConfirming}
                 aria-label="QR 카메라로 스캔"
@@ -1096,7 +1083,7 @@ export function WorkShipmentOrderListPage() {
   return (
     <div className="workTabletPage">
       <div className="workScanPanel">
-        <div className={`workScanContainer workScanContainer--${zoneVariant}`}>
+        <div className="workScanContainer">
           <div className="workScanTopBar">
             <button type="button" className="workScanHomeBtn" onClick={handleBack} disabled={isConfirming}>
               {backLabel}
@@ -1105,12 +1092,7 @@ export function WorkShipmentOrderListPage() {
 
           <div className="workScanMain">
             <div className="workTabletScanHeader">
-              <span className={`workTabletScanZoneBadge workTabletScanZoneBadge--${zoneVariant}`}>
-                <MapPinIcon aria-hidden="true" />
-                {zoneLabel}
-              </span>
-              <ChevronRightIcon className="workTabletScanArrow" aria-hidden="true" />
-              <span className={`workTabletScanProcessBadge workTabletScanProcessBadge--${zoneVariant}`}>
+              <span className="workTabletScanProcessBadge">
                 출고처리
               </span>
             </div>

@@ -65,7 +65,7 @@
     font-size: 16px;
   }
 
-  /* ── 생산동 선택 / 메뉴 ───────────────────────── */
+  /* ── 메뉴 화면 ───────────────────────── */
   .workTabletPage .workTabletMain {
     gap: 72px;
   }
@@ -81,17 +81,6 @@
 
   .workTabletPage .workTabletHeader p {
     font-size: 19px;
-  }
-
-  .workTabletPage .workTabletZoneBadge {
-    padding: 12px 34px;
-    font-size: 36px;
-    gap: 14px;
-  }
-
-  .workTabletPage .workTabletZoneBadge svg {
-    width: 42px;
-    height: 42px;
   }
 
   /* ── 메뉴 버튼 ─────────────────────────────────── */
@@ -166,27 +155,17 @@
     overflow: hidden;
   }
 
-  /* ── 스캔 화면 상단 라벨(생산동 > 업무) ─────────── */
+  /* ── 스캔 화면 상단 업무 라벨 ─────────── */
   .workTabletPage .workTabletScanHeader {
     gap: 6px;
     margin-bottom: 8px;
   }
 
-  .workTabletPage .workTabletScanZoneBadge,
-.workTabletPage .workTabletScanProcessBadge {
+  .workTabletPage .workTabletScanProcessBadge {
     min-height: 44px;
     padding: 0 18px;
     border-radius: 22px;
     font-size: 21px;
-  }
-
-  .workTabletPage .workTabletScanZoneBadge {
-    gap: 8px;
-  }
-
-  .workTabletPage .workTabletScanZoneBadge svg {
-    width: 22px;
-    height: 22px;
   }
 
   .workTabletPage .workTabletScanArrow {

@@ -1,0 +1,754 @@
+/* ==========================================================================
+   식품동 생산현황판 - fdp- 접두사
+   섬유동 작업현황판(fps-/fpl-)과 같은 디자인. 클래스가 겹치지 않도록 접두사를 분리했다.
+   ========================================================================== */
+
+.fdp-board {
+  --fdp-accent: #17875f;
+  --fdp-warn: #b45309;
+  --fdp-danger: #c0293d;
+  --fdp-blue: #2563eb;
+  --fdp-track: color-mix(in srgb, var(--text-heading, #14181f) 8%, var(--bg-card, #fff));
+
+  width: 100%;
+  min-width: 0;
+  gap: 24px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  container: fdp / inline-size;
+}
+
+[data-theme='dark'] .fdp-board {
+  --fdp-accent: #57d3a1;
+  --fdp-warn: #fbbf24;
+  --fdp-danger: #f87171;
+  --fdp-blue: #60a5fa;
+}
+
+/* ---------- 헤더 ---------- */
+.fdp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.fdp-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-head p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-headRight {
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+}
+
+.fdp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fdp-dateLabel {
+  font-size: 14px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-dateInput {
+  height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-heading, #14181f);
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border-strong, #c7cdd5);
+  border-radius: 10px;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.fdp-dateInput:hover {
+  border-color: var(--text-muted, #64748b);
+}
+
+.fdp-dateInput:focus-visible {
+  border-color: var(--fdp-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fdp-accent) 18%, transparent);
+}
+
+[data-theme='dark'] .fdp-dateInput {
+  color-scheme: dark;
+  border-color: #334155;
+}
+
+.fdp-clock {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+}
+
+.fdp-clock strong {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.fdp-live {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.fdp-live i {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fdp-accent);
+}
+
+/* ---------- 오류 / 로딩 ---------- */
+.fdp-error {
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fdp-danger);
+  background: color-mix(in srgb, var(--fdp-danger) 10%, var(--bg-card, #fff));
+  border: 1px solid color-mix(in srgb, var(--fdp-danger) 25%, transparent);
+  border-radius: 10px;
+}
+
+.fdp-loading {
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+}
+
+/* ---------- 요약 카드 ---------- */
+.fdp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fdp-stat {
+  --tone: var(--fdp-accent);
+
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px 22px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #e3e6ea);
+  border-radius: 12px;
+}
+
+.fdp-stat.is-amber {
+  --tone: var(--fdp-warn);
+}
+
+.fdp-stat.is-blue {
+  --tone: var(--fdp-blue);
+}
+
+.fdp-stat.is-red {
+  --tone: var(--fdp-danger);
+}
+
+.fdp-stat__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fdp-stat__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, var(--bg-card, #fff));
+  border-radius: 10px;
+}
+
+.fdp-stat__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.fdp-stat__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-body, #5b6472);
+}
+
+.fdp-stat.live .fdp-stat__label::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fdp-accent);
+}
+
+.fdp-stat strong {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 24px;
+  font-weight: 700;
+  font-family: "montserrat", sans-serif;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.fdp-stat strong small {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-stat em {
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.5;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-stat.danger strong {
+  color: var(--fdp-danger);
+}
+
+/* ---------- 거래처 중심 목록 ---------- */
+.fdp-viewToggle {
+  justify-self: start;
+  width: fit-content;
+  margin-bottom: 16px;
+}
+
+/* 섬유 목록(6칸)에 '포장' 칸이 추가된 7칸 */
+.fdp-cols,
+.fdp-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1.3fr) minmax(140px, 1fr) 64px 150px 150px 150px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+}
+
+.fdp-cols {
+  height: 42px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  background: var(--bg-subtle, #f8fafc);
+  border-radius: 8px;
+}
+
+.fdp-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fdp-item {
+  border-bottom: 1px solid var(--border, #e3e6ea);
+}
+
+.fdp-row {
+  width: 100%;
+  min-height: 68px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: var(--text-body, #5b6472);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.fdp-row:hover,
+.fdp-row[aria-expanded='true'] {
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fdp-row:focus-visible {
+  outline: 2px solid var(--fdp-accent);
+  outline-offset: -2px;
+}
+
+.fdp-item.is-running .fdp-row {
+  box-shadow: inset 3px 0 0 var(--fdp-accent);
+}
+
+.fdp-chev {
+  width: 16px;
+  height: 16px;
+  transition: transform 160ms ease;
+}
+
+.fdp-row[aria-expanded='true'] .fdp-chev {
+  transform: rotate(90deg);
+}
+
+.fdp-bp {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fdp-bp b {
+  font-size: 16px;
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-bp small {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 10px;
+}
+
+.fdp-progress b {
+  text-align: right;
+  color: var(--text-heading, #14181f);
+  font-variant-numeric: tabular-nums;
+}
+
+.fdp-progress b.is-over,
+.fdp-line__head strong.is-over {
+  color: var(--fdp-warn);
+}
+
+.fdp-bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  background: var(--fdp-track);
+  border-radius: 999px;
+}
+
+.fdp-bar i {
+  display: block;
+  height: 100%;
+  background: var(--fdp-accent);
+  border-radius: inherit;
+}
+
+.fdp-bar i.is-over {
+  background: var(--fdp-warn);
+}
+
+.fdp-bar i.is-unconfirmed {
+  background: var(--border-strong, #c7cdd5);
+}
+
+.fdp-pack {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 열 제목이 있는 넓은 화면에서는 칸 안의 '포장' 글자를 숨긴다 */
+.fdp-pack small {
+  display: none;
+  font-size: 13px;
+}
+
+.fdp-qty,
+.fdp-line__stats b {
+  font-variant-numeric: tabular-nums;
+}
+
+.fdp-qty b {
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-tag {
+  justify-self: start;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdp-tag.soon {
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-tag.late {
+  font-weight: 700;
+  color: var(--fdp-danger);
+}
+
+/* 상태 + 담당자(진행중일 때만) */
+.fdp-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.fdp-worker {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
+}
+
+/* ---------- 상세 영역 ---------- */
+.fdp-detail {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px 16px 44px;
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fdp-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.fdp-now i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fdp-accent);
+}
+
+.fdp-now b {
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-now span {
+  color: var(--text-muted, #64748b);
+}
+
+/* ---------- 산출품목별 진행률 카드 ---------- */
+.fdp-lines {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.fdp-line {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border, #e3e6ea);
+  border-radius: 12px;
+}
+
+.fdp-line__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fdp-line__nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-line__head strong {
+  flex-shrink: 0;
+  font-size: 16px;
+  color: var(--fdp-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 수율 미확정 품목(씨드/농축) - 예정 산출량·진행률이 없음 */
+.fdp-line.is-unconfirmed {
+  border-style: dashed;
+}
+
+.fdp-line__head strong.is-unconfirmed {
+  font-size: 14px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-line__progress {
+  min-width: 0;
+}
+
+.fdp-line__progress .fdp-bar {
+  height: 9px;
+}
+
+.fdp-line__stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #e3e6ea);
+}
+
+.fdp-line__stats span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fdp-line__stats small {
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-line__stats b {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-detail__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-detail__foot em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--fdp-warn);
+}
+
+/* ---------- 담당자별 그룹 ---------- */
+/* 지금 작업 중인 작업지시 (펼침 없는 한 줄) */
+.fdp-cols.is-run,
+.fdp-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(140px, 1fr) 150px 150px 200px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+}
+
+.fdp-run {
+  min-height: 68px;
+  font-size: 14px;
+  color: var(--text-body, #5b6472);
+  box-shadow: inset 3px 0 0 var(--fdp-accent);
+}
+
+.fdp-time {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdp-time b {
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-time small {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-groupNote {
+  padding: 20px 12px 0;
+  font-size: 13px;
+}
+
+.fdp-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding: 24px 12px 8px;
+  border-bottom: 2px solid var(--border-strong, #c7cdd5);
+}
+
+.fdp-group__head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-heading, #14181f);
+}
+
+.fdp-group__head p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdp-group__empty {
+  padding: 14px 12px;
+}
+
+/* ---------- 반응형 (사이드바를 뺀 실제 화면 폭 기준) ---------- */
+@container fdp (max-width: 1080px) {
+  .fdp-cols {
+    display: none;
+  }
+
+  .fdp-row {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 12px;
+  }
+
+  .fdp-bp,
+  .fdp-pack,
+  .fdp-qty,
+  .fdp-tag {
+    grid-column: 2;
+  }
+
+  .fdp-status {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .fdp-progress {
+    grid-column: 2 / -1;
+  }
+
+  .fdp-pack small {
+    display: inline;
+  }
+
+  .fdp-status {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .fdp-cols.is-run {
+    display: none;
+  }
+
+  .fdp-run {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .fdp-run > * {
+    grid-column: 1;
+  }
+
+  .fdp-detail {
+    padding-left: 16px;
+  }
+
+  .fdp-lines {
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  }
+}
+
+@container fdp (max-width: 520px) {
+  .fdp-lines {
+    grid-template-columns: 1fr;
+  }
+
+  .fdp-line {
+    padding: 14px;
+  }
+}
+
+/* 헤더·요약 카드는 섬유동과 같은 시점에 바뀌도록 화면 폭 기준 */
+@media (max-width: 1280px) {
+  .fdp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .fdp-stat {
+    padding: 20px;
+  }
+
+  .fdp-headRight {
+    justify-items: start;
+  }
+
+  .fdp-clock {
+    text-align: left;
+  }
+
+  .fdp-live {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .fdp-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fdp-chev,
+  .fdp-dateInput {
+    transition: none;
+  }
+}

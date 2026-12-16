@@ -5,7 +5,7 @@ import QRCode from "react-qr-code";
 import type {
     ShipmentOrderResponse,
     ShipmentOrderLineResponse,
-} from "@/api/ShipmentOrder";
+} from "@/api/ioSeed/ShipmentOrder";
 
 // 모달 공통 껍데기(툴바/미리보기/A4/print 규칙)는 작업지시서 CSS 를 그대로 재사용
 import "@/components/modal/WorkOrderPrintModal.css";

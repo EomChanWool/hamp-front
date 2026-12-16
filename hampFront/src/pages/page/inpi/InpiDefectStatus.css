@@ -1,0 +1,577 @@
+/* 인피 불량현황 전용 스타일 (fdst- 접두사)
+   - KPI 카드 · 코드 글씨 · 오류 안내는 InpiDefect.css 의 fdef- 클래스를 그대로 쓴다.
+     (색 변수 --fdef-* 때문에 페이지 최상위에 fdef-page 도 함께 붙인다)
+   - 탭은 Inpi.css 의 toggle 클래스를 그대로 쓴다. */
+
+.fdst-page {
+  --fdst-cur: #257de0; /* 선택 연도 · 유형별 막대 */
+  --fdst-prev: #f47230; /* 전년 */
+  --fdst-grid: #eef0f3;
+  --fdst-track: #f1f3f6;
+  --fdst-th-bg: #eceff4;
+  --fdst-th-fg: #475569;
+}
+
+[data-theme="dark"] .fdst-page {
+  --fdst-cur: #338ced;
+  --fdst-prev: #e76624;
+  --fdst-grid: #262a35;
+  --fdst-track: #232733;
+  --fdst-th-bg: #232733;
+  --fdst-th-fg: #a3aec2;
+}
+
+/* ==========================================================================
+   조회 조건
+   ========================================================================== */
+
+.fdst-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fdst-bar p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted, #64748b);
+}
+
+.fdst-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 공용 label / input 스타일의 배치 · 폭이 내려오지 않게 함께 지정한다 */
+.fdst-page .fdst-control {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-muted, #64748b);
+}
+
+.fdst-page .fdst-control input,
+.fdst-page .fdst-control select {
+  width: auto;
+  height: 38px;
+  margin: 0;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-heading, #0f172a);
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--fdef-control);
+  border-radius: 8px;
+  outline: none;
+}
+
+[data-theme="dark"] .fdst-control input,
+[data-theme="dark"] .fdst-control select {
+  color-scheme: dark;
+}
+
+.fdst-page .fdst-control input:focus-visible,
+.fdst-page .fdst-control select:focus-visible {
+  border-color: var(--fdef-accent);
+  box-shadow: 0 0 0 3px rgba(23, 135, 95, 0.18);
+}
+
+.fdst-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-muted, #64748b);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.fdst-refresh svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.fdst-refresh:hover:not(:disabled) {
+  color: var(--text-heading, #0f172a);
+  background: color-mix(in srgb, var(--text-muted, #64748b) 12%, transparent);
+}
+
+.fdst-refresh:disabled {
+  cursor: default;
+}
+
+.fdst-refresh:disabled svg {
+  animation: fdst-spin 0.9s linear infinite;
+}
+
+.fdst-refresh:focus-visible,
+.fdst-tableWrap:focus-visible,
+.fdst-details summary:focus-visible {
+  outline: 2px solid var(--fdef-accent);
+  outline-offset: 2px;
+}
+
+.fdst-loading {
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+}
+
+/* ==========================================================================
+   배치 · 카드
+   ========================================================================== */
+
+.fdst-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  transition: opacity 0.15s ease;
+}
+
+/* 조건을 바꿔 다시 조회하는 동안 이전 수치를 흐리게 */
+.fdst-board.is-loading {
+  opacity: 0.55;
+}
+
+.fdst-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 18px;
+}
+
+.fdst-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding: 22px;
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--fdef-line);
+  border-radius: 12px;
+}
+
+.fdst-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fdst-panel__head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-heading, #0f172a);
+}
+
+.fdst-panel__head h2 small {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-muted, #64748b);
+}
+
+.fdst-tabs {
+  flex: none;
+  margin: 0;
+}
+
+.fdst-tabs .toggleButton {
+  white-space: nowrap;
+}
+
+.fdst-finding {
+  margin: -6px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-body, #1e293b);
+}
+
+.fdst-finding b {
+  font-weight: 700;
+  color: var(--text-heading, #0f172a);
+}
+
+.fdst-foot {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-muted, #64748b);
+}
+
+.fdst-delta {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdst-delta.is-up,
+.fdst-finding .fdst-delta.is-up {
+  color: var(--fdef-crit);
+}
+
+.fdst-delta.is-down,
+.fdst-finding .fdst-delta.is-down {
+  color: var(--fdef-accent);
+}
+
+[data-theme="dark"] .fdst-delta.is-down,
+[data-theme="dark"] .fdst-finding .fdst-delta.is-down {
+  color: var(--fdef-done);
+}
+
+/* ==========================================================================
+   유형별 가로 막대
+   ========================================================================== */
+
+.fdst-types {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fdst-types li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 120px;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.fdst-types__name,
+.fdst-types__value {
+  display: grid;
+  min-width: 0;
+}
+
+.fdst-types__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fdst-types b {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-heading, #0f172a);
+}
+
+.fdst-types span {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fdst-types__track {
+  height: 14px;
+  overflow: hidden;
+  background: var(--fdst-track);
+  border-radius: 4px;
+}
+
+.fdst-types__track i {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  background: var(--fdst-cur);
+  border-radius: 0 4px 4px 0;
+  transition: width 0.2s ease;
+}
+
+.fdst-types li:hover .fdst-types__track i {
+  filter: brightness(1.08);
+}
+
+/* ==========================================================================
+   표
+   ========================================================================== */
+
+.fdst-tableWrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/* 하루 등록이 많으면 카드 안에서 스크롤 */
+.fdst-tableWrap.is-scroll {
+  max-height: 440px;
+  overflow-y: auto;
+}
+
+.fdst-page .fdst-table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate; /* 머리글 고정(sticky) 때 테두리가 따라오게 */
+}
+
+.fdst-page .fdst-table th,
+.fdst-page .fdst-table td {
+  padding: 11px 12px;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text-body, #1e293b);
+  border: 0;
+  border-bottom: 1px solid var(--fdef-line);
+}
+
+.fdst-page .fdst-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 42px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fdst-th-fg);
+  background: var(--fdst-th-bg);
+}
+
+.fdst-page .fdst-table thead th:first-child {
+  border-top-left-radius: 8px;
+}
+
+.fdst-page .fdst-table thead th:last-child {
+  border-top-right-radius: 8px;
+}
+
+.fdst-page .fdst-table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fdst-page .fdst-table .is-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.fdst-page .fdst-table .is-note {
+  min-width: 160px;
+  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text-muted, #64748b);
+}
+
+.fdst-page .fdst-table tfoot th,
+.fdst-page .fdst-table tfoot td {
+  font-weight: 700;
+  color: var(--text-heading, #0f172a);
+  background: var(--bg-subtle, #f8fafc);
+}
+
+.fdst-page .fdst-table .fdst-empty {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--text-muted, #64748b);
+}
+
+.fdst-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+/* ==========================================================================
+   월별 추이
+   ========================================================================== */
+
+.fdst-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-body, #1e293b);
+}
+
+.fdst-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fdst-legend li::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.fdst-legend .is-cur::before,
+.fdst-tip .is-cur::before {
+  background: var(--fdst-cur);
+}
+
+.fdst-legend .is-prev::before,
+.fdst-tip .is-prev::before {
+  background: var(--fdst-prev);
+}
+
+.fdst-chart {
+  position: relative;
+  min-width: 0;
+  height: 300px;
+}
+
+/* 폭 측정값으로 그린 svg 가 카드가 줄어드는 것을 막지 않게 */
+.fdst-chart svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  max-width: none;
+}
+
+.fdst-chart text {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-muted, #64748b);
+}
+
+.fdst-chart .fdst-chart__peak {
+  font-weight: 600;
+  fill: var(--text-heading, #0f172a);
+}
+
+.fdst-chart__grid {
+  stroke: var(--fdst-grid);
+}
+
+.fdst-chart__base {
+  stroke: var(--text-muted, #64748b);
+  opacity: 0.5;
+}
+
+.fdst-chart__cur {
+  fill: var(--fdst-cur);
+}
+
+.fdst-chart__prev {
+  fill: var(--fdst-prev);
+}
+
+.fdst-chart__hit {
+  fill: transparent;
+  outline: none;
+}
+
+.fdst-chart__hit.is-active {
+  fill: var(--text-muted, #64748b);
+  fill-opacity: 0.08;
+}
+
+.fdst-chart__hit:focus-visible {
+  stroke: var(--fdef-accent);
+  stroke-width: 2;
+}
+
+.fdst-tip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--bg-card, #fff);
+  background: var(--text-heading, #0f172a);
+  border-radius: 8px;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 10px));
+}
+
+.fdst-tip b {
+  font-size: 13px;
+}
+
+.fdst-tip span::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  content: "";
+  border-radius: 2px;
+}
+
+.fdst-details summary {
+  width: fit-content;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+}
+
+.fdst-details .fdst-tableWrap {
+  margin-top: 10px;
+}
+
+/* ==========================================================================
+   반응형 / 모션
+   ========================================================================== */
+
+@container content (max-width: 1100px) {
+  .fdst-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container content (max-width: 560px) {
+  .fdst-panel {
+    padding: 16px;
+  }
+
+  /* 이름 · 수치 한 줄, 막대는 그 아래 한 줄 */
+  .fdst-types li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+
+  .fdst-types__track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fdst-board,
+  .fdst-types__track i {
+    transition: none;
+  }
+
+  .fdst-refresh:disabled svg {
+    animation: none;
+  }
+}
+
+@keyframes fdst-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

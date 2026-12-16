@@ -111,7 +111,7 @@ export const DefectApi = {
 
   /** 불량 셀렉트 옵션 조회 */
   getOptions: async (
-    operCode: string
+    operCode?: string
   ): Promise<ApiResponseListDefectOptionResponse> => {
     const res = await apiClient.get<ApiResponseListDefectOptionResponse>(
       '/defects/options',

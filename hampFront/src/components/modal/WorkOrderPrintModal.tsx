@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import Barcode from "react-barcode";
 import QRCode from "react-qr-code";
 import "@/components/modal/WorkOrderPrintModal.css";
-import type { WorkOrderRoutingStepResponse } from "@/api/WorkOrder";
+import type { WorkOrderRoutingStepResponse } from "@/api/seed/WorkOrder";
 
 export interface WorkOrderLineDetail {
     id: string;
