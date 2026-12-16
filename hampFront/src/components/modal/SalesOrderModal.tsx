@@ -80,7 +80,7 @@ export function SalesOrderModal({ isOpen, onClose, onSelect }: SalesOrderModalPr
         header: '주문수량',
         cell: ({ row }) => (
           <div className="sales-order-qty-cell">
-            <span>{row.original.orderQty?.toLocaleString()}</span>
+            {/* <span>{row.original.orderQty?.toLocaleString()}</span> */}
             <span className="sales-order-qty-unit">
               {row.original.unit || ''}
             </span>
