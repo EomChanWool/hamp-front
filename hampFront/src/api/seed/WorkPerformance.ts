@@ -1,7 +1,7 @@
 import { apiClient } from '@/api/apiClient';
 import type { ApiResponse } from '@/api/Common';
 import type { ItemOptionResponse } from '@/api/master/Item';
-import type { ApiResponsePageWorkOrderResponse, MaterialIoType } from '@/api/WorkOrder';
+import type { ApiResponsePageWorkOrderResponse, MaterialIoType } from '@/api/seed/WorkOrder';
 
 /**
  * 생산 실적 API (WorkPerformance)
