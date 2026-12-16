@@ -10,7 +10,7 @@
 .fpl-cols,
 .fpl-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1.3fr) 90px minmax(140px, 1fr) 140px 150px 110px;
+  grid-template-columns: 16px minmax(0, 1.3fr) minmax(140px, 1fr) 140px 150px 150px;
   align-items: center;
   gap: 16px;
   padding: 0 12px;
@@ -90,11 +90,6 @@
   color: var(--text-muted, #64748b);
 }
 
-.fpl-mgr {
-  font-weight: 600;
-  color: var(--text-heading, #14181f);
-}
-
 .fpl-progress {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 56px;
@@ -156,6 +151,25 @@
 .fpl-tag.late {
   font-weight: 700;
   color: var(--fps-danger);
+}
+
+/* 상태 + 담당자(진행중일 때만) */
+.fpl-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.fpl-worker {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading, #14181f);
 }
 
 /* ---------- 상세 영역 ---------- */
@@ -284,6 +298,43 @@
 }
 
 /* ---------- 담당자별 그룹 ---------- */
+/* 지금 작업 중인 작업지시 (펼침 없는 한 줄) */
+.fpl-cols.is-run,
+.fpl-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(140px, 1fr) 150px 150px 200px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+}
+
+.fpl-run {
+  min-height: 68px;
+  font-size: 14px;
+  color: var(--text-body, #5b6472);
+  box-shadow: inset 3px 0 0 var(--fps-accent);
+}
+
+.fpl-time {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fpl-time b {
+  color: var(--text-heading, #14181f);
+}
+
+.fpl-time small {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.fpl-groupNote {
+  padding: 20px 12px 0;
+  font-size: 13px;
+}
+
 .fpl-group__head {
   display: flex;
   flex-wrap: wrap;
@@ -346,7 +397,6 @@
     grid-row: 1;
   }
 
-  .fpl-mgr,
   .fpl-qty,
   .fpl-row > .fpl-tag {
     grid-column: 2;
@@ -354,6 +404,25 @@
 
   .fpl-row > .fpl-progress {
     grid-column: 2 / -1;
+  }
+
+  .fpl-status {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .fpl-cols.is-run {
+    display: none;
+  }
+
+  .fpl-run {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .fpl-run > * {
+    grid-column: 1;
   }
 
   .fpl-detail {

@@ -34,31 +34,7 @@ export type ViewMode = 'order' | 'manager'
 type Order = FiberProductionOrderResponse
 type Running = FiberProductionInProgressResponse
 
-/**
- * 수주의 담당자.
- * 현재 수주 응답에는 담당자 필드가 없으므로 작업 중 목록에서만 가져온다.
- */
-function managerOf(_order: Order, running?: Running) {
-  if (running) {
-    return {
-      id: running.managerId,
-      nm: running.managerNm,
-    }
-  }
-
-  return {
-    id: undefined,
-    nm: undefined,
-  }
-}
-
-function managerLabel(order: Order, running?: Running) {
-  if (!order.workId) return '-'
-
-  const manager = managerOf(order, running)
-  if (manager.id === undefined) return '정보 없음'
-  return manager.id === null ? '미지정' : manager.nm || manager.id
-}
+const managerName = (work: Running) => (work.managerId ? work.managerNm || work.managerId : '미지정')
 
 function Bar({ pct, label }: { pct: number; label: string }) {
   return (
@@ -102,7 +78,6 @@ function OrderRow({
           </small>
         </span>
 
-        <span className="fpl-mgr">{managerLabel(order, running)}</span>
 
         <span className="fpl-progress">
           <Bar pct={pct} label={`${order.orderCode} 진행률`} />
@@ -119,6 +94,12 @@ function OrderRow({
           <Badge tone={order.workStatus ? (FIBER_WO_STATUS_TONE[order.workStatus] ?? 'muted') : 'muted'}>
             {order.workStatus ? (FIBER_WO_STATUS_LABEL[order.workStatus] ?? order.workStatus) : '작업지시 없음'}
           </Badge>
+          {/* 담당자는 작업 중 목록에만 있으므로 진행중일 때만 상태 옆에 보여준다 */}
+          {running && order.workStatus === 'IN_PROGRESS' && (
+            <span className="fpl-worker" title={`담당자 ${managerName(running)}`}>
+              {managerName(running)}
+            </span>
+          )}
         </span>
       </button>
 
@@ -179,41 +160,61 @@ function OrderRow({
   )
 }
 
-/** 담당자별 묶음. 담당자 집계(managers)를 먼저 깔고 수주를 채운다 */
-function groupByManager(
-  orders: Order[],
-  managers: FiberProductionManagerResponse[],
-  runningOf: (order: Order) => Running | undefined,
-) {
-  const groups = new Map<string, { name: string; stat?: FiberProductionManagerResponse; orders: Order[] }>()
+/** 담당자별 보기의 한 줄 - 지금 작업 중인 작업지시 */
+function RunRow({ work, order }: { work: Running; order?: Order }) {
+  const pct = work.requestInputQty ? Math.round(((work.inputQty ?? 0) / work.requestInputQty) * 1000) / 10 : null
+  const due = order ? dueTag(order.dueDays, order.dueDate) : null
+
+  return (
+    <li className="fpl-item is-running">
+      <div className="fpl-run">
+        <span className="fpl-bp">
+          <b>{work.bpNm}</b>
+          <small>
+            {work.orderCode} · {work.workId}
+          </small>
+        </span>
+
+        <span className="fpl-progress">
+          <Bar pct={pct ?? 0} label={`${work.workId} 진행률`} />
+          <b className={(pct ?? 0) > 100 ? 'is-over' : ''}>{pct == null ? '-' : `${fmt(pct)}%`}</b>
+        </span>
+
+        <span className="fpl-qty">
+          <b>{fmt(work.inputQty ?? 0)}</b> / {fmt(work.requestInputQty)}kg
+        </span>
+
+        <span className={`fpl-tag ${due?.cls ?? ''}`}>{due?.text ?? '-'}</span>
+
+        <span className="fpl-time">
+          <b>{elapsed(work.elapsedMinutes)}째</b>
+          <small>
+            {work.startAt ? `${work.startAt.slice(5, 16).replace('T', ' ')} 시작 · ` : ''}실적 {work.performanceCount}줄
+          </small>
+        </span>
+      </div>
+    </li>
+  )
+}
+
+/** 담당자별 묶음. 담당자 집계(managers)를 먼저 깔고 지금 작업 중인 작업지시를 채운다 */
+function groupByManager(managers: FiberProductionManagerResponse[], running: Running[]) {
+  const groups = new Map<string, { name: string; stat?: FiberProductionManagerResponse; works: Running[] }>()
 
   managers.forEach((manager) =>
     groups.set(manager.managerId ?? 'unassigned', {
       name: manager.managerId ? manager.managerNm || manager.managerId : '담당자 미지정',
       stat: manager,
-      orders: [],
+      works: [],
     }),
   )
 
-  orders.forEach((order) => {
-    const manager = managerOf(order, runningOf(order))
-    const key = !order.workId
-      ? 'nowork'
-      : manager.id === undefined
-        ? 'unknown'
-        : (manager.id ?? 'unassigned')
-
-    const name =
-      key === 'nowork'
-        ? '작업지시 전'
-        : key === 'unknown'
-          ? '담당자 정보 없음'
-          : key === 'unassigned'
-            ? '담당자 미지정'
-            : manager.nm || key
-
-    if (!groups.has(key)) groups.set(key, { name, orders: [] })
-    groups.get(key)!.orders.push(order)
+  running.forEach((work) => {
+    const key = work.managerId ?? 'unassigned'
+    if (!groups.has(key)) {
+      groups.set(key, { name: work.managerId ? managerName(work) : '담당자 미지정', works: [] })
+    }
+    groups.get(key)!.works.push(work)
   })
 
   return [...groups.entries()]
@@ -247,9 +248,6 @@ export function OrderList({
   const runningOf = (order: Order) =>
     running.find((work) => (order.workId && work.workId === order.workId) || work.orderCode === order.orderCode)
 
-  // 수주에 작업지시가 있지만 현재 작업 중 목록에 없는 경우 담당자 연결 여부를 확정할 수 없다.
-  const unlinked = orders.some((order) => order.workId && !runningOf(order))
-
   const toggle = (code: string) =>
     setOpenCode((prev) => (prev === code ? null : code))
 
@@ -275,7 +273,6 @@ export function OrderList({
     <div className="fpl-cols" aria-hidden="true">
       <span />
       <span>거래처</span>
-      <span>담당자</span>
       <span>진행률</span>
       <span>투입 / 배분</span>
       <span>납기</span>
@@ -294,7 +291,7 @@ export function OrderList({
     )
   }
 
-  const groups = groupByManager(orders, managers, runningOf)
+  const groups = groupByManager(managers, running)
 
   if (groups.length === 0) {
     return <p className="fpl-empty">{day} 할 일이 있는 담당자가 없습니다.</p>
@@ -302,7 +299,13 @@ export function OrderList({
 
   return (
     <>
-      {header}
+      <div className="fpl-cols is-run" aria-hidden="true">
+        <span>거래처</span>
+        <span>진행률</span>
+        <span>투입 / 배분</span>
+        <span>납기</span>
+        <span>작업 시간</span>
+      </div>
 
       {groups.map(([key, group]) => (
         <section className="fpl-group" key={key}>
@@ -319,15 +322,19 @@ export function OrderList({
             )}
           </header>
 
-          {group.orders.length > 0 ? (
-            rows(group.orders)
+          {group.works.length > 0 ? (
+            <ul className="fpl-list">
+              {group.works.map((work) => (
+                <RunRow key={work.workId} work={work} order={orders.find((order) => order.workId === work.workId)} />
+              ))}
+            </ul>
           ) : (
-            <p className="fpl-empty fpl-group__empty">
-              {unlinked ? '수주별 담당 정보가 아직 연결되지 않았습니다.' : '목록에 진행 중인 수주가 없습니다.'}
-            </p>
+            <p className="fpl-empty fpl-group__empty">지금 작업 중인 건이 없습니다.</p>
           )}
         </section>
       ))}
+
+      <p className="fpl-empty fpl-groupNote">대기·완료 작업은 수주별 보기에서 확인할 수 있습니다.</p>
     </>
   )
 }
