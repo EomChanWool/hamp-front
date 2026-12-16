@@ -24,7 +24,7 @@ export function SystemUserPermissionsCreatePage() {
     const [form, setForm] = useState({ authId: "", authNm: "", authDesc: "" });
 
     // 대메뉴 단위 권한 훅 (조회 / 등록·수정·삭제 / 승인)
-    const { initializePerms, getPerm, isAvailable, setPerms, getBulkState, toPayload } = useMenuPermission(menus);
+    const { initializePerms, getPerm, setPerms, getBulkState, toPayload } = useMenuPermission(menus);
 
     const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
     const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -246,7 +246,6 @@ export function SystemUserPermissionsCreatePage() {
                                     mode="edit"
                                     menus={visibleMenus}
                                     getPerm={getPerm}
-                                    isAvailable={isAvailable}
                                     getBulkState={getBulkState}
                                     onChange={setPerms}
                                     query={query}

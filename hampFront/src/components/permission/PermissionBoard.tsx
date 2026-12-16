@@ -42,7 +42,7 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
     const [editedDesc, setEditedDesc] = useState("");
 
     const [query, setQuery] = useState("");
-    const [viewFilter, setViewFilter] = useState<ViewFilter>("all");
+    const [viewFilter, setViewFilter] = useState<ViewFilter>("granted");
     const [isDetailFailed, setIsDetailFailed] = useState(false);
 
     // 대메뉴 단위 권한 훅 (조회 / 등록·수정·삭제 / 승인)
@@ -51,7 +51,6 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
         basePerm,
         initializePerms,
         getPerm,
-        isAvailable,
         setPerms,
         getBulkState,
         isCellDirty,
@@ -259,8 +258,8 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
 
     /* ── 표시용 파생 값 ── */
     const readCount = menus.filter((m) => getPerm(m.menuId).read).length;
-    const writeCount = menus.filter((m) => isAvailable(m.menuId, "write") && getPerm(m.menuId).write).length;
-    const approveCount = menus.filter((m) => isAvailable(m.menuId, "approve") && getPerm(m.menuId).approve).length;
+    const writeCount = menus.filter((m) => getPerm(m.menuId).write).length;
+    const approveCount = menus.filter((m) => getPerm(m.menuId).approve).length;
 
     const visibleMenus = useMemo(() => {
         const list = searchTopMenus(menus, query);
@@ -408,19 +407,19 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
                             <div className="permSegmented" role="group" aria-label="보기">
                                 <button
                                     type="button"
-                                    className={viewFilter === "all" ? "on" : ""}
-                                    aria-pressed={viewFilter === "all"}
-                                    onClick={() => setViewFilter("all")}
-                                >
-                                    전체 메뉴
-                                </button>
-                                <button
-                                    type="button"
                                     className={viewFilter === "granted" ? "on" : ""}
                                     aria-pressed={viewFilter === "granted"}
                                     onClick={() => setViewFilter("granted")}
                                 >
                                     부여된 메뉴
+                                </button>
+                                <button
+                                    type="button"
+                                    className={viewFilter === "all" ? "on" : ""}
+                                    aria-pressed={viewFilter === "all"}
+                                    onClick={() => setViewFilter("all")}
+                                >
+                                    전체 메뉴
                                 </button>
                             </div>
                         )}
@@ -440,7 +439,6 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
                             mode={isEditing ? "edit" : "view"}
                             menus={visibleMenus}
                             getPerm={getPerm}
-                            isAvailable={isAvailable}
                             getBulkState={getBulkState}
                             onChange={setPerms}
                             isCellDirty={isCellDirty}
