@@ -48,6 +48,15 @@ const environmentChart = {
   ],
 }
 
+const ENVIRONMENT_ZONE_COLORS: Record<string, string> = {
+  "A동 원료실": "#57d3a1",
+  "B동 생산실": "#2b8a8f",
+  "C동 포장실": "#7cb7e8",
+  "품질검사실": "#94a3b8",
+  "저온창고": "#60a5fa",
+  "출하장": "#34d399",
+};
+
 const PAGE_SIZE = 10
 
 export function FacilityEnvironmentHistoryPage() {
@@ -174,7 +183,7 @@ export function FacilityEnvironmentHistoryPage() {
 
   return (
     <section className="screenStack">
-      <MesAreaChart title={environmentChart.title} items={environmentChart.items} />
+      <MesAreaChart title={environmentChart.title} items={environmentChart.items} colors={ENVIRONMENT_ZONE_COLORS} />
 
       <Panel
         title="환경 데이터 이력 조회 목록"
