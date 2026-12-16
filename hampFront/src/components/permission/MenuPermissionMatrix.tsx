@@ -7,10 +7,8 @@ import type { BulkState, MenuPerm, MenuPermKey } from "@/hooks/usePermission";
 /* ================================
     대메뉴 × 3액션 권한 표 (조회 / 수정 / 등록 공용)
     - view : 부여 여부만 표시
-    - edit : 칸 클릭으로 변경, 열 머리글/행 끝 버튼으로 일괄 변경
+    - edit : 칸 클릭으로 변경, 열 머리글로 열 전체 변경
 ================================ */
-
-const ALL_KEYS = MENU_PERM_ACTIONS.map((a) => a.key);
 
 /** 대메뉴 아래 실제 화면(최하위 메뉴) 목록 */
 const collectPages = (menu: MenuResponse): MenuResponse[] =>
@@ -51,7 +49,6 @@ type MenuPermissionMatrixProps = {
     mode: "view" | "edit";
     menus: MenuResponse[];
     getPerm: (menuId: number) => MenuPerm;
-    isAvailable: (menuId: number, key: MenuPermKey) => boolean;
     getBulkState: (menuIds: number[], keys: readonly MenuPermKey[]) => BulkState;
     onChange?: (menuIds: number[], keys: readonly MenuPermKey[], value: boolean) => void;
     /** 마지막 저장 상태 대비 변경 여부 (등록 화면에서는 생략) */
@@ -65,7 +62,6 @@ export function MenuPermissionMatrix({
     mode,
     menus,
     getPerm,
-    isAvailable,
     getBulkState,
     onChange,
     isCellDirty,
@@ -92,10 +88,9 @@ export function MenuPermissionMatrix({
                         </th>
                         {MENU_PERM_ACTIONS.map(({ key, label }) => {
                             const state = getBulkState(menuIds, [key]);
-                            const hasCell = menuIds.some((id) => isAvailable(id, key));
                             return (
                                 <th key={key} scope="col" className="permMatrixActionCol">
-                                    {isEdit && hasCell ? (
+                                    {isEdit ? (
                                         <button
                                             type="button"
                                             role="checkbox"
@@ -115,17 +110,11 @@ export function MenuPermissionMatrix({
                                 </th>
                             );
                         })}
-                        {isEdit && (
-                            <th scope="col" className="permMatrixRowCol">
-                                <span className="permSrOnly">행 일괄 선택</span>
-                            </th>
-                        )}
                     </tr>
                 </thead>
                 <tbody>
                     {menus.map((menu) => {
                         const perm = getPerm(menu.menuId);
-                        const rowState = getBulkState([menu.menuId], ALL_KEYS);
                         const pages = collectPages(menu);
 
                         return (
@@ -151,16 +140,6 @@ export function MenuPermissionMatrix({
                                 </th>
 
                                 {MENU_PERM_ACTIONS.map(({ key, label }) => {
-                                    if (!isAvailable(menu.menuId, key)) {
-                                        return (
-                                            <td key={key} className="permMatrixActionCol">
-                                                <span className="permMatrixNa" title={`이 메뉴에는 ${label} 기능이 없습니다.`}>
-                                                    해당 없음
-                                                </span>
-                                            </td>
-                                        );
-                                    }
-
                                     const on = perm[key];
                                     if (!isEdit) {
                                         return (
@@ -190,20 +169,6 @@ export function MenuPermissionMatrix({
                                         </td>
                                     );
                                 })}
-
-                                {isEdit && (
-                                    <td className="permMatrixRowCol">
-                                        <button
-                                            type="button"
-                                            className="permMatrixRowBtn"
-                                            aria-label={`${menu.menuNm} ${rowState === "checked" ? "모두 해제" : "모두 선택"}`}
-                                            disabled={disabled}
-                                            onClick={() => onChange?.([menu.menuId], ALL_KEYS, rowState !== "checked")}
-                                        >
-                                            {rowState === "checked" ? "모두 해제" : "모두 선택"}
-                                        </button>
-                                    </td>
-                                )}
                             </tr>
                         );
                     })}

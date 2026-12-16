@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import { CheckIcon } from "@heroicons/react/16/solid";
+import { ChevronDownIcon, CheckIcon, MinusIcon } from "@heroicons/react/16/solid";
 import { Badge } from "@components/common/Badge";
 import { formatDateTime, isValidPhone } from "@/utils/common";
 import type { UserDetailResponse, UserUpdateRequest } from "@/api/User";
@@ -11,20 +11,18 @@ import Spinner from "@/components/common/Spinner";
 import { UserApi } from "@/api/User";
 import { AuthGroupApi } from "@/api/auth/Auth";
 import { MenuApi } from "@/api/Menu";
-import { MENU_PERM_ACTIONS, flattenMenuTree, getAvailableKeys } from "@/hooks/usePermission";
+import { MENU_PERM_ACTIONS, flattenMenuTree } from "@/hooks/usePermission";
 import { DetailLayout, type DetailSection } from "@/pages/layout/DetailLayout";
 import "./SystemUser.css";
 
 type GrantedMenu = {
-  menuId: number;
-  menuNm: string;
-  actions: string[]; // 부여된 권한 라벨 (조회 / 등록·수정·삭제 / 승인)
+  permission: MenuPermissionResponse;
   pages: MenuResponse[]; // 대메뉴에 포함된 화면
 };
 type UserAuthGroup = NonNullable<UserDetailResponse["authGroups"]>[number];
 
 /**
- * 조회 권한이 있는 대메뉴만 모아 권한 라벨과 포함 화면을 붙여서 반환
+ * 조회 권한이 있는 대메뉴만 모아 포함 화면을 붙여서 반환
  * - 권한은 대메뉴 단위로만 내려오므로 포함 화면은 전체 메뉴 목록에서 찾는다
  * - 메뉴 목록을 불러오지 못하면 포함 화면 없이 권한만 표시한다
  */
@@ -33,28 +31,23 @@ function buildGrantedMenus(permissions: MenuPermissionResponse[], menus: MenuRes
 
   return permissions
     .filter((p) => p.read && (menus.length === 0 || topMenuById.has(p.menuId)))
-    .map((p) => {
-      const topMenu = topMenuById.get(p.menuId);
-      const availableKeys = topMenu ? getAvailableKeys(topMenu) : null;
-
-      return {
-        menuId: p.menuId,
-        menuNm: p.menuNm,
-        actions: MENU_PERM_ACTIONS.filter(
-          ({ key }) => p[key] && (!availableKeys || availableKeys.includes(key))
-        ).map(({ label }) => label),
-        pages: flattenMenuTree(topMenu?.children ?? []).filter((m) => !m.children?.length),
-      };
-    });
+    .map((permission) => ({
+      permission,
+      pages: flattenMenuTree(topMenuById.get(permission.menuId)?.children ?? []).filter(
+        (m) => !m.children?.length
+      ),
+    }));
 }
 
 type AuthGroupCardProps = {
   group: UserAuthGroup;
   menus: MenuResponse[];
+  collapsed: boolean;
+  onToggle: () => void;
 };
 
-/** 권한 그룹 1개의 메뉴 권한 현황 카드 (대메뉴별 부여 권한 + 포함 화면) */
-function AuthGroupCard({ group, menus }: AuthGroupCardProps) {
+/** 권한 그룹 1개의 메뉴 권한 현황 카드 (요약: 포함 화면 태그 / 상세: 대메뉴별 권한 표) */
+function AuthGroupCard({ group, menus, collapsed, onToggle }: AuthGroupCardProps) {
   const grantedMenus = useMemo(
     () => buildGrantedMenus(group.menuPermissions ?? [], menus),
     [group.menuPermissions, menus]
@@ -67,36 +60,81 @@ function AuthGroupCard({ group, menus }: AuthGroupCardProps) {
           <h4 className="authCardTitle">{group.authNm}</h4>
           {group.authDesc && <p className="authCardDesc">{group.authDesc}</p>}
         </div>
+
+        {grantedMenus.length > 0 && (
+          <div className="authCardActions">
+            <span className="authCardCount">대메뉴 {grantedMenus.length}개</span>
+            <button
+              type="button"
+              className="authCardToggle"
+              aria-expanded={!collapsed}
+              onClick={onToggle}
+            >
+              {collapsed ? "권한 상세" : "요약"}
+              <ChevronDownIcon aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </header>
 
       <div className="authCardBody">
         {grantedMenus.length === 0 ? (
           <p className="authCardEmpty">설정된 유효 메뉴 권한이 없습니다.</p>
-        ) : (
+        ) : collapsed ? (
           <div className="authCategoryGrid">
-            {grantedMenus.map((menu) => (
-              <div key={menu.menuId} className="authCategory">
+            {grantedMenus.map(({ permission, pages }) => (
+              <div key={permission.menuId} className="authCategory">
                 <div className="authCategoryHead">
-                  <span>{menu.menuNm}</span>
-                  {menu.pages.length > 0 && <em>{menu.pages.length}</em>}
+                  <span>{permission.menuNm}</span>
+                  {pages.length > 0 && <em>{pages.length}</em>}
                 </div>
-                <ul className="authActions" aria-label={`${menu.menuNm} 부여 권한`}>
-                  {menu.actions.map((label) => (
-                    <li key={label} className="authAction">
-                      <CheckIcon aria-hidden="true" />
-                      {label}
-                    </li>
-                  ))}
-                </ul>
-                {menu.pages.length > 0 && (
-                  <div className="authTags">
-                    {menu.pages.map((page) => (
+                <div className="authTags">
+                  {pages.length === 0 ? (
+                    <p className="authCardEmpty">표시할 화면 정보가 없습니다.</p>
+                  ) : (
+                    pages.map((page) => (
                       <span key={page.menuId} className="authTag">
                         {page.menuNm}
                       </span>
-                    ))}
-                  </div>
-                )}
+                    ))
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="authPermTable" role="table" aria-label={`${group.authNm} 메뉴 권한`}>
+            <div className="authPermRow authPermRow--head" role="row">
+              <span role="columnheader">대메뉴</span>
+              {MENU_PERM_ACTIONS.map(({ key, label }) => (
+                <span key={key} role="columnheader" className="authPermCell">
+                  {label}
+                </span>
+              ))}
+            </div>
+
+            {grantedMenus.map(({ permission }) => (
+              <div key={permission.menuId} className="authPermRow" role="row">
+                <span className="authPermName" role="rowheader">
+                  {permission.menuNm}
+                </span>
+                {MENU_PERM_ACTIONS.map(({ key, label }) => (
+                  <span key={key} className="authPermCell" role="cell">
+                    {permission[key] ? (
+                      <CheckIcon
+                        className="authPermIcon authPermIcon--on"
+                        role="img"
+                        aria-label={`${label} 가능`}
+                      />
+                    ) : (
+                      <MinusIcon
+                        className="authPermIcon"
+                        role="img"
+                        aria-label={`${label} 불가`}
+                      />
+                    )}
+                  </span>
+                ))}
               </div>
             ))}
           </div>
@@ -121,6 +159,9 @@ export function SystemUserDetailPage() {
   const [isDeactivating, setIsDeactivating] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
+
+  // authId별 접힘 상태 (기본값 true = 요약)
+  const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>({});
 
   const [form, setForm] = useState<Record<string, string>>({
     userId: "",
@@ -299,6 +340,10 @@ export function SystemUserDetailPage() {
     }
   };
 
+  const toggleCollapse = (authId: string) => {
+    setCollapsedMap((prev) => ({ ...prev, [authId]: !(prev[authId] ?? true) }));
+  };
+
   if (isLoading) {
     return (
       <section className="screenStack">
@@ -445,7 +490,13 @@ export function SystemUserDetailPage() {
           ) : user.authGroups && user.authGroups.length > 0 ? (
             <div className="authCardList">
               {user.authGroups.map((group) => (
-                <AuthGroupCard key={group.authId} group={group} menus={menus} />
+                <AuthGroupCard
+                  key={group.authId}
+                  group={group}
+                  menus={menus}
+                  collapsed={collapsedMap[group.authId] ?? true}
+                  onToggle={() => toggleCollapse(group.authId)}
+                />
               ))}
             </div>
           ) : (
