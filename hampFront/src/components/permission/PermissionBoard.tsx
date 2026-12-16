@@ -14,12 +14,8 @@ import type {
 import { AuthGroupApi } from "@/api/auth/Auth";
 import type { MenuResponse } from "@/api/Menu";
 import { MenuApi } from "@/api/Menu";
-import { usePermission, buildPermState, flattenMenus } from "@/hooks/usePermission";
-import {
-    TopMenuAccessGrid,
-    filterTopMenus,
-    useMenuAccordion,
-} from "@/components/permission/TopMenuAccessGrid";
+import { useMenuPermission, buildMenuPermState, flattenMenuTree } from "@/hooks/usePermission";
+import { MenuPermissionMatrix, searchTopMenus } from "@/components/permission/MenuPermissionMatrix";
 import "./PermissonBoard.css";
 
 type PermissionBoardProps = {
@@ -30,7 +26,7 @@ type PermissionBoardProps = {
 
 type ViewFilter = "granted" | "all";
 
-// '사용자 권한관리' 페이지 판별 (이 페이지의 수정 권한을 잃으면 더 이상 권한 수정 불가)
+// '사용자 권한관리' 페이지 판별 (이 페이지가 속한 대메뉴의 등록·수정·삭제 권한을 잃으면 더 이상 권한 수정 불가)
 const isAuthMgmtMenu = (m: MenuResponse) => m.menuNm.includes("권한관리") || m.menuNm.includes("사용자 권한");
 
 export function PermissionBoard({ onRegister, registerLabel = "등록" }: PermissionBoardProps = {}) {
@@ -46,23 +42,25 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
     const [editedDesc, setEditedDesc] = useState("");
 
     const [query, setQuery] = useState("");
-    const [viewFilter, setViewFilter] = useState<ViewFilter>("granted");
-    const accordion = useMenuAccordion();
+    const [viewFilter, setViewFilter] = useState<ViewFilter>("all");
+    const [isDetailFailed, setIsDetailFailed] = useState(false);
 
-    // 대메뉴 단위 권한 훅
+    // 대메뉴 단위 권한 훅 (조회 / 등록·수정·삭제 / 승인)
     const {
         permState,
         basePerm,
         initializePerms,
-        getTopAccess,
-        setTopAccess,
-        isTopDirty,
-        dirtyTopCount,
+        getPerm,
+        isAvailable,
+        setPerms,
+        getBulkState,
+        isCellDirty,
+        dirtyMenuCount,
         isDirty,
         resetPerms,
         commitPerms,
         toPayload,
-    } = usePermission(menus);
+    } = useMenuPermission(menus);
 
     const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
     const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -113,6 +111,7 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
         const fetchGroupDetail = async () => {
             setIsLoading(true);
             setIsEditing(false);
+            setIsDetailFailed(false);
             // 조회가 끝나기 전에 이전 그룹 정보로 수정·저장·삭제되지 않도록 비운다
             setGroupDetail(null);
             setEditedDesc("");
@@ -125,11 +124,16 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
                 if (detail) {
                     setGroupDetail(detail);
                     setEditedDesc(detail.authDesc ?? "");
-                    initializePerms(buildPermState(menus, detail.menuPermissions ?? []));
+                    initializePerms(buildMenuPermState(menus, detail.menuPermissions ?? []));
+                } else {
+                    setIsDetailFailed(true);
                 }
             } catch (error) {
                 console.error("권한 그룹 상세 조회 실패:", error);
-                if (isMounted) showToast("error", "권한 정보를 불러오지 못했습니다.");
+                if (isMounted) {
+                    setIsDetailFailed(true);
+                    showToast("error", "권한 정보를 불러오지 못했습니다.");
+                }
             } finally {
                 if (isMounted) setIsLoading(false);
             }
@@ -150,7 +154,6 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
         if (authId === activeAuthId) return;
         setActiveAuthId(authId);
         setQuery("");
-        accordion.reset();
     };
 
     const handleStartEdit = () => {
@@ -166,11 +169,6 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
         setEditedDesc(groupDetail?.authDesc ?? "");
         setQuery("");
         setIsEditing(false);
-    };
-
-    const handleQueryChange = (value: string) => {
-        setQuery(value);
-        accordion.resetClosed();
     };
 
     // 권한 그룹 삭제
@@ -206,17 +204,17 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
     const handleSave = async () => {
         if (!groupDetail || !isGroupReady || isSaving || !hasAnyChange) return;
 
-        // '사용자 권한관리' 페이지 수정 권한이 사라지는 대메뉴가 있으면 경고
-        const revokedTop = menus.find((top) =>
-            flattenMenus([top]).some(
-                (m) =>
-                    isAuthMgmtMenu(m) && basePerm[m.menuId]?.update === true && permState[m.menuId]?.update === false
-            )
+        // '사용자 권한관리' 페이지가 속한 대메뉴의 등록·수정·삭제 권한이 사라지면 경고
+        const revokedTop = menus.find(
+            (top) =>
+                basePerm[top.menuId]?.write === true &&
+                permState[top.menuId]?.write === false &&
+                flattenMenuTree([top]).some(isAuthMgmtMenu)
         );
         if (
             revokedTop &&
             !window.confirm(
-                `'${revokedTop.menuNm}' 메뉴 접근을 해제하려고 합니다.\n` +
+                `'${revokedTop.menuNm}' 메뉴의 등록·수정·삭제 권한을 해제하려고 합니다.\n` +
                     "여기에는 '사용자 권한관리' 페이지가 포함되어 있어, 저장하면 이 그룹 사용자는 더 이상 권한을 수정할 수 없습니다.\n\n" +
                     "정말 변경하시겠습니까?"
             )
@@ -226,7 +224,7 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
 
         setIsSaving(true);
         try {
-            // 대메뉴 체크값이 하위 페이지까지 펼쳐진 전체 메뉴 권한 목록
+            // 대메뉴 단위 권한 목록 (소메뉴는 보내지 않음)
             const menuPermissions = toPayload();
             const updatePayload: AuthGroupUpdateRequest = {
                 authNm: groupDetail.authNm,
@@ -237,7 +235,7 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
             await AuthGroupApi.update(groupDetail.authId, updatePayload);
             showToast("success", "권한 설정이 저장되었습니다.");
 
-            const menuNmById = new Map(flattenMenus(menus).map((m) => [m.menuId, m.menuNm]));
+            const menuNmById = new Map(menus.map((m) => [m.menuId, m.menuNm]));
             setGroupDetail((prev) =>
                 prev
                     ? {
@@ -260,36 +258,33 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
     };
 
     /* ── 표시용 파생 값 ── */
-    const checkedCount = menus.filter((m) => getTopAccess(m.menuId) === "checked").length;
-    const mixedCount = menus.filter((m) => getTopAccess(m.menuId) === "mixed").length;
+    const readCount = menus.filter((m) => getPerm(m.menuId).read).length;
+    const writeCount = menus.filter((m) => isAvailable(m.menuId, "write") && getPerm(m.menuId).write).length;
+    const approveCount = menus.filter((m) => isAvailable(m.menuId, "approve") && getPerm(m.menuId).approve).length;
 
-    const items = useMemo(() => {
-        const list = filterTopMenus(menus, isEditing ? query : "");
-        if (!isEditing && viewFilter === "granted") {
-            return list.filter(({ menu }) => getTopAccess(menu.menuId) !== "unchecked");
-        }
-        return list;
-    }, [menus, isEditing, query, viewFilter, getTopAccess]);
+    const visibleMenus = useMemo(() => {
+        const list = searchTopMenus(menus, query);
+        // 수정 중에는 꺼진 메뉴도 켤 수 있어야 하므로 항상 전체를 보여준다
+        return !isEditing && viewFilter === "granted" ? list.filter((m) => getPerm(m.menuId).read) : list;
+    }, [menus, query, isEditing, viewFilter, getPerm]);
 
     const dirtyText = useMemo(() => {
         const parts: string[] = [];
-        if (dirtyTopCount > 0) parts.push(`메뉴 ${dirtyTopCount}개`);
+        if (dirtyMenuCount > 0) parts.push(`메뉴 ${dirtyMenuCount}개`);
         if (isDescDirty) parts.push("설명");
         return parts.length === 0 ? "변경사항 없음" : `${parts.join(" · ")} 변경됨`;
-    }, [dirtyTopCount, isDescDirty]);
+    }, [dirtyMenuCount, isDescDirty]);
 
     const emptyText =
-        isEditing && query.trim() ? (
+        query.trim() ? (
             `'${query.trim()}'와 일치하는 메뉴가 없습니다.`
         ) : !isEditing && viewFilter === "granted" ? (
             <>
-                부여된 메뉴가 없습니다. <b>수정</b>을 눌러 접근 메뉴를 선택하세요.
+                부여된 메뉴가 없습니다. <b>수정</b>을 눌러 메뉴별 권한을 선택하세요.
             </>
         ) : (
             "메뉴가 없습니다."
         );
-
-    const allTopIds = menus.map((m) => m.menuId);
 
     return (
         <section className="permissionBoard">
@@ -392,89 +387,65 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
                     {/* 툴바 */}
                     <div className="permToolbar">
                         <span className="permSummaryBadge">
-                            접근 가능 메뉴 <b>{checkedCount}</b> / {menus.length}
-                            {mixedCount > 0 && <span className="dim">· 일부 {mixedCount}</span>}
+                            조회 <b>{readCount}</b> / {menus.length}
+                            <span className="dim">
+                                · 등록·수정·삭제 {writeCount} · 승인 {approveCount}
+                            </span>
                         </span>
                         {isEditing && <span className={`permDirtyBadge ${hasAnyChange ? "active" : ""}`}>{dirtyText}</span>}
                         <span className="permToolbarSpacer" />
 
-                        {isEditing ? (
-                            <>
-                                <div className="permSearchBox">
-                                    <MagnifyingGlassIcon />
-                                    <input
-                                        value={query}
-                                        onChange={(e) => handleQueryChange(e.target.value)}
-                                        placeholder="메뉴·페이지 검색"
-                                        aria-label="메뉴·페이지 검색"
-                                    />
-                                </div>
-                                <button type="button" className="ghostButton permSmallBtn" onClick={() => accordion.toggleAll(items)}>
-                                    {accordion.isAllOpen(items) ? "모두 접기" : "모두 펼치기"}
+                        <div className="permSearchBox">
+                            <MagnifyingGlassIcon />
+                            <input
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="메뉴·화면 검색"
+                                aria-label="메뉴·화면 검색"
+                            />
+                        </div>
+                        {!isEditing && (
+                            <div className="permSegmented" role="group" aria-label="보기">
+                                <button
+                                    type="button"
+                                    className={viewFilter === "all" ? "on" : ""}
+                                    aria-pressed={viewFilter === "all"}
+                                    onClick={() => setViewFilter("all")}
+                                >
+                                    전체 메뉴
                                 </button>
                                 <button
                                     type="button"
-                                    className="ghostButton permSmallBtn"
-                                    onClick={() => setTopAccess(allTopIds, true)}
-                                    disabled={isSaving}
+                                    className={viewFilter === "granted" ? "on" : ""}
+                                    aria-pressed={viewFilter === "granted"}
+                                    onClick={() => setViewFilter("granted")}
                                 >
-                                    전체 선택
+                                    부여된 메뉴
                                 </button>
-                                <button
-                                    type="button"
-                                    className="ghostButton permSmallBtn"
-                                    onClick={() => setTopAccess(allTopIds, false)}
-                                    disabled={isSaving}
-                                >
-                                    전체 해제
-                                </button>
-                            </>
-                        ) : (
-                            <>
-                                <button type="button" className="ghostButton permSmallBtn" onClick={() => accordion.toggleAll(items)}>
-                                    {accordion.isAllOpen(items) ? "모두 접기" : "모두 펼치기"}
-                                </button>
-                                <div className="permSegmented" role="group" aria-label="보기">
-                                    <button
-                                        type="button"
-                                        className={viewFilter === "granted" ? "on" : ""}
-                                        aria-pressed={viewFilter === "granted"}
-                                        onClick={() => setViewFilter("granted")}
-                                    >
-                                        부여된 메뉴
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={viewFilter === "all" ? "on" : ""}
-                                        aria-pressed={viewFilter === "all"}
-                                        onClick={() => setViewFilter("all")}
-                                    >
-                                        전체 메뉴
-                                    </button>
-                                </div>
-                            </>
+                            </div>
                         )}
                     </div>
 
-                    {/* 대메뉴 아코디언 그리드 */}
-                    {isLoading && !groupDetail ? (
-                        <div className="permMenuGrid">
-                            {Array.from({ length: 6 }).map((_, i) => (
+                    {/* 대메뉴 × 3액션 권한 표 */}
+                    {isDetailFailed ? (
+                        <div className="permEmptyResult">권한 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.</div>
+                    ) : menus.length > 0 && !groupDetail ? (
+                        <div className="permMatrixSkeleton">
+                            {Array.from({ length: 8 }).map((_, i) => (
                                 <div key={i} className="permSkeletonRow" />
                             ))}
                         </div>
                     ) : (
-                        <TopMenuAccessGrid
+                        <MenuPermissionMatrix
                             mode={isEditing ? "edit" : "view"}
-                            items={items}
-                            getState={getTopAccess}
-                            isOpen={accordion.isOpen}
-                            onToggleOpen={accordion.toggle}
-                            onPick={(topId) => setTopAccess([topId], getTopAccess(topId) !== "checked")}
-                            isChanged={isTopDirty}
-                            query={isEditing ? query : ""}
+                            menus={visibleMenus}
+                            getPerm={getPerm}
+                            isAvailable={isAvailable}
+                            getBulkState={getBulkState}
+                            onChange={setPerms}
+                            isCellDirty={isCellDirty}
+                            query={query}
                             disabled={isSaving}
-                            idPrefix="perm-list"
                             emptyText={emptyText}
                         />
                     )}

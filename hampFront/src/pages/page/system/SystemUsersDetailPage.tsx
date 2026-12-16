@@ -6,41 +6,58 @@ import { Badge } from "@components/common/Badge";
 import { formatDateTime, isValidPhone } from "@/utils/common";
 import type { UserDetailResponse, UserUpdateRequest } from "@/api/User";
 import type { AuthGroupResponse } from "@/api/auth/Auth";
-import type { MenuPermissionResponse } from "@/api/Menu";
+import type { MenuPermissionResponse, MenuResponse } from "@/api/Menu";
 import Spinner from "@/components/common/Spinner";
 import { UserApi } from "@/api/User";
 import { AuthGroupApi } from "@/api/auth/Auth";
+import { MenuApi } from "@/api/Menu";
+import { MENU_PERM_ACTIONS, flattenMenuTree, getAvailableKeys } from "@/hooks/usePermission";
 import { DetailLayout, type DetailSection } from "@/pages/layout/DetailLayout";
 import "./SystemUser.css";
 
-type MenuNode = MenuPermissionResponse & { children: MenuPermissionResponse[] };
+type GrantedMenu = {
+  menuId: number;
+  menuNm: string;
+  actions: string[]; // 부여된 권한 라벨 (조회 / 등록·수정·삭제 / 승인)
+  pages: MenuResponse[]; // 대메뉴에 포함된 화면
+};
 type UserAuthGroup = NonNullable<UserDetailResponse["authGroups"]>[number];
 
-/** 대메뉴(menuId % 100 === 0) 아래에 조회 가능한 소메뉴만 묶어서 반환 */
-function buildMenuTree(menus: MenuPermissionResponse[]): MenuNode[] {
-  return menus
-    .filter((m) => m.menuId % 100 === 0)
-    .map((parent) => ({
-      ...parent,
-      children: menus.filter(
-        (m) =>
-          m.menuId > parent.menuId &&
-          m.menuId < parent.menuId + 100 &&
-          m.read === true
-      ),
-    }))
-    .filter((parent) => parent.children.length > 0);
+/**
+ * 조회 권한이 있는 대메뉴만 모아 권한 라벨과 포함 화면을 붙여서 반환
+ * - 권한은 대메뉴 단위로만 내려오므로 포함 화면은 전체 메뉴 목록에서 찾는다
+ * - 메뉴 목록을 불러오지 못하면 포함 화면 없이 권한만 표시한다
+ */
+function buildGrantedMenus(permissions: MenuPermissionResponse[], menus: MenuResponse[]): GrantedMenu[] {
+  const topMenuById = new Map(menus.map((m) => [m.menuId, m]));
+
+  return permissions
+    .filter((p) => p.read && (menus.length === 0 || topMenuById.has(p.menuId)))
+    .map((p) => {
+      const topMenu = topMenuById.get(p.menuId);
+      const availableKeys = topMenu ? getAvailableKeys(topMenu) : null;
+
+      return {
+        menuId: p.menuId,
+        menuNm: p.menuNm,
+        actions: MENU_PERM_ACTIONS.filter(
+          ({ key }) => p[key] && (!availableKeys || availableKeys.includes(key))
+        ).map(({ label }) => label),
+        pages: flattenMenuTree(topMenu?.children ?? []).filter((m) => !m.children?.length),
+      };
+    });
 }
 
 type AuthGroupCardProps = {
   group: UserAuthGroup;
+  menus: MenuResponse[];
 };
 
-/** 권한 그룹 1개의 메뉴 권한 현황 카드 (대메뉴별 소메뉴 태그) */
-function AuthGroupCard({ group }: AuthGroupCardProps) {
-  const tree = useMemo(
-    () => buildMenuTree(group.menuPermissions ?? []),
-    [group.menuPermissions]
+/** 권한 그룹 1개의 메뉴 권한 현황 카드 (대메뉴별 부여 권한 + 포함 화면) */
+function AuthGroupCard({ group, menus }: AuthGroupCardProps) {
+  const grantedMenus = useMemo(
+    () => buildGrantedMenus(group.menuPermissions ?? [], menus),
+    [group.menuPermissions, menus]
   );
 
   return (
@@ -53,23 +70,33 @@ function AuthGroupCard({ group }: AuthGroupCardProps) {
       </header>
 
       <div className="authCardBody">
-        {tree.length === 0 ? (
+        {grantedMenus.length === 0 ? (
           <p className="authCardEmpty">설정된 유효 메뉴 권한이 없습니다.</p>
         ) : (
           <div className="authCategoryGrid">
-            {tree.map((parent) => (
-              <div key={parent.menuId} className="authCategory">
+            {grantedMenus.map((menu) => (
+              <div key={menu.menuId} className="authCategory">
                 <div className="authCategoryHead">
-                  <span>{parent.menuNm}</span>
-                  <em>{parent.children.length}</em>
+                  <span>{menu.menuNm}</span>
+                  {menu.pages.length > 0 && <em>{menu.pages.length}</em>}
                 </div>
-                <div className="authTags">
-                  {parent.children.map((child) => (
-                    <span key={child.menuId} className="authTag">
-                      {child.menuNm}
-                    </span>
+                <ul className="authActions" aria-label={`${menu.menuNm} 부여 권한`}>
+                  {menu.actions.map((label) => (
+                    <li key={label} className="authAction">
+                      <CheckIcon aria-hidden="true" />
+                      {label}
+                    </li>
                   ))}
-                </div>
+                </ul>
+                {menu.pages.length > 0 && (
+                  <div className="authTags">
+                    {menu.pages.map((page) => (
+                      <span key={page.menuId} className="authTag">
+                        {page.menuNm}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -86,6 +113,7 @@ export function SystemUserDetailPage() {
 
   const [user, setUser] = useState<UserDetailResponse | null>(null);
   const [authGroups, setAuthGroups] = useState<AuthGroupResponse[]>([]);
+  const [menus, setMenus] = useState<MenuResponse[]>([]); // 권한 카드의 포함 화면 표시용
 
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingGroups, setIsLoadingGroups] = useState(false);
@@ -137,7 +165,24 @@ export function SystemUserDetailPage() {
     };
   }, []);
 
-  // 2. 사용자 상세 데이터 조회
+  // 2. 전체 메뉴 목록 조회 (실패해도 권한 자체는 표시되므로 화면은 막지 않음)
+  useEffect(() => {
+    let isMounted = true;
+    const loadMenus = async () => {
+      try {
+        const response = await MenuApi.getList();
+        if (isMounted) setMenus(response.data ?? []);
+      } catch (error) {
+        console.error("메뉴 목록 조회 실패:", error);
+      }
+    };
+    loadMenus();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // 3. 사용자 상세 데이터 조회
   const fetchUserDetail = async () => {
     if (!userId) return;
     setIsLoading(true);
@@ -400,7 +445,7 @@ export function SystemUserDetailPage() {
           ) : user.authGroups && user.authGroups.length > 0 ? (
             <div className="authCardList">
               {user.authGroups.map((group) => (
-                <AuthGroupCard key={group.authId} group={group} />
+                <AuthGroupCard key={group.authId} group={group} menus={menus} />
               ))}
             </div>
           ) : (

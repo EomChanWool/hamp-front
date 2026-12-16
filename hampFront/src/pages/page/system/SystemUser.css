@@ -256,7 +256,7 @@
   color: var(--text-muted);
 }
 
-/* 요약: 대메뉴별 카테고리 카드 */
+/* 대메뉴별 카드 (부여 권한 + 포함 화면) */
 .authCategoryGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
@@ -328,11 +328,46 @@
   border-radius: 999px;
 }
 
+/* 대메뉴에 부여된 권한 (조회 / 등록·수정·삭제 / 승인) */
+.authActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 14px 16px;
+  list-style: none;
+}
+
+.authAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px 3px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--dl-accent, var(--perm-solid));
+  background: color-mix(in srgb, var(--dl-accent, var(--perm-solid)) 10%, var(--bg-card));
+  border-radius: 6px;
+}
+
+.authAction svg {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+}
+
+/* 대메뉴에 포함된 화면 */
 .authTags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   padding: 14px 16px 16px;
+}
+
+/* 권한 표시 바로 아래에 올 때는 위쪽 여백이 겹치지 않게 */
+.authActions + .authTags {
+  padding-top: 0;
 }
 
 .authTag {
