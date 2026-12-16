@@ -271,7 +271,7 @@ export const menuRoutes: MenuRouteGroup[] = [
       { path: 'business-partner/create', name: '거래처 등록', element: <SeedSalesBusinessPartnerCreatePage />, hidden: true },
       { path: 'business-partner/:bpCode', name: '거래처 상세', element: <SeedSalesBusinessPartnerDetailPage />, hidden: true },
       { path: 'order-status', name: '수주현황', element: <SeedOrderStatusPage /> },
-      { path: 'delivery-status', name: '납품현황', element: <SeedDeliveryStatusPage /> },
+      { path: 'delivery-status', name: '납품현황', element: <SeedDeliveryStatusPage />, hidden: true },
       { path: 'order-performance', name: '수주실적현황', element: <SeedOrderPerformancePage /> },
       { path: 'input-simulation', name: '원물 투입 시뮬레이션', element: <HempInputSimulationPage /> },
     ],
