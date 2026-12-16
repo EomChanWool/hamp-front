@@ -13,7 +13,7 @@ import {
   ShipmentOrderApi,
   SHIPMENT_STATUS_INVALID,
   type ShipmentOrderListResponse,
-} from "@/api/ShipmentOrder";
+} from "@/api/ioSeed/ShipmentOrder";
 import "@/pages/page/food/Food.css";
 import "./SeedOutbound.css";
 

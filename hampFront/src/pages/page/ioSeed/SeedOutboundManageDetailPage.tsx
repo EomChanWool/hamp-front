@@ -8,7 +8,7 @@ import {
   ShipmentOrderApi,
   type ShipmentOrderResponse,
   type ShipmentOrderLineResponse,
-} from "@/api/ShipmentOrder";
+} from "@/api/ioSeed/ShipmentOrder";
 import "@/pages/page/food/Food.css";
 // 진행상태 배지 / 프로그레스 바 스타일(statusBadge, seedProgressBar 등) 재사용
 import "@/pages/page/ioSeed/ioSeed.css";

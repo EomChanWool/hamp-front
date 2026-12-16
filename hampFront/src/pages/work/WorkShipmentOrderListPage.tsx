@@ -18,7 +18,7 @@ import {
   type ShipmentOrderLotScanResponse,
   type ShipmentOrderResponse,
   type ShipmentOrderStatus,
-} from '@/api/ShipmentOrder';
+} from '@/api/ioSeed/ShipmentOrder';
 import { isValidWorkZone } from '@/utils/common';
 import { useNativeQrScan } from '@/hooks/useNativeQrScan';
 import '@/pages/work/WorkTabletHome.css';
