@@ -1,5 +1,5 @@
 import type { ComponentType, SVGProps } from 'react'
-import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router-dom'
+import { createBrowserRouter, Navigate, RouterProvider, type RouteObject } from 'react-router-dom'
 import {
   AdjustmentsHorizontalIcon,
   ArchiveBoxIcon,
@@ -138,9 +138,6 @@ import { WorkTabletGuard } from '@/pages/work/WorkTabletGuard'
 import { WorkTabletLoginPage } from '@/pages/work/WorkTabletLoginPage'
 import { WorkTabletHome } from '@/pages/work/WorkTabletHome'
 import { WorkOrderListPage } from '@/pages/work/WorkOrderListPage'
-// import { WorkOrderScanPage } from '@/pages/work/WorkOrderScanPage'
-import { WorkTabletType } from '@/pages/work/WorkTabletType'
-
 import { WorkShipmentOrderListPage } from '@/pages/work/WorkShipmentOrderListPage'
 
 
@@ -409,8 +406,9 @@ export const routeObj: RouteObject[] = [
       {
         element: <WorkTabletGuard />,
         children: [
-          { path: '/work', element: <WorkTabletType /> },
-          { path: '/work/home', element: <WorkTabletHome /> },
+          { path: '/work', element: <WorkTabletHome /> },
+          // 예전 주소(/work/home?zone=1)로 저장된 즐겨찾기 대응
+          { path: '/work/home', element: <Navigate to="/work" replace /> },
           { path: '/work/work-order-list', element: <WorkOrderListPage /> },
           { path: '/work/shipment-order-list', element: <WorkShipmentOrderListPage /> },
         ],
