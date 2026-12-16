@@ -12,10 +12,11 @@ type Props = {
   title: string;
   items: ChartItem[];
   pulse?: number;
+  colors?: Record<string, string>;
 };
 
-/** 차트 시리즈 색상. 값은 CSS 변수(--chart-1~6)에서 관리하며 라이트/다크 자동 대응 */
-const COLORS = [
+/** 차트 시리즈 기본 색상. 값은 CSS 변수(--chart-1~6)에서 관리하며 라이트/다크 자동 대응 */
+const FALLBACK_COLORS = [
   "var(--chart-1)",
   "var(--chart-2)",
   "var(--chart-3)",
@@ -28,7 +29,7 @@ const COLORS = [
 const HOURS = ["08:00", "10:00", "12:00", "14:00", "16:00"];
 
 /** 항목별 값을 시간대별 세로 그룹 막대로 보여주는 공용 차트 컴포넌트 (대시보드/모니터링 화면에서 사용) */
-export function MesAreaChart({ title, items, pulse = 0 }: Props) {
+export function MesAreaChart({ title, items, pulse = 0, colors }: Props) {
   const data = HOURS.map((hour, hi) => {
     const entry: Record<string, string | number> = { time: hour };
     items.forEach((item, ii) => {
@@ -76,7 +77,7 @@ export function MesAreaChart({ title, items, pulse = 0 }: Props) {
             <Bar
               key={item.label}
               dataKey={item.label}
-              fill={COLORS[i % COLORS.length]}
+              fill={colors?.[item.label] ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length]}
               radius={[3, 3, 0, 0]}
               maxBarSize={14}
             />
