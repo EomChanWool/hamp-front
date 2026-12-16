@@ -4,32 +4,48 @@ import type { ApiResponse } from '@/api/Common';
 /** 메뉴 권한 요청 타입 */
 export interface MenuPermissionRequest {
   menuId: number;
-  create: boolean;
+  /** 조회 권한 */
   read: boolean;
-  update: boolean;
-  delete: boolean;
+  /** 등록·수정·삭제 권한 */
+  write: boolean;
+  /** 승인 권한 */
   approve: boolean;
 }
 
 /** 메뉴 권한 응답 타입 */
 export interface MenuPermissionResponse {
+  /** 대메뉴 ID */
   menuId: number;
+  /** 대메뉴 이름 */
   menuNm: string;
-  create: boolean;
+  /** 조회 권한 */
   read: boolean;
-  update: boolean;
-  delete: boolean;
+  /** 등록·수정·삭제 권한 */
+  write: boolean;
+  /** 승인 권한 */
   approve: boolean;
 }
 
+/** 메뉴에서 사용되는 액션 종류 */
+export type MenuAction = 'CREATE' | 'READ' | 'UPDATE' | 'DELETE' | 'APPROVE';
+
 /** 메뉴 응답 데이터 타입 */
 export interface MenuResponse {
+  /** 메뉴 ID */
   menuId: number;
+  /** 상위 메뉴 ID */
   parentId?: number | null;
+  /** 메뉴 이름 */
   menuNm: string;
+  /** 메뉴 깊이 */
   depth: number;
+  /** 프론트 라우팅 경로 */
   urlPath?: string | null;
+  /** 정렬 순서 */
   sortOrder: number;
+  /** 이 메뉴에서 실제로 쓰이는 액션 목록 (권한 그룹 편집 화면에서 상관없는 체크박스를 숨기는 용도) */
+  allowedActions: MenuAction[];
+  /** 소메뉴 목록 (소메뉴 자신은 빈 배열) */
   children?: MenuResponse[];
 }
 

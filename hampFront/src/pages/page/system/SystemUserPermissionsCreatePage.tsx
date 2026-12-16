@@ -6,12 +6,8 @@ import type { MenuResponse } from "@/api/Menu";
 import { MenuApi } from "@/api/Menu";
 import { AuthGroupApi } from "@/api/auth/Auth";
 import type { AuthGroupCreateRequest } from "@/api/auth/Auth";
-import { usePermission, buildPermState } from "@/hooks/usePermission";
-import {
-    TopMenuAccessGrid,
-    filterTopMenus,
-    useMenuAccordion,
-} from "@/components/permission/TopMenuAccessGrid";
+import { useMenuPermission, buildMenuPermState } from "@/hooks/usePermission";
+import { MenuPermissionMatrix, searchTopMenus } from "@/components/permission/MenuPermissionMatrix";
 import "@/pages/layout/Layout.css";
 import "@components/permission/PermissonBoard.css";
 
@@ -23,13 +19,12 @@ export function SystemUserPermissionsCreatePage() {
     const [isLoadingMenus, setIsLoadingMenus] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [query, setQuery] = useState("");
-    const accordion = useMenuAccordion();
 
     // 권한 그룹 기본 정보
     const [form, setForm] = useState({ authId: "", authNm: "", authDesc: "" });
 
-    // 대메뉴 단위 권한 훅
-    const { initializePerms, getTopAccess, setTopAccess, toPayload } = usePermission(menus);
+    // 대메뉴 단위 권한 훅 (조회 / 등록·수정·삭제 / 승인)
+    const { initializePerms, getPerm, isAvailable, setPerms, getBulkState, toPayload } = useMenuPermission(menus);
 
     const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
     const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -49,7 +44,7 @@ export function SystemUserPermissionsCreatePage() {
                 if (!isMounted) return;
                 const menuData = response.data ?? [];
                 setMenus(menuData);
-                initializePerms(buildPermState(menuData));
+                initializePerms(buildMenuPermState(menuData));
             } catch (error) {
                 console.error("메뉴 목록 조회 실패:", error);
                 if (isMounted) showToast("error", "메뉴 정보를 불러오지 못했습니다.");
@@ -68,14 +63,10 @@ export function SystemUserPermissionsCreatePage() {
         setForm((prev) => ({ ...prev, [key]: value }));
     };
 
-    const handleQueryChange = (value: string) => {
-        setQuery(value);
-        accordion.resetClosed();
-    };
-
-    // 선택된 대메뉴
-    const pickedMenus = menus.filter((m) => getTopAccess(m.menuId) === "checked");
-    const allTopIds = menus.map((m) => m.menuId);
+    // 조회 권한이 있는 대메뉴 = 접근 가능한 메뉴
+    const pickedMenus = menus.filter((m) => getPerm(m.menuId).read);
+    const writeCount = pickedMenus.filter((m) => getPerm(m.menuId).write).length;
+    const approveCount = pickedMenus.filter((m) => getPerm(m.menuId).approve).length;
 
     const validateForm = (): boolean => {
         if (!form.authId.trim()) {
@@ -87,7 +78,7 @@ export function SystemUserPermissionsCreatePage() {
             return false;
         }
         if (pickedMenus.length === 0) {
-            alert("접근 메뉴를 하나 이상 선택해주세요.");
+            alert("메뉴 권한을 하나 이상 선택해주세요.");
             return false;
         }
         return true;
@@ -102,7 +93,7 @@ export function SystemUserPermissionsCreatePage() {
             authId: form.authId.trim(),
             authNm: form.authNm.trim(),
             authDesc: form.authDesc.trim(),
-            // 대메뉴 체크값이 하위 페이지까지 펼쳐진 전체 메뉴 권한 목록
+            // 대메뉴 단위 권한 목록 (소메뉴는 보내지 않음)
             menuPermissions: toPayload(),
         };
 
@@ -124,13 +115,15 @@ export function SystemUserPermissionsCreatePage() {
         navigate({ pathname: "/system/auths", search: location.search });
     };
 
-    const items = useMemo(() => filterTopMenus(menus, query), [menus, query]);
+    const visibleMenus = useMemo(() => searchTopMenus(menus, query), [menus, query]);
 
     const summaryRows: { label: string; value: string }[] = [
         { label: "그룹ID", value: form.authId.trim() },
         { label: "그룹명", value: form.authNm.trim() },
         { label: "설명", value: form.authDesc.trim() },
         { label: "접근 메뉴", value: pickedMenus.length > 0 ? `${pickedMenus.length} / ${menus.length}개` : "" },
+        { label: "등록·수정·삭제", value: `${writeCount}개` },
+        { label: "승인", value: `${approveCount}개` },
     ];
 
     return (
@@ -210,71 +203,54 @@ export function SystemUserPermissionsCreatePage() {
                             </div>
                         </section>
 
-                        {/* 2. 접근 메뉴 선택 */}
+                        {/* 2. 메뉴 권한 설정 */}
                         <section className="formCard" aria-labelledby="auth-sec-perm">
                             <div className="formCardHead">
                                 <div>
                                     <h2 className="formCardTitle" id="auth-sec-perm">
-                                        접근 메뉴 선택 <span className="required" aria-hidden="true">*</span>
+                                        메뉴 권한 설정 <span className="required" aria-hidden="true">*</span>
                                     </h2>
                                     <p className="formCardDesc">
-                                        메뉴를 체크하면 그 아래 모든 페이지에서 조회·등록·수정·삭제·승인 기능을 사용할 수 있습니다.
+                                        대메뉴별로 권한을 선택하면 포함된 모든 화면에 똑같이 적용됩니다. 조회를 해제하면 나머지 권한도 함께 해제됩니다.
                                     </p>
                                 </div>
                             </div>
 
                             <div className="permToolbar permToolbarFlush">
                                 <span className="permSummaryBadge">
-                                    선택 메뉴 <b>{pickedMenus.length}</b> / {menus.length}
+                                    조회 <b>{pickedMenus.length}</b> / {menus.length}
+                                    <span className="dim">
+                                        · 등록·수정·삭제 {writeCount} · 승인 {approveCount}
+                                    </span>
                                 </span>
                                 <span className="permToolbarSpacer" />
                                 <div className="permSearchBox">
                                     <MagnifyingGlassIcon />
                                     <input
                                         value={query}
-                                        onChange={(e) => handleQueryChange(e.target.value)}
-                                        placeholder="메뉴·페이지 검색"
-                                        aria-label="메뉴·페이지 검색"
+                                        onChange={(e) => setQuery(e.target.value)}
+                                        placeholder="메뉴·화면 검색"
+                                        aria-label="메뉴·화면 검색"
                                     />
                                 </div>
-                                <button type="button" className="ghostButton permSmallBtn" onClick={() => accordion.toggleAll(items)}>
-                                    {accordion.isAllOpen(items) ? "모두 접기" : "모두 펼치기"}
-                                </button>
-                                <button
-                                    type="button"
-                                    className="ghostButton permSmallBtn"
-                                    onClick={() => setTopAccess(allTopIds, true)}
-                                    disabled={isSubmitting}
-                                >
-                                    전체 선택
-                                </button>
-                                <button
-                                    type="button"
-                                    className="ghostButton permSmallBtn"
-                                    onClick={() => setTopAccess(allTopIds, false)}
-                                    disabled={isSubmitting}
-                                >
-                                    전체 해제
-                                </button>
                             </div>
 
                             {isLoadingMenus ? (
-                                <div className="permMenuGrid">
-                                    {Array.from({ length: 6 }).map((_, i) => (
+                                <div className="permMatrixSkeleton">
+                                    {Array.from({ length: 8 }).map((_, i) => (
                                         <div key={i} className="permSkeletonRow" />
                                     ))}
                                 </div>
                             ) : (
-                                <TopMenuAccessGrid
+                                <MenuPermissionMatrix
                                     mode="edit"
-                                    items={items}
-                                    getState={getTopAccess}
-                                    isOpen={accordion.isOpen}
-                                    onToggleOpen={accordion.toggle}
-                                    onPick={(topId) => setTopAccess([topId], getTopAccess(topId) !== "checked")}
+                                    menus={visibleMenus}
+                                    getPerm={getPerm}
+                                    isAvailable={isAvailable}
+                                    getBulkState={getBulkState}
+                                    onChange={setPerms}
                                     query={query}
                                     disabled={isSubmitting}
-                                    idPrefix="perm-create"
                                     emptyText={query.trim() ? `'${query.trim()}'와 일치하는 메뉴가 없습니다.` : "메뉴가 없습니다."}
                                 />
                             )}
@@ -294,7 +270,7 @@ export function SystemUserPermissionsCreatePage() {
                                 ))}
                             </dl>
 
-                            <p className="permAsideSub">선택된 메뉴</p>
+                            <p className="permAsideSub">접근 가능 메뉴</p>
                             {pickedMenus.length > 0 ? (
                                 <div className="permAsideChips">
                                     {pickedMenus.map((m) => (
