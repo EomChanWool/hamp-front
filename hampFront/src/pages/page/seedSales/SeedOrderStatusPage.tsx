@@ -28,6 +28,7 @@ import {
 } from "@/api/sales/SalesOrder";
 import "./SeedOrderStatus.css";
 import "@/App.css";
+import { SalesOrderDetailModal } from "@/components/modal/SalesOrderDetailModal";
 
 // ── 상수 / 헬퍼 ───────────────────────────────────────────────────────────────
 
@@ -172,6 +173,27 @@ function QtyBar({ done, plan, unit }: { done: number | null | undefined; plan: n
             </span>
         </div>
     );
+}
+
+/** 바 없이 완료/예정 수량과 단위만 출력하는 컴포넌트 */
+function QtyText({
+  done,
+  plan,
+  unit,
+}: {
+  done: number | null | undefined;
+  plan: number | null | undefined;
+  unit?: string | null;
+}) {
+  const planValue = plan ?? 0;
+  const doneValue = done ?? 0;
+
+  return (
+    <span className="sos-qtyText">
+      <b>{fmt(doneValue)}</b>/{fmt(planValue)}
+      {unit ? <span className="sos-qtyText__unit">{unit}</span> : null}
+    </span>
+  );
 }
 
 // ── 페이지 ────────────────────────────────────────────────────────────────────
@@ -486,7 +508,8 @@ export function SeedOrderStatusPage() {
                 header: "원료입고",
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <QtyBar done={row.original.receivedQty} plan={row.original.orderQty} unit={row.original.unit} />
+                    
+                    <QtyText done={row.original.receivedQty} plan={row.original.orderQty} unit={row.original.unit} />
                 ),
             },
             {
@@ -714,27 +737,7 @@ export function SeedOrderStatusPage() {
                 />
             </div>
 
-            {/* 진행 단계별 현황 */}
-            <div>
-                <div className="sos-sectionLabel">진행 단계별 현황</div>
-                <div className="sos-stageRow">
-                    {stageCards.map((s) => (
-                        <button
-                            key={s.key}
-                            type="button"
-                            className={`sos-stageBox${queryStage === s.key ? " isActive" : ""}`}
-                            onClick={() => handleStageBoxClick(s.key)}
-                            aria-pressed={queryStage === s.key}
-                        >
-                            <span className="sos-stageBox__num">{fmt(s.count)}</span>
-                            <span className="sos-stageBox__lbl">
-                                <span className={`sos-dot ${s.dotClass}`} />
-                                {s.label}
-                            </span>
-                        </button>
-                    ))}
-                </div>
-            </div>
+           
 
             {/* 그룹별 생산 진행률 (목업 형식: 이름 | 진행바 | 생산/예정 (%) 한 줄, 100% 완료 그룹도 표시) */}
             <Panel title="그룹별 생산 진행률">
@@ -768,33 +771,45 @@ export function SeedOrderStatusPage() {
                     <div className="sos-groupState">생산 진행 중인 수주가 없습니다.</div>
                 ) : (
                     <div className="sos-groupBody">
-                        {groupData.map((item) => {
-                            const pct = item.progressRate ?? 0;
-                            const safePct = Math.min(Math.max(pct, 0), 100);
-                            return (
-                                <div key={item.groupKey} className="sos-groupRow">
-                                    <div className="sos-groupRow__name" title={`${item.groupLabel} · ${item.lineCount}건 합산`}>
-                                        {item.groupLabel}
-                                    </div>
-                                    <div
-                                        className="sos-groupRow__track"
-                                        role="progressbar"
-                                        aria-valuemin={0}
-                                        aria-valuemax={100}
-                                        aria-valuenow={safePct}
-                                        aria-label={`${item.groupLabel} 생산 진행률`}
-                                    >
-                                        <div
-                                            className={`sos-groupRow__fill${pct >= 100 ? " isFull" : ""}`}
-                                            style={{ width: `${safePct}%` }}
-                                        />
-                                    </div>
-                                    <div className="sos-groupRow__text">
-                                        {fmt(item.totalProducedQty)} / {fmt(item.totalPlanQty)} ({Number(pct.toFixed(2))}%)
-                                    </div>
-                                </div>
-                            );
-                        })}
+                    {groupData.map((item) => {
+                        const pct = item.progressRate ?? 0;
+                        const safePct = Math.min(Math.max(pct, 0), 100);
+                        const displayPct = Number(pct.toFixed(2));
+
+                        return (
+                        <div key={item.groupKey} className="sos-groupCard">
+                            <div className="sos-groupCard__head">
+                            <b
+                                className="sos-groupCard__name"
+                                title={`${item.groupLabel} · ${item.lineCount}건 합산`}
+                            >
+                                {item.groupLabel}
+                            </b>
+                            <strong className={`sos-groupCard__pct${pct > 100 ? " isOver" : ""}`}>
+                                {displayPct}%
+                            </strong>
+                            </div>
+
+                            <div
+                            className="sos-groupCard__track"
+                            role="progressbar"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={safePct}
+                            aria-label={`${item.groupLabel} 생산 진행률`}
+                            >
+                            <div
+                                className={`sos-groupCard__fill${pct >= 100 ? " isFull" : ""}`}
+                                style={{ width: `${safePct}%` }}
+                            />
+                            </div>
+
+                            <div className="sos-groupRow__text">
+                            {fmt(item.totalProducedQty)} / {fmt(item.totalPlanQty)}
+                            </div>
+                        </div>
+                        );
+                    })}
                     </div>
                 )}
             </Panel>
@@ -864,7 +879,10 @@ export function SeedOrderStatusPage() {
                 </div>
             </Panel>
 
-            {renderModal()}
+            <SalesOrderDetailModal
+        order={selectedOrder}
+        onClose={() => setSelectedOrder(null)}
+        />
         </section>
     );
 }

@@ -236,58 +236,104 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 그룹별 생산 진행률 (목업: 이름 | 진행바 | 생산/예정 (%)) ───────────────── */
+/* ── 그룹별 생산 진행률 (4열 카드형) ───────────────── */
 .sos-groupBody {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sos-groupRow {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   min-width: 0;
 }
 
-.sos-groupRow__name {
-  flex: 0 0 160px;
+.sos-groupCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-heading);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card, transparent);
 }
 
-.sos-groupRow__track {
-  flex: 1;
-  min-width: 80px;
-  height: 8px;
+.sos-groupCard__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sos-groupCard__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.sos-groupCard__pct {
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.sos-groupCard__pct.isOver {
+  color: #ef4444;
+}
+
+.sos-groupCard__track {
+  width: 100%;
+  height: 9px;
   background: var(--border);
   border-radius: 99px;
   overflow: hidden;
 }
 
-.sos-groupRow__fill {
+.sos-groupCard__fill {
   height: 100%;
   border-radius: 99px;
   background: var(--text-heading);
   transition: width 0.3s ease;
 }
+.sos-groupRow__text{
+    font-size: 12px;
+  color: var(--text-muted);
+}
 
-.sos-groupRow__fill.isFull {
+.sos-groupCard__fill.isFull {
   background: #10b981;
 }
 
-.sos-groupRow__text {
-  flex: 0 0 auto;
-  min-width: 150px;
-  font-size: 12px;
-  text-align: right;
+.sos-groupCard__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sos-groupCard__stats span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sos-groupCard__stats small {
+  font-size: 11px;
   color: var(--text-muted);
+}
+
+.sos-groupCard__stats b {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-heading);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 
@@ -304,11 +350,13 @@
   color: #ef4444;
 }
 
+
+
 /* ── 수주현황 목록 셀 ─────────────────────────────────────────────────────── */
-.sos-code {
+/*.sos-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;
-}
+}*/
 
 .sos-muted {
   color: var(--text-muted);
@@ -552,6 +600,10 @@
   .sos-stageTabs {
     flex: 1 1 100%;
   }
+
+  .sos-groupBody {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @container content (max-width: 1024px) {
@@ -592,4 +644,9 @@
   .sos-bar {
     min-width: 120px;
   }
+
+  .sos-groupBody {
+    grid-template-columns: 1fr;
+  }
+
 }
