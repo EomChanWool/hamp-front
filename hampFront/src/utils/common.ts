@@ -32,10 +32,6 @@ export const paginate = <T,>(data: T[], page: number, pageSize = 10) => ({
     pagedData: data.slice(page * pageSize, (page + 1) * pageSize)
 });
 
-export function isValidWorkZone(zone: string | null): zone is '1' | '2' {
-  return zone === '1' || zone === '2';
-}
-
 // 허용 형식
 // - 휴대폰/지역번호: 010-1234-5678, 02-123-4567, 031-1234-5678 (하이픈 포함)
 // - 하이픈 없는 숫자: 01012345678, 0212345678

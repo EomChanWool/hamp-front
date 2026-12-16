@@ -6,7 +6,7 @@ import { CusTable } from "@/components/table/CusTable";
 import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
 import { focusField } from "@/utils/common";
 import { SalesOrderApi, type SalesOrderOptionResponse } from "@/api/sales/SalesOrder";
-import { ShipmentOrderApi, type ShipmentOrderCreateRequest, type ShipmentSalesOrderResponse } from "@/api/ShipmentOrder";
+import { ShipmentOrderApi, type ShipmentOrderCreateRequest, type ShipmentSalesOrderResponse } from "@/api/ioSeed/ShipmentOrder";
 import { UserApi, type UserOptionResponse } from "@/api/User";
 import "@/pages/layout/Layout.css";
 import "@/pages/page/food/Food.css";
