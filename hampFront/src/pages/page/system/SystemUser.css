@@ -111,6 +111,18 @@
   color: var(--text-muted);
 }
 
+/* 상세 헤더의 사용자 ID는 다른 상세 화면의 코드(detailCode)와 같은 글꼴로 */
+.detailCard .userIdText {
+  font-family: inherit;
+  font-weight: 500;
+}
+
+/* 섹션 제목 아래 여백은 detailSectionHead가 이미 갖고 있다 */
+.detailCard .authGroupEmpty {
+  margin: 0;
+  font-size: 14px;
+}
+
 /* ── 편집: 권한 그룹 선택 카드 ── */
 .authPickGrid {
   display: grid;
@@ -125,6 +137,7 @@
   width: 100%;
   padding: 14px 16px;
   text-align: left;
+  font-family: inherit;
   font-weight: 400;
   line-height: 1.4;
   color: var(--text-body);
@@ -199,547 +212,145 @@
 .authPickText small {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--text-body);
 }
 
-/* ── 조회: 권한 그룹 카드 ── */
-.authCardList {
+/* ── 조회: 권한 그룹별 메뉴 권한 ──
+   - 머리글과 표는 PermissonBoard.css(permGroupHead*, perm*)를 그대로 쓰고
+     여기서는 이 화면에만 있는 것만 정의 */
+.userPermList {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.authCard {
+.userPermCard {
+  overflow: hidden;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 10px;
-  overflow: hidden;
 }
 
-.authCardHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 18px;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
+.userPermCard .permGroupHead {
+  margin-top: 0;
+  border-radius: 0;
 }
 
-.authCardTitleWrap {
+.userPermBody {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* 접힌 상태: 업무 그룹별 메뉴 미리보기 */
+.userPermPreview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); /* 그룹 수가 달라도 카드끼리 열이 맞도록 고정 */
+  gap: 16px 32px;
+}
+
+.userPermPreviewItem {
   min-width: 0;
 }
 
-.authCardTitle {
+.userPermPreviewHead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin: 0;
-  font-size: 15px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.userPermPreviewHead b {
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-heading);
 }
 
-.authCardDesc {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.authCardActions {
+.userPermPreviewMenus {
   display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.authCardCount {
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+  gap: 0 5px; /* 메뉴명 중간이 아니라 메뉴 사이에서만 줄바꿈 */
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--text-body);
-  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
-  border-radius: 999px;
 }
 
-.authCardToggle {
+.userPermFull {
+  margin-right: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--perm-accent);
+}
+
+.userPermToggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  height: 32px;
-  padding: 0 10px 0 12px;
+  min-width: 84px; /* 자세히 / 접기 전환 때 폭이 바뀌지 않게 */
+  height: 36px;
+  padding: 0 10px 0 14px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-body);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-heading);
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--perm-line-strong);
   border-radius: 8px;
-  transition: background 0.15s ease;
+  cursor: pointer;
 }
 
-.authCardToggle:hover {
-  background: var(--bg-subtle);
+.userPermToggle:hover {
+  border-color: var(--text-muted);
 }
 
-.authCardToggle svg {
+.userPermToggle:focus-visible {
+  outline: 2px solid var(--perm-accent);
+  outline-offset: 2px;
+}
+
+.userPermToggle svg {
   width: 16px;
   height: 16px;
   transition: transform 0.18s ease;
 }
 
-.authCardToggle[aria-expanded="true"] svg {
+.userPermToggle[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 
-.authCardBody {
-  padding: 18px;
-}
-
-.authCardEmpty {
+.userPermNotice {
   margin: 0;
+  padding: 16px;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--text-muted);
-}
-
-/* 요약: 대메뉴별 카테고리 카드 */
-.authCategoryGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-  gap: 16px;
-}
-
-.authCategory {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.authCategoryHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 14px 0 16px;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--text-heading);
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
-}
-
-.authCategoryHead span {
-  position: relative;
-  min-width: 0;
-  padding-left: 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 제목 앞 세로 바 — 모든 카테고리 동일 포인트 컬러 */
-.authCategoryHead span::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 3px;
-  height: 14px;
-  transform: translateY(-50%);
-  border-radius: 2px;
-  background: var(--dl-accent, var(--perm-solid));
-}
-
-.authCategoryHead em {
-  flex-shrink: 0;
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  height: 20px;
-  padding: 0 7px;
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-}
-
-.authTags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 14px 16px 16px;
-}
-
-.authTag {
-  padding: 4px 10px;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--text-body);
-  background: color-mix(in srgb, var(--text-muted) 10%, var(--bg-card));
-  border-radius: 999px;
-}
-
-/* 상세: 대메뉴 × 3액션 권한 표
-   - div grid — 전역 table/th/td 규칙의 영향을 받지 않도록
-   - PermissonBoard.css의 .permMatrix/.permMark와 겹치지 않게 authPerm* 이름 사용 */
-.authPermTable {
-  --auth-perm-col: 112px;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.authPermRow {
-  display: grid;
-  grid-template-columns: minmax(140px, 1fr) repeat(3, var(--auth-perm-col));
-  align-items: center;
-  min-width: 504px;
-  min-height: 40px;
-  padding: 0 14px;
   border-top: 1px solid var(--border);
 }
 
-.authPermRow:first-child {
+.userPermBody .userPermNotice {
+  padding: 0 0 12px;
   border-top: 0;
 }
 
-.authPermRow--head {
-  min-height: 36px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: var(--bg-subtle);
-}
-
-.authPermRow:not(.authPermRow--head):hover {
-  background: var(--bg-subtle);
-}
-
-.authPermName {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-heading);
-}
-
-.authPermCell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.authPermIcon {
-  width: 16px;
-  height: 16px;
-  color: color-mix(in srgb, var(--text-muted) 45%, transparent);
-}
-
-.authPermIcon--on {
-  color: var(--dl-accent, var(--perm-solid));
-}
-
-/* ================================
-   USER AUTH GROUP DETAILS (권한 그룹 상세 현황)
-================================ */
-
-.userAuthGroupDetails {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  grid-column: 1 / -1;
-}
-
-.authGroupCard {
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 20px;
-  transition: border-color 0.15s ease;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-  /* 아래 CRUD 도트 그리드(고정 225px)가 카드 폭보다 넓어지는 아주 좁은
-     화면(작은 폰)에서 박스 밖으로 새지 않고 카드 안에서만 가로
-     스크롤되게 하는 안전망 */
-  overflow-x: auto;
-}
-
-.authGroupCard:hover {
-  border-color: #94a3b8;
-}
-
-.authGroupCardHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.authGroupCardHeaderLeft {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.authGroupCardTitle {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-heading, #1e293b);
-}
-
-.authGroupCardDesc {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-muted);
-}
-
-.authGroupCardHeaderRight {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* 총 메뉴 개수 배지 */
-.totalMenuBadge {
-  background-color: #f0fdf4;
-  color: #16a34a;
-  border: 1px solid #bbf7d0;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-/* 요약 보기 / 전체 메뉴 보기 토글 버튼 */
-.toggleViewBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 12px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-body);
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.toggleViewBtn:hover {
-  background: var(--bg-subtle);
-}
-
-/* 토글 아이콘 공통 스타일 */
-.toggleIcon {
-  width: 16px;
-  height: 16px;
-  min-width: 16px;
-  min-height: 16px;
-  display: inline-block;
-}
-
-/* 카테고리 그리드 레이아웃 */
-.categoryGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-top: 12px;
-}
-
-/* 개별 카테고리 서브 박스 */
-.categorySubCard {
-  background: var(--bg-subtle, #f8fafc);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 18px;
-  min-height: 96px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.categorySubHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.categorySubTitle {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-body);
-}
-
-.categorySubCount {
-  font-size: 12px;
-  font-weight: 600;
-  color: #16a34a;
-  background: #f0fdf4;
-  padding: 3px 8px;
-  border-radius: 4px;
-}
-
-/* ================================
-   MENU BADGE LIST (요약 모드용 알약 형태 태그)
-================================ */
-.categoryMenuTags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 4px;
-}
-
-.menuItemTag {
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 14px;
-  color: var(--text-body);
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-}
-
-
-/* ================================
-   MENU PERMISSION LIST (CRUD 도트)
-================================ */
-
-/* 카드 내부에 들어간 CRUD 라벨 헤더와 소메뉴 행의 가로 폭과 간격을 완벽히 동기화 */
-.menuPermHeader,
-.menuPermRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.menuPermHeader {
-  padding: 0 4px 6px 4px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--border); /* 항목 구분을 위한 깔끔한 하단선 */
-}
-
-.menuPermRow {
-  padding: 6px 4px;
-  border-radius: 6px;
-  transition: background 0.15s;
-}
-
-.menuPermRow:hover {
-  background: var(--bg-card, #fff);
-}
-
-/* 이름 영역은 남은 공간을 모두 차지하도록 설정하여 닷 위치를 오른쪽으로 밀어 고정 */
-.menuPermHeaderName,
-.menuPermName {
-  flex: 1;
-  /* flex 아이템 기본값(min-width:auto)에서는 white-space:nowrap +
-     ellipsis를 걸어도 실제로는 줄어들지 않아서, 옆의 고정폭 도트
-     그리드(225px)와 합쳐지면 좁은 화면에서 카드 밖으로 넘치던 문제.
-     min-width:0을 줘야 ellipsis 축소가 실제로 동작함 */
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menuPermName {
-  font-size: 13px;
-  color: var(--text-body);
-}
-
-/* 상단 라벨들과 하단 점(Dot)들의 가로 폭과 칸을 동일한 그리드로 강제 일치시킴 */
-.menuPermHeaderLabels,
-.menuPermDots {
-  display: grid;
-  grid-template-columns: repeat(5, 45px); /* 5개 칸의 너비를 동일하게 고정 */
-  justify-items: center;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.permHeaderLabel {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.menuPermList {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: 4px;
-}
-
-.permDot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  display: inline-block;
-  cursor: default;
-}
-
-.permDot--on {
-  background: #16a34a;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
-}
-
-.permDot--off {
-  background: #e2e8f0;
-}
-
-/* ================================
-   반응형
-   1024 : 태블릿 — 카테고리 3열 → 2열
-   640  : 폰 — 카테고리 1열, CRUD 도트 칸 폭 축소
-================================ */
-
-@container content (max-width: 1024px) {
-  .categoryGrid {
-    grid-template-columns: repeat(2, 1fr);
+@media (prefers-reduced-motion: reduce) {
+  .userPermToggle svg {
+    transition: none;
   }
 }
 
-@container content (max-width: 640px) {
-  .categoryGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .authGroupCard {
-    padding: 16px;
-  }
-
-  .menuPermHeaderLabels,
-  .menuPermDots {
-    grid-template-columns: repeat(5, 36px);
-  }
-
-  .permHeaderLabel {
-    font-size: 10px;
+@container content (max-width: 860px) {
+  .userPermPreview {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
-
 
 /* ================================
    MY PROFILE (내 정보)

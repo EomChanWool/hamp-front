@@ -258,8 +258,9 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
 
     /* ── 표시용 파생 값 ── */
     const readCount = menus.filter((m) => getPerm(m.menuId).read).length;
-    const writeCount = menus.filter((m) => getPerm(m.menuId).write).length;
-    const approveCount = menus.filter((m) => getPerm(m.menuId).approve).length;
+
+    // 상세 조회가 끝나기 전에는 목록의 설명을 먼저 보여준다
+    const groupDesc = (groupDetail ? groupDetail.authDesc : activeRole?.authDesc)?.trim();
 
     const visibleMenus = useMemo(() => {
         const list = searchTopMenus(menus, query);
@@ -336,17 +337,21 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
                                 <span className="permGroupHeadId">{activeAuthId}</span>
                             </h3>
                             {isEditing ? (
-                                <textarea
-                                    className="permGroupDescInput"
-                                    value={editedDesc}
-                                    onChange={(e) => setEditedDesc(e.target.value)}
-                                    placeholder="권한 그룹에 대한 설명을 입력하세요."
-                                    rows={2}
-                                    aria-label="권한 그룹 설명"
-                                />
+                                <div className="permGroupDescField">
+                                    <label htmlFor="perm-group-desc">설명</label>
+                                    <textarea
+                                        id="perm-group-desc"
+                                        className="permGroupDescInput"
+                                        value={editedDesc}
+                                        onChange={(e) => setEditedDesc(e.target.value)}
+                                        placeholder="이 권한 그룹의 용도를 입력하세요."
+                                        rows={1}
+                                        disabled={isSaving}
+                                    />
+                                </div>
                             ) : (
-                                <p className="permGroupHeadDesc">
-                                    {groupDetail?.authDesc || activeRole?.authDesc || "권한 그룹 설명이 없습니다."}
+                                <p className={`permGroupHeadDesc ${groupDesc ? "" : "isEmpty"}`}>
+                                    {groupDesc || "등록된 설명이 없습니다."}
                                 </p>
                             )}
                         </div>
@@ -385,12 +390,26 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
 
                     {/* 툴바 */}
                     <div className="permToolbar">
-                        <span className="permSummaryBadge">
-                            조회 <b>{readCount}</b> / {menus.length}
-                            <span className="dim">
-                                · 등록·수정·삭제 {writeCount} · 승인 {approveCount}
-                            </span>
-                        </span>
+                        {!isEditing && (
+                            <div className="permSegmented" role="group" aria-label="보기">
+                                <button
+                                    type="button"
+                                    className={viewFilter === "granted" ? "on" : ""}
+                                    aria-pressed={viewFilter === "granted"}
+                                    onClick={() => setViewFilter("granted")}
+                                >
+                                    부여된 메뉴 <span className="permCount">{readCount}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className={viewFilter === "all" ? "on" : ""}
+                                    aria-pressed={viewFilter === "all"}
+                                    onClick={() => setViewFilter("all")}
+                                >
+                                    전체 메뉴 <span className="permCount">{menus.length}</span>
+                                </button>
+                            </div>
+                        )}
                         {isEditing && <span className={`permDirtyBadge ${hasAnyChange ? "active" : ""}`}>{dirtyText}</span>}
                         <span className="permToolbarSpacer" />
 
@@ -403,29 +422,9 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
                                 aria-label="메뉴·화면 검색"
                             />
                         </div>
-                        {!isEditing && (
-                            <div className="permSegmented" role="group" aria-label="보기">
-                                <button
-                                    type="button"
-                                    className={viewFilter === "granted" ? "on" : ""}
-                                    aria-pressed={viewFilter === "granted"}
-                                    onClick={() => setViewFilter("granted")}
-                                >
-                                    부여된 메뉴
-                                </button>
-                                <button
-                                    type="button"
-                                    className={viewFilter === "all" ? "on" : ""}
-                                    aria-pressed={viewFilter === "all"}
-                                    onClick={() => setViewFilter("all")}
-                                >
-                                    전체 메뉴
-                                </button>
-                            </div>
-                        )}
                     </div>
 
-                    {/* 대메뉴 × 3액션 권한 표 */}
+                    {/* 업무 그룹별 대메뉴 × 3액션 권한 목록 */}
                     {isDetailFailed ? (
                         <div className="permEmptyResult">권한 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.</div>
                     ) : menus.length > 0 && !groupDetail ? (
@@ -438,6 +437,7 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
                         <MenuPermissionMatrix
                             mode={isEditing ? "edit" : "view"}
                             menus={visibleMenus}
+                            allMenus={menus}
                             getPerm={getPerm}
                             getBulkState={getBulkState}
                             onChange={setPerms}
