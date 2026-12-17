@@ -186,7 +186,7 @@ tbody tr:hover td {
 }
 
 .selectBox.selectBox--cell {
-  --ctl-h: 36px;
+  --ctl-h: 40px;
   --ctl-bg: var(--bg-card, #ffffff);
   --ctl-bg-hover: var(--bg-card, #ffffff);
 }

@@ -20,6 +20,7 @@ import "@/pages/page/ioInpi/ioInpi.css";
 import "@/pages/page/inpi/Inpi.css";
 import "@/pages/page/inpi/InpiDefect.css"; // KPI 카드 · 코드 글씨 · 오류 안내 (불량관리와 같은 모양)
 import "@/pages/page/inpi/InpiDefectStatus.css";
+import { SelectBox } from "@/components/common/SelectBox";
 
 // ── 상수 ─────────────────────────────────────────────────────────────────────
 
@@ -495,13 +496,16 @@ function TrendPanel({
           <ToggleTabs label="지표" options={METRICS} value={metric} onChange={setMetric} />
           <label className="fdst-control">
             연도
-            <select value={selectedYear} onChange={(e) => onYearChange(Number(e.target.value))}>
-              {yearOptions.map((y) => (
-                <option key={y} value={y}>
-                  {y}년
-                </option>
-              ))}
-            </select>
+            <SelectBox
+                ariaLabel="duseh"
+                value={String(selectedYear)}
+
+                options={yearOptions.map((y) => ({
+                value: String(y),
+                label: `${y}년`,
+                }))}
+                onChange={(value) => onYearChange(Number(value))}
+              />
           </label>
         </div>
       </header>
