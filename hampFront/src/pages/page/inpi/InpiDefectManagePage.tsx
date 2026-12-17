@@ -40,6 +40,7 @@ import "@components/table/Custable.css";
 import "@/pages/page/ioInpi/ioInpi.css";
 import "@/pages/page/inpi/Inpi.css";
 import "@/pages/page/inpi/InpiDefect.css";
+import { SelectBox } from "@/components/common/SelectBox";
 
 // ── 상수 ─────────────────────────────────────────────────────────────────────
 
@@ -528,14 +529,16 @@ function DefectFields({
           <span>
             불량코드 <em>*</em>
           </span>
-          <select value={form.defCode} onChange={(e) => onChange({ defCode: e.target.value })}>
-            <option value="">불량코드 선택</option>
-            {options.map((d) => (
-              <option key={d.defCode} value={d.defCode}>
-                {d.defNm} ({d.defCode})
-              </option>
-            ))}
-          </select>
+          <SelectBox
+              ariaLabel="불량코드"
+              value={form.defCode}
+              placeholder="불량코드를 선택해주세요"
+              options={options.map((d) => ({
+                value: d.defCode,
+                label: `${d.defNm} (${d.defCode})`,
+              }))}
+              onChange={(v) => onChange({ defCode: v })}
+            />
           {optionsError && <small className="is-error">{optionsError}</small>}
         </label>
 
