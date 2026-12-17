@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useLayoutEffect,
   type KeyboardEvent,
   type Ref,
 } from "react";
@@ -36,6 +37,8 @@ type SelectBoxProps = {
   className?: string;
   /** 검증 실패 표시 (aria-invalid) */
   invalid?: boolean;
+  /** option 방향 설정 */
+  placement?: "bottom" | "top";
 };
 
 export function SelectBox({
@@ -53,6 +56,7 @@ export function SelectBox({
   ariaLabel,
   className,
   invalid = false,
+  placement = "bottom",
 }: SelectBoxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -174,6 +178,33 @@ export function SelectBox({
     }
   };
 
+  const [resolvedPlacement, setResolvedPlacement] = useState<"bottom" | "top">(placement);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setResolvedPlacement(placement);
+      return;
+    }
+
+    if (placement === "top") {
+      setResolvedPlacement("top");
+      return;
+    }
+
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const estimatedPanelHeight = 280;
+
+    if (spaceBelow < estimatedPanelHeight && spaceAbove > spaceBelow) {
+      setResolvedPlacement("top");
+    } else {
+      setResolvedPlacement("bottom");
+    }
+  }, [open, placement]);
+
   const activeOptionId =
     open && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined;
 
@@ -218,7 +249,7 @@ export function SelectBox({
       </button>
 
       {open && (
-        <div className="selectBoxPanel">
+        <div className="selectBoxPanel" data-placement={resolvedPlacement}>
           {searchable && (
             <input
               ref={searchRef}

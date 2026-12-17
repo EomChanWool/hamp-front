@@ -40,7 +40,7 @@ import "@components/table/Custable.css";
 import "@/pages/page/ioInpi/ioInpi.css";
 import "@/pages/page/inpi/Inpi.css";
 import "@/pages/page/inpi/InpiDefect.css";
-import { SelectBox } from "@/components/common/SelectBox";
+import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
 
 // ── 상수 ─────────────────────────────────────────────────────────────────────
 
@@ -1126,6 +1126,16 @@ export function InpiDefectManagePage() {
 
   const canEdit = !!detail?.editable && !detailLoading;
 
+  const lotSelectOptions: SelectBoxOption[] = lotGroups.flatMap(([name, lots]) =>
+  lots.map((l) => ({
+    value: l.lotCode,
+    label: [l.lotCode, l.orderCode, l.bpNm, `등록 가능 ${fmtKg(l.availableQty)}`]
+      .filter(Boolean)
+      .join(" · "),
+    description: name,
+  }))
+);
+
   return (
     <section className="screenStack fdef-page">
       {/* ── KPI ── */}
@@ -1171,8 +1181,12 @@ export function InpiDefectManagePage() {
             onReset={handleReset}
             onRegister={openCreate}
             registerLabel="불량 등록"
-            actions={
-              <div className="toggleGroup fdef-tabs" role="group" aria-label="수정 가능 여부 필터">
+            
+          />
+        }
+      >
+        <div className="inpiListBar">
+          <div className="toggleGroup fdef-tabs" role="group" aria-label="수정 가능 여부 필터">
                 {TABS.map((tab) => (
                   <button
                     key={tab.value || "all"}
@@ -1189,10 +1203,7 @@ export function InpiDefectManagePage() {
                   </button>
                 ))}
               </div>
-            }
-          />
-        }
-      >
+        </div>
         <p className="fdef-notice" role="status">
           {notice}
         </p>
@@ -1255,33 +1266,29 @@ export function InpiDefectManagePage() {
       >
         <form id={CREATE_FORM_ID} className="fdef-form" onSubmit={handleCreate} noValidate>
           <label className="fdef-field">
-            <span>
-              LOT <em>*</em>
-            </span>
-            <select
-              value={selectedLot ? createLot : ""}
-              disabled={lotLoading || !lotOptions?.length}
-              onChange={(e) => {
-                setCreateLot(e.target.value);
-                setCreateForm((f) => ({ ...f, qty: "" }));
-                setCreateError(null);
-              }}
-            >
-              <option value="">
-                {lotLoading ? "불러오는 중…" : lotOptions?.length === 0 ? "등록 가능한 LOT 없음" : "LOT 선택"}
-              </option>
-              {lotGroups.map(([name, lots]) => (
-                <optgroup key={name} label={name}>
-                  {lots.map((l) => (
-                    <option key={l.lotCode} value={l.lotCode}>
-                      {[l.lotCode, l.orderCode, l.bpNm, `등록 가능 ${fmtKg(l.availableQty)}`].filter(Boolean).join(" · ")}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            {!lotError && <small>출고 전 포장이 남아 있는 LOT만 표시됩니다.</small>}
-          </label>
+          <span>
+            LOT <em>*</em>
+          </span>
+          <SelectBox
+          options={lotSelectOptions}
+          value={selectedLot ? createLot : ""}
+          placeholder={
+            lotLoading
+              ? "불러오는 중…"
+              : lotSelectOptions.length === 0
+              ? "등록 가능한 LOT 없음"
+              : "LOT 선택"
+          }
+          disabled={lotLoading || lotSelectOptions.length === 0}
+          searchable
+          onChange={(val) => {
+            setCreateLot(val);
+            setCreateForm((f) => ({ ...f, qty: "" }));
+            setCreateError(null);
+          }}
+        />
+          {!lotError && <small>출고 전 포장이 남아 있는 LOT만 표시됩니다.</small>}
+        </label>
 
           {lotError && (
             <div className="fdef-alert is-error" role="alert">

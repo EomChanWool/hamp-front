@@ -1,7 +1,7 @@
 /* ---------- Root ---------- */
 
 .searchBand {
-  --sb-h: 36px;
+  --sb-h: 40px;
   --sb-radius: 10px;
   --sb-border-strong: color-mix(in srgb, var(--text-muted) 38%, var(--border));
   --sb-border-bar: color-mix(in srgb, var(--text-muted) 26%, var(--border));
