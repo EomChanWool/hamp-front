@@ -82,25 +82,6 @@ function getRowStageBadge(o: SalesOrderOverviewLineResponse): { label: string; t
     };
 }
 
-const WORK_ORDER_STATUS_LABEL: Record<string, string> = {
-    WAIT: "대기",
-    PROGRESS: "진행중",
-    DONE: "완료",
-    DELAY: "지연",
-};
-
-const SHIPMENT_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
-    WAIT: { label: "대기", tone: "muted" },
-    PROGRESS: { label: "진행중", tone: "info" },
-    CONFIRMED: { label: "확정", tone: "warn" },
-    DONE: { label: "완료", tone: "good" },
-};
-
-/** 납품 상태 표시명 (정의되지 않은 값은 서버 값 그대로 표시) */
-const DELIVERY_STATUS_META: Record<string, { label: string; tone: StatusTone }> = {
-    CONFIRMED: { label: "확정", tone: "good" },
-};
-
 const fmt = (n: number | null | undefined) =>
     (n ?? 0).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 
@@ -428,11 +409,6 @@ export function SeedOrderStatusPage() {
         setSearchParams(nextParams);
     };
 
-    // 상단 단계 박스: 같은 단계를 다시 누르면 전체로 해제
-    const handleStageBoxClick = (stage: SalesOrderStage) => {
-        handleStageChange(queryStage === stage ? "" : stage);
-    };
-
     // 페이지 변경
     const handlePageChange = (newPage: number) => {
         const nextParams = new URLSearchParams(searchParams);
@@ -569,130 +545,6 @@ export function SeedOrderStatusPage() {
         ],
         [],
     );
-
-    // ── 상세 모달 ──
-    const renderModal = () => {
-        if (!selectedOrder) return null;
-        const o = selectedOrder;
-        const stageBadge = getRowStageBadge(o);
-        const deliMeta = o.deliStatus ? DELIVERY_STATUS_META[o.deliStatus] : undefined;
-
-        return (
-            <div
-                className="sos-modal__overlay"
-                onClick={(e) => {
-                    if (e.target === e.currentTarget) setSelectedOrder(null);
-                }}
-            >
-                <div className="sos-modal" role="dialog" aria-modal="true" aria-labelledby="sos-modal-title">
-                    <div className="sos-modal__head">
-                        <div>
-                            <h2 id="sos-modal-title" className="sos-modal__title">{o.orderCode}</h2>
-                            <div className="sos-modal__sub">
-                                <span>{o.bpNm || "-"}</span>
-                                <span>·</span>
-                                <span>계약 {fmt(o.orderQty)}{o.unit ?? ""}</span>
-                                <span>·</span>
-                                <span>납기 {o.dueDate || "-"}</span>
-                                <Badge tone={stageBadge.tone}>{stageBadge.label}</Badge>
-                            </div>
-                        </div>
-                        <button type="button" className="sos-modal__close" onClick={() => setSelectedOrder(null)} aria-label="닫기">
-                            &times;
-                        </button>
-                    </div>
-
-                    <div className="sos-modal__body">
-                        {/* 원료입고 */}
-                        <section className="sos-modal__section">
-                            <h4>원료입고</h4>
-                            <div className="sos-modal__receipt">
-                                <QtyBar done={o.receivedQty} plan={o.orderQty} unit={o.unit} />
-                                <span className="sos-modal__receiptCount">입고 {fmt(o.receiptCount)}건</span>
-                            </div>
-                        </section>
-
-                        {/* 생산 */}
-                        <section className="sos-modal__section">
-                            <h4>
-                                생산 (작업지시 {o.workOrderStatus ? WORK_ORDER_STATUS_LABEL[o.workOrderStatus] ?? o.workOrderStatus : "없음"})
-                            </h4>
-                            {(o.productionLines?.length ?? 0) === 0 ? (
-                                <div className="sos-modal__empty">작업지시가 아직 등록되지 않았습니다.</div>
-                            ) : (
-                                <table className="sos-modal__table sos-modal__table--prod">
-                                    <thead>
-                                        <tr>
-                                            <th>산출품목</th>
-                                            <th className="sos-num">예정</th>
-                                            <th className="sos-num">실제</th>
-                                            <th className="sos-num">진행률</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {o.productionLines.map((l) => {
-                                            const pct = l.planQty ? Math.round((l.producedQty / l.planQty) * 100) : null;
-                                            return (
-                                                <tr key={l.itemCode}>
-                                                    <td>{l.itemNm || l.itemCode}</td>
-                                                    <td className="sos-num">{l.planQty != null ? fmt(l.planQty) : <span className="sos-muted">수율 미확정</span>}</td>
-                                                    <td className="sos-num">{fmt(l.producedQty)}</td>
-                                                    <td className="sos-num">{pct === null ? <span className="sos-muted">-</span> : `${pct}%`}</td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            )}
-                        </section>
-
-                        {/* 출고 · 납품 */}
-                        <section className="sos-modal__section">
-                            <h4>출고 · 납품</h4>
-                            {(o.shipmentOrders?.length ?? 0) === 0 && !o.deliCode ? (
-                                <div className="sos-modal__empty">등록된 출고지시서가 없습니다.</div>
-                            ) : (
-                                <table className="sos-modal__table sos-modal__table--ship">
-                                    <thead>
-                                        <tr><th>구분</th><th>문서번호</th><th>출고예정일</th><th>상태</th></tr>
-                                    </thead>
-                                    <tbody>
-                                        {(o.shipmentOrders ?? []).map((s) => {
-                                            const meta = SHIPMENT_STATUS_META[s.status];
-                                            return (
-                                                <tr key={s.shipId}>
-                                                    <td>출고</td>
-                                                    <td className="sos-code">{s.shipId}</td>
-                                                    <td>{s.shipDate || "-"}</td>
-                                                    <td>
-                                                        <Badge tone={meta?.tone ?? "muted"}>{meta?.label ?? s.status}</Badge>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                        {o.deliCode && (
-                                            <tr>
-                                                <td>납품</td>
-                                                <td className="sos-code">{o.deliCode}</td>
-                                                <td><span className="sos-muted">-</span></td>
-                                                <td>
-                                                    {o.deliStatus ? (
-                                                        <Badge tone={deliMeta?.tone ?? "good"}>{deliMeta?.label ?? o.deliStatus}</Badge>
-                                                    ) : (
-                                                        "-"
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            )}
-                        </section>
-                    </div>
-                </div>
-            </div>
-        );
-    };
 
     return (
         <section className="screenStack">
