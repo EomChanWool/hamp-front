@@ -273,14 +273,14 @@ button.inpiPerfMetricCard.is-clickable:hover {
 }
 
 .inpiPerfCode {
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  /*font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;*/
   font-size: 13px;
   font-weight: 600;
   color: var(--text-heading);
 }
 
 .inpiPerfSub {
-  display: block;
+  display: inline-block;
   margin-top: 2px;
   font-size: 12px;
   color: var(--text-muted);
@@ -324,7 +324,7 @@ span.inpiPerfNum {
 
 .inpiPerfLotChip {
   display: inline-block;
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  /*font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;*/
   font-size: 12px;
   padding: 2px 7px;
   border-radius: 6px;
@@ -421,7 +421,7 @@ span.inpiPerfNum {
 }
 
 .inpiPerfMassBar__out {
-  background: var(--primary);
+  background: var(--chart-3);
 }
 
 .inpiPerfMassBar__res {
@@ -462,7 +462,7 @@ span.inpiPerfNum {
 }
 
 .inpiPerfMassSwatch.is-out {
-  background: var(--primary);
+  background: var(--chart-3);
 }
 
 .inpiPerfMassSwatch.is-res {

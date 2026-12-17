@@ -1070,8 +1070,7 @@ export function FiberPerformanceModal({
             <div>
               <dt>작업지시{orderCode ? ' · 수주' : ''}</dt>
               <dd className="inpiPerfCode">
-                {workId}
-                {orderCode && <span className="inpiPerfSub">{orderCode}</span>}
+                {workId} · {orderCode && <span className="inpiPerfSub">{orderCode}</span>}
               </dd>
             </div>
             <div>

@@ -36,6 +36,10 @@ const kpiIconMap: Record<string, KpiIconMeta> = {
   진행중: { icon: PlayCircleIcon },
   완료: { icon: CheckCircleIcon },
   지연: { icon: ExclamationCircleIcon },
+
+  전체: { icon: ClipboardDocumentListIcon },
+  승인: { icon: CheckCircleIcon },
+  반려: { icon: ExclamationCircleIcon },
 };
 
 type Props = {
