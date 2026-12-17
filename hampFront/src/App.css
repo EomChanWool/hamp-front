@@ -895,6 +895,13 @@ textarea.tableInput {
 
 /* ── Panel 컴포넌트: 제목 행 + 패널 안 툴바(SearchBand) ── */
 
+.panelToolbarRow{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* 제목 + 우측 액션 (action prop 이 있을 때만 액션 영역이 렌더링됨) */
 .panelTitleRow {
   display: flex;

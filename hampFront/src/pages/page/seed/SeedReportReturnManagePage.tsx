@@ -10,6 +10,7 @@ import type { StatusTone } from "@/types";
 import { HullReportApi, type HullReportResponse, type HullReportStatus } from "@/api/seed/HullReport";
 import "@pages/page/seed/Seed.css";
 import "@/App.css";
+import { KpiGrid, type KpiItem } from "@/components/kpi/KpiGrid";
 
 type StatusFilter = "ALL" | HullReportStatus;
 
@@ -156,6 +157,54 @@ export function SeedReportReturnManagePage() {
     navigate(`${LIST_PATH}/${row.reportId}${qs ? `?${qs}` : ""}`);
   };
 
+
+  // 공통 KpiGrid에 전달할 kpis 데이터 구성 (클래스 적용)
+  const kpis: KpiItem[] = useMemo(
+    () => [
+      {
+        label: "전체",
+        value: (
+          <div className="food-kpi-value-container">
+            {kpiCounts.total.toLocaleString()}
+            <span className="food-kpi-unit">건</span>
+          </div>
+        ),
+        tone: "neutral" as StatusTone,
+      },
+      {
+        label: "대기",
+        value: (
+          <div className="food-kpi-value-container">
+            {kpiCounts.pending.toLocaleString()}
+            <span className="food-kpi-unit">건</span>
+          </div>
+        ),
+        tone: "muted" as StatusTone,
+      },
+      {
+        label: "승인",
+        value: (
+          <div className="food-kpi-value-container">
+            {kpiCounts.approved.toLocaleString()}
+            <span className="food-kpi-unit">건</span>
+          </div>
+        ),
+        tone: "good" as StatusTone,
+      },
+      {
+        label: "반려",
+        value: (
+          <div className="food-kpi-value-container">
+            {kpiCounts.rejected.toLocaleString()}
+            <span className="food-kpi-unit">건</span>
+          </div>
+        ),
+        tone: "danger" as StatusTone,
+      },
+    ],
+    [kpiCounts]
+  );
+
   const columns: ColumnDef<HullReportResponse>[] = useMemo(
     () => [
       {
@@ -203,66 +252,44 @@ export function SeedReportReturnManagePage() {
   return (
     <section className="screenStack">
       {/* KPI 요약 카드 */}
-      <div className="hullKpiRow">
-        <div className="hullKpiCard">
-          <span className="hullKpiLabel">전체</span>
-          <span className="hullKpiValue">
-            {kpiCounts.total.toLocaleString()} <span className="hullKpiUnit">건</span>
-          </span>
-        </div>
-        <div className="hullKpiCard">
-          <span className="hullKpiLabel">대기</span>
-          <span className="hullKpiValue">
-            {kpiCounts.pending.toLocaleString()} <span className="hullKpiUnit">건</span>
-          </span>
-        </div>
-        <div className="hullKpiCard">
-          <span className="hullKpiLabel">승인</span>
-          <span className="hullKpiValue">
-            {kpiCounts.approved.toLocaleString()} <span className="hullKpiUnit">건</span>
-          </span>
-        </div>
-        <div className="hullKpiCard">
-          <span className="hullKpiLabel">반려</span>
-          <span className="hullKpiValue">
-            {kpiCounts.rejected.toLocaleString()} <span className="hullKpiUnit">건</span>
-          </span>
-        </div>
-      </div>
+      <KpiGrid kpis={kpis} />
 
-      {/* 상태 탭 (건수 포함) */}
-      <div className="toggleGroup" role="group" aria-label="상태 필터">
-        {FILTER_OPTIONS.map((opt) => {
-          const count = kpiCounts[FILTER_COUNT_KEY[opt.key]];
-          const isActive = statusFilter === opt.key;
-
-          return (
-            <button
-              key={opt.key}
-              type="button"
-              className={`toggleButton${isActive ? " isActive" : ""}`}
-              aria-pressed={isActive}
-              aria-label={`${opt.label} ${count}건`}
-              onClick={() => handleSelectFilter(opt.key)}
-            >
-              {opt.label}
-              <b className={`toggleCount${opt.key === "PENDING" && count > 0 ? " warn" : ""}`}>
-                {count.toLocaleString()}
-              </b>
-            </button>
-          );
-        })}
-      </div>
+      
 
       {/* 신고 목록 */}
       <Panel
         title={`신고 목록 · ${reports.length}건`}
-        action={
+        toolbar={
+          <div className="panelToolbarRow">
+          {/* 상태 탭 (건수 포함) */}
+          <div className="toggleGroup" role="group" aria-label="상태 필터">
+            {FILTER_OPTIONS.map((opt) => {
+              const count = kpiCounts[FILTER_COUNT_KEY[opt.key]];
+              const isActive = statusFilter === opt.key;
+
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  className={`toggleButton${isActive ? " isActive" : ""}`}
+                  aria-pressed={isActive}
+                  aria-label={`${opt.label} ${count}건`}
+                  onClick={() => handleSelectFilter(opt.key)}
+                >
+                  {opt.label}
+                  <b className={`toggleCount${opt.key === "PENDING" && count > 0 ? " warn" : ""}`}>
+                    {count.toLocaleString()}
+                  </b>
+                </button>
+              );
+            })}
+          </div>
           <button type="button" className="ghostButton" onClick={handleClickCreate}>
             + 신고 등록
           </button>
-        }
-      >
+      </div>
+      
+        }>
         <div className="relative min-h-[260px]">
           {isLoading ? (
             <div className="seedLoading">
