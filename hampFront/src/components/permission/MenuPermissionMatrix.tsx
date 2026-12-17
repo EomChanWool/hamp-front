@@ -5,7 +5,7 @@ import { MENU_PERM_ACTIONS, flattenMenuTree } from "@/hooks/usePermission";
 import type { BulkState, MenuPerm, MenuPermKey } from "@/hooks/usePermission";
 
 /* ================================
-    대메뉴 × 3액션 권한 목록 (조회 / 수정 / 등록 공용)
+    대메뉴 × 3액션 권한 목록 (권한관리 조회·수정·등록 / 사용자 상세 공용)
     - 대메뉴를 업무 그룹(공통 관리 / 씨드·식품 / 섬유)으로 묶어 표시
     - 권한 이름은 머리글에 한 번만 표시하고, 칸에는 체크만 표시
     - view : 부여 여부만 표시
@@ -32,7 +32,7 @@ const getGroupKey = (menu: MenuResponse): string => {
 };
 
 /** 대메뉴를 업무 그룹별로 분류 (그룹 안에서는 prefixes 순 → 원래 메뉴 순, 빈 그룹은 제외) */
-const groupTopMenus = (menus: MenuResponse[]): MenuGroup[] =>
+export const groupTopMenus = (menus: MenuResponse[]): MenuGroup[] =>
     MENU_GROUPS.map(({ key, label, prefixes }) => {
         const rank = (m: MenuResponse) => prefixes.findIndex((p) => m.menuNm.trim().startsWith(p));
         return {
@@ -42,8 +42,9 @@ const groupTopMenus = (menus: MenuResponse[]): MenuGroup[] =>
         };
     }).filter((g) => g.menus.length > 0);
 
-/** 그룹의 조회 권한 상태 문구 */
-const toReadText = (granted: number, total: number): string => {
+/** 그룹의 조회 권한 상태 문구 (전체 개수를 모르면 허용된 개수만 표시) */
+export const toReadText = (granted: number, total?: number): string => {
+    if (total === undefined) return `${granted}개 조회 가능`;
     if (granted === 0) return "조회 권한 없음";
     if (granted === total) return "전체 조회 가능";
     return `${total}개 중 ${granted}개 조회 가능`;
@@ -123,16 +124,19 @@ type MenuPermissionMatrixProps = {
     mode: "view" | "edit";
     /** 화면에 표시할 대메뉴 (검색·필터 적용 후) */
     menus: MenuResponse[];
-    /** 필터 적용 전 전체 대메뉴. 그룹별 "n개 중 m개" 집계 기준 */
-    allMenus: MenuResponse[];
+    /** 필터 적용 전 전체 대메뉴. 그룹별 "n개 중 m개" 집계 기준 (모르면 생략) */
+    allMenus?: MenuResponse[];
     getPerm: (menuId: number) => MenuPerm;
-    getBulkState: (menuIds: number[], keys: readonly MenuPermKey[]) => BulkState;
+    /** 일괄 선택 상태 (조회 모드에서는 생략) */
+    getBulkState?: (menuIds: number[], keys: readonly MenuPermKey[]) => BulkState;
     onChange?: (menuIds: number[], keys: readonly MenuPermKey[], value: boolean) => void;
     /** 마지막 저장 상태 대비 변경 여부 (등록 화면에서는 생략) */
     isCellDirty?: (menuId: number, key: MenuPermKey) => boolean;
     query?: string;
     disabled?: boolean;
     emptyText: ReactNode;
+    /** 포함 화면이 없을 때 문구 */
+    emptyPagesText?: string;
 };
 
 export function MenuPermissionMatrix({
@@ -140,12 +144,13 @@ export function MenuPermissionMatrix({
     menus,
     allMenus,
     getPerm,
-    getBulkState,
+    getBulkState = () => "unchecked",
     onChange,
     isCellDirty,
     query = "",
     disabled,
     emptyText,
+    emptyPagesText = "하위 화면 없음",
 }: MenuPermissionMatrixProps) {
     if (menus.length === 0) return <div className="permEmptyResult">{emptyText}</div>;
 
@@ -199,7 +204,7 @@ export function MenuPermissionMatrix({
 
                 {groupTopMenus(menus).map((group) => {
                     const groupIds = group.menus.map((m) => m.menuId);
-                    const groupAll = allMenus.filter((m) => getGroupKey(m) === group.key);
+                    const groupAll = (allMenus ?? menus).filter((m) => getGroupKey(m) === group.key);
                     const grantedCount = groupAll.filter((m) => getPerm(m.menuId).read).length;
 
                     return (
@@ -207,7 +212,7 @@ export function MenuPermissionMatrix({
                             <div className="permGroupSide">
                                 <div>
                                     <p className="permGroupName">{group.label}</p>
-                                    <p className="permGroupCount">{toReadText(grantedCount, groupAll.length)}</p>
+                                    <p className="permGroupCount">{toReadText(grantedCount, allMenus && groupAll.length)}</p>
                                 </div>
                                 {isEdit && (
                                     <BulkCheck
@@ -246,7 +251,7 @@ export function MenuPermissionMatrix({
                                             )}
                                             <span className="permRowPages">
                                                 {pages.length === 0
-                                                    ? "하위 화면 없음"
+                                                    ? emptyPagesText
                                                     : pages.map((page, i) => (
                                                           <span key={page.menuId}>
                                                               {i > 0 && " "}
