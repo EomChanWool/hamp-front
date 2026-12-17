@@ -63,7 +63,7 @@ export function SystemUserPermissionsCreatePage() {
         setForm((prev) => ({ ...prev, [key]: value }));
     };
 
-    // 조회 권한이 있는 대메뉴 = 접근 가능한 메뉴
+    // 조회 권한이 있는 대메뉴
     const pickedMenus = menus.filter((m) => getPerm(m.menuId).read);
     const writeCount = pickedMenus.filter((m) => getPerm(m.menuId).write).length;
     const approveCount = pickedMenus.filter((m) => getPerm(m.menuId).approve).length;
@@ -118,10 +118,10 @@ export function SystemUserPermissionsCreatePage() {
     const visibleMenus = useMemo(() => searchTopMenus(menus, query), [menus, query]);
 
     const summaryRows: { label: string; value: string }[] = [
-        { label: "그룹ID", value: form.authId.trim() },
+        { label: "그룹 ID", value: form.authId.trim() },
         { label: "그룹명", value: form.authNm.trim() },
         { label: "설명", value: form.authDesc.trim() },
-        { label: "접근 메뉴", value: pickedMenus.length > 0 ? `${pickedMenus.length} / ${menus.length}개` : "" },
+        { label: "조회", value: `${pickedMenus.length}개` },
         { label: "등록·수정·삭제", value: `${writeCount}개` },
         { label: "승인", value: `${approveCount}개` },
     ];
@@ -205,8 +205,8 @@ export function SystemUserPermissionsCreatePage() {
 
                         {/* 2. 메뉴 권한 설정 */}
                         <section className="formCard" aria-labelledby="auth-sec-perm">
-                            <div className="formCardHead">
-                                <div>
+                            <div className="formCardHead permCardHead">
+                                <div className="permCardHeadText">
                                     <h2 className="formCardTitle" id="auth-sec-perm">
                                         메뉴 권한 설정 <span className="required" aria-hidden="true">*</span>
                                     </h2>
@@ -214,19 +214,10 @@ export function SystemUserPermissionsCreatePage() {
                                         대메뉴별로 권한을 선택하면 포함된 모든 화면에 똑같이 적용됩니다. 조회를 해제하면 나머지 권한도 함께 해제됩니다.
                                     </p>
                                 </div>
-                            </div>
-
-                            <div className="permToolbar permToolbarFlush">
-                                <span className="permSummaryBadge">
-                                    조회 <b>{pickedMenus.length}</b> / {menus.length}
-                                    <span className="dim">
-                                        · 등록·수정·삭제 {writeCount} · 승인 {approveCount}
-                                    </span>
-                                </span>
-                                <span className="permToolbarSpacer" />
                                 <div className="permSearchBox">
                                     <MagnifyingGlassIcon />
                                     <input
+                                        type="text"
                                         value={query}
                                         onChange={(e) => setQuery(e.target.value)}
                                         placeholder="메뉴·화면 검색"
@@ -245,6 +236,7 @@ export function SystemUserPermissionsCreatePage() {
                                 <MenuPermissionMatrix
                                     mode="edit"
                                     menus={visibleMenus}
+                                    allMenus={menus}
                                     getPerm={getPerm}
                                     getBulkState={getBulkState}
                                     onChange={setPerms}
@@ -269,7 +261,7 @@ export function SystemUserPermissionsCreatePage() {
                                 ))}
                             </dl>
 
-                            <p className="permAsideSub">접근 가능 메뉴</p>
+                            <p className="permAsideSub">조회 가능 메뉴</p>
                             {pickedMenus.length > 0 ? (
                                 <div className="permAsideChips">
                                     {pickedMenus.map((m) => (
@@ -279,7 +271,7 @@ export function SystemUserPermissionsCreatePage() {
                                     ))}
                                 </div>
                             ) : (
-                                <p className="permAsideEmpty">선택된 메뉴가 없습니다.</p>
+                                <p className="permAsideEmpty">조회 권한을 선택한 메뉴가 없습니다.</p>
                             )}
                         </section>
 

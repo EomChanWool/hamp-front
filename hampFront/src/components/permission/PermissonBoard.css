@@ -3,6 +3,7 @@
    - .permissionBoard : 권한 목록 화면 루트
    - .permScope       : 등록 화면 루트 (변수/버튼 스타일만 사용)
    - 색상은 --perm-* 변수로만 사용 (다크모드는 변수만 교체)
+   - 글자 크기는 16(그룹명 제목) / 15(탭·업무 그룹) / 14(본문·메뉴명) / 13(보조·버튼 칸) / 12(배지)만 사용
 ================================ */
 
 .permissionBoard,
@@ -29,6 +30,14 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* 버튼·입력칸은 기본값이 브라우저 글꼴이라 본문과 달라 보인다 → 본문 글꼴로 통일 */
+:where(.permissionBoard, .permScope) :where(button, input, textarea) {
+  font-family: inherit;
+  letter-spacing: inherit;
 }
 
 /* ── 토스트 (화면 우하단 고정) ── */
@@ -84,6 +93,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  border-bottom: 1px solid var(--border); /* 등록 버튼 아래까지 선이 이어지도록 줄 전체에 */
 }
 
 .permissionTabsBox {
@@ -92,9 +102,9 @@
   gap: 4px;
   flex: 1 1 auto; /* 오른쪽 등록 버튼 자리를 남기고 나머지 폭을 차지 */
   min-width: 0;
-  width: 100%;
+  margin-bottom: -1px; /* active 언더라인이 줄 하단선을 덮도록 */
   overflow-x: auto;
-  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
 }
 
 .permissionTabsBox::-webkit-scrollbar {
@@ -166,7 +176,6 @@
   gap: 8px;
   flex-shrink: 0;
   padding: 12px 16px;
-  margin-bottom: -1px; /* 컨테이너 하단선과 겹쳐 active 언더라인이 덮도록 */
   font-size: 15px;
   font-weight: 500;
   line-height: 1.4;
@@ -226,12 +235,12 @@
 
 .permGroupHead {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px 24px;
   margin-top: 16px;
-  padding: 16px 18px;
+  padding: 14px 16px;
   background: var(--bg-subtle);
   border-radius: 10px;
 }
@@ -243,39 +252,64 @@
 
 .permGroupHeadTitle {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 2px 8px;
   margin: 0;
   font-size: 16px;
   font-weight: 700;
+  line-height: 1.5;
   color: var(--text-heading);
 }
 
 .permGroupHeadId {
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
 }
 
 .permGroupHeadDesc {
-  margin: 6px 0 0;
+  max-width: 80ch;
+  margin: 2px 0 0;
   font-size: 14px;
-  line-height: 1.6;
-  color: var(--text-muted);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-body);
+  white-space: pre-line; /* 설명에 넣은 줄바꿈 유지 */
   word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.permGroupHeadDesc.isEmpty {
+  color: var(--text-muted);
+}
+
+.permGroupDescField {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.permGroupDescField label {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 38px; /* 입력칸 첫 줄과 높이를 맞춤 */
+  color: var(--text-heading);
 }
 
 .permGroupDescInput {
-  width: 100%;
-  min-height: 60px;
-  margin-top: 8px;
-  padding: 10px 12px;
+  flex: 1;
+  min-width: 0;
+  max-width: 720px;
+  min-height: 38px;
+  max-height: 160px;
+  padding: 8px 12px;
   box-sizing: border-box;
-  font-family: inherit;
+  field-sizing: content; /* 입력한 줄 수만큼 높이가 늘어남 (미지원 브라우저는 손잡이로 조절) */
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 20px;
   color: var(--text-body);
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -302,37 +336,30 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin: 20px 0 16px;
+  margin: 16px 0 12px;
 }
 
-.permToolbarFlush {
-  margin-top: 0;
+/* 등록 화면 '메뉴 권한 설정' 제목 줄: 왼쪽 제목·설명 / 오른쪽 검색 */
+.permScope .permCardHead {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.permCardHeadText {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.permCardHead .permSearchBox {
+  flex-shrink: 0;
 }
 
 .permToolbarSpacer {
   flex: 1;
-}
-
-.permSummaryBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-body);
-  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
-  border-radius: 999px;
-}
-
-.permSummaryBadge b {
-  color: var(--perm-accent);
-}
-
-.permSummaryBadge .dim {
-  font-weight: 500;
-  color: var(--text-muted);
 }
 
 .permDirtyBadge {
@@ -400,7 +427,7 @@
   height: 28px;
   padding: 0 10px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-muted);
   background: transparent;
@@ -413,6 +440,15 @@
   color: var(--text-heading);
   background: var(--bg-card);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.permCount {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.permSegmented button.on .permCount {
+  color: var(--perm-accent);
 }
 
 /* ── 대메뉴 아코디언 그리드 ── */
@@ -503,7 +539,7 @@
 .permPartialMark {
   flex-shrink: 0;
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   border-radius: 4px;
 }
@@ -690,161 +726,269 @@
   }
 }
 
-/* ── 대메뉴 × 3액션 권한 표 ── */
+/* ── 업무 그룹별 대메뉴 × 3액션 권한 목록 ── */
 
 .permMatrix {
-  container: perm-matrix / inline-size; /* 화면이 아니라 표가 놓인 폭 기준으로 반응 */
-  overflow-x: auto;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  container: perm-matrix / inline-size; /* 화면이 아니라 목록이 놓인 폭 기준으로 반응 */
+}
+
+.permMatrixBody {
+  --perm-side-col: 148px;
+  --perm-name-col: 152px;
+  --perm-seg-cols: 80px 120px 80px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 머리글 (아래 그룹·메뉴·권한 열과 폭을 맞춤) */
+.permHead {
+  display: grid;
+  grid-template-columns: var(--perm-side-col) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 42px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text-body);
+  background: color-mix(in srgb, var(--text-muted) 14%, var(--bg-card));
   border-radius: 10px;
 }
 
-.permMatrixTable {
-  --perm-action-col: 132px;
-
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 14px;
-  color: var(--text-body);
+.permHeadSide {
+  padding-left: 14px;
 }
 
-.permMatrixTable th,
-.permMatrixTable td {
-  height: 52px;
-  padding: 0;
-  text-align: left;
-  vertical-align: middle;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--border);
-}
-
-.permMatrixTable tbody tr:last-child > * {
-  border-bottom: none;
-}
-
-.permMatrixTable thead th {
-  height: 44px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: var(--bg-subtle);
-}
-
-.permMatrixTable tbody tr {
-  transition: background 0.12s;
-}
-
-.permMatrixTable tbody tr:hover {
-  background: var(--bg-subtle);
-}
-
-/* 대메뉴명 + 포함 화면 */
-.permMatrixMenuCell {
-  display: flex;
+.permHeadMain {
+  display: grid;
+  grid-template-columns: var(--perm-name-col) minmax(0, 1fr) auto;
   align-items: center;
+  gap: 4px 16px;
+  padding: 0 16px;
+}
+
+.permHeadAction {
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 그룹: 왼쪽 그룹명 / 오른쪽 메뉴 목록 */
+.permGroup {
+  display: grid;
+  grid-template-columns: var(--perm-side-col) minmax(0, 1fr);
   gap: 16px;
-  padding: 10px 18px;
-  white-space: normal; /* 전역 th/td의 nowrap이 상속되면 포함 화면이 체크박스 위로 넘친다 */
 }
 
-.permMatrixMenuCell > :first-child {
-  flex: 0 0 140px;
+.permGroupSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0 0 14px;
 }
 
-.permMatrixMenuName {
+.permGroupName {
+  margin: 0;
+  font-size: 15px;
   font-weight: 700;
+  line-height: 24px; /* 첫 메뉴 행과 같은 높이 */
+  color: var(--text-heading);
+}
+
+.permGroupCount {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* 메뉴 목록 */
+.permRows {
+  align-self: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+  background: var(--bg-subtle);
+  border-radius: 10px;
+}
+
+.permRow {
+  display: grid;
+  grid-template-columns: var(--perm-name-col) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 44px;
+  padding: 5px 0;
+  box-sizing: border-box;
+}
+
+.permRow + .permRow {
+  border-top: 1px solid var(--border);
+}
+
+.permRowName {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
   color: var(--text-heading);
   word-break: keep-all;
 }
 
-.permMatrixPages {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.6;
-  color: var(--text-muted);
-}
-
-.permMatrixPage {
-  white-space: nowrap;
-}
-
-.permMatrixTable tr.isOff .permMatrixMenuName {
+.permRow.isOff .permRowName {
   font-weight: 500;
   color: var(--text-muted);
 }
 
-/* 권한 열 */
-.permMatrixTable .permMatrixActionCol {
-  position: relative;
-  width: var(--perm-action-col);
-  text-align: center;
-  word-break: keep-all;
+.permRowPages {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-body);
 }
 
-/* 칸 전체가 클릭 영역 */
-.permMatrixCheck {
-  display: inline-flex;
+.permRow.isOff .permRowPages {
+  color: var(--text-muted);
+}
+
+.permRowPage {
+  white-space: nowrap;
+}
+
+/* 권한 3칸 (조회 / 등록·수정·삭제 / 승인) */
+.permSegs {
+  display: grid;
+  grid-template-columns: var(--perm-seg-cols);
+}
+
+.permSeg {
+  position: relative;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  width: 100%;
-  height: 100%;
-  min-height: 44px;
-  padding: 0 6px;
+  height: 32px;
+  padding: 0;
   box-sizing: border-box;
-  font: inherit;
-  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-muted);
   background: transparent;
   border: none;
-  cursor: pointer;
+  border-radius: 6px;
 }
 
-.permMatrixCheck:hover:not(:disabled) {
+.permSeg.on {
+  font-weight: 600;
+  color: var(--perm-accent);
+}
+
+/* 조회 모드: 부여된 칸은 체크, 없는 칸은 흐린 선 */
+.permSegIcon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.permSeg:not(.on) .permSegIcon {
+  color: var(--perm-line-strong);
+}
+
+/* 권한 이름: 머리글이 있을 때는 스크린리더에만, 휴대폰 폭에서는 칸 안에 표시 */
+.permSegLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* 수정 모드: 체크박스는 작게, 누르는 영역은 칸 전체 */
+button.permSeg {
+  cursor: pointer;
+  transition: background 0.15s var(--ease);
+}
+
+button.permSeg:hover:not(:disabled) {
   background: var(--perm-accent-soft);
 }
 
-.permMatrixCheck:hover:not(:disabled) .permCkBox {
+button.permSeg:hover:not(:disabled) .permCkBox {
   border-color: var(--perm-accent);
 }
 
-.permMatrixCheck:disabled {
+/* 저장 전 변경된 칸 */
+button.permSeg.isDirty {
+  background: var(--perm-warn-soft);
+}
+
+/* 일괄 선택 체크박스 (전체 / 액션별 / 그룹별 / 메뉴별) */
+.permCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--text-heading);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* 일부만 선택된 상태는 전체 선택과 헷갈리지 않게 옅게 */
+.permCheck .permCkBox.mixed {
+  background: var(--bg-card);
+  border-color: var(--perm-accent);
+}
+
+.permCheck .permCkBox.mixed svg {
+  color: var(--perm-accent);
+}
+
+.permCheck:hover:not(:disabled) .permCkBox {
+  border-color: var(--perm-accent);
+  box-shadow: 0 0 0 3px var(--perm-accent-soft);
+}
+
+.permCheck.permRowName {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.permRow.isOff .permCheck.permRowName {
+  font-weight: 500;
+}
+
+.permCheckAction {
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.permCheckGroup {
+  white-space: nowrap;
+}
+
+button.permSeg:disabled,
+.permCheck:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
 
-.permMatrixCheck:focus-visible {
+button.permSeg:focus-visible,
+.permCheck:focus-visible {
+  z-index: 1;
   outline: 2px solid var(--perm-accent);
-  outline-offset: -2px;
-}
-
-/* 저장 전 변경된 칸 */
-.permMatrixTable td.isDirty {
-  background: var(--perm-warn-soft);
-}
-
-/* 조회 모드 상태 표시 */
-.permMatrixStatus {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  color: var(--perm-line-strong);
-  border-radius: 999px;
-}
-
-.permMatrixStatus svg {
-  width: 14px;
-  height: 14px;
-}
-
-.permMatrixStatus.on {
-  color: var(--perm-accent);
-  background: var(--perm-accent-soft);
+  outline-offset: 2px;
 }
 
 .permMatrixSkeleton {
@@ -864,12 +1008,16 @@
 
 /* ── 등록 화면 요약 칩 ── */
 
+/* 요약 항목명 칸: '등록·수정·삭제'가 한 줄에 들어가는 폭 */
+.permScope .formSummaryRow {
+  grid-template-columns: 92px minmax(0, 1fr);
+}
+
 .permAsideSub {
-  margin: 20px 0 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--text-muted);
+  margin: 8px 0 -4px; /* 나머지 간격은 formAsideSection의 gap */
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading);
 }
 
 .permAsideChips {
@@ -889,7 +1037,7 @@
 
 .permAsideEmpty {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -965,36 +1113,141 @@
 
 /* ── 반응형 ── */
 
-@container perm-matrix (max-width: 900px) {
-  .permMatrixTable {
-    --perm-action-col: 116px;
+/* 등록 화면처럼 폭이 좁으면 그룹명을 목록 위로 */
+@container perm-matrix (max-width: 1080px) {
+  .permGroup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 
-  .permMatrixMenuCell {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+  .permGroup + .permGroup {
+    margin-top: 8px;
   }
 
-  .permMatrixMenuCell > :first-child {
-    flex: none;
+  .permGroupSide {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
+    padding: 0 2px;
   }
 
-  .permMatrixPagesHead {
+  .permGroupSide > div {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+
+  .permGroupCount {
+    margin: 0;
+  }
+
+  .permHead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .permHeadSide {
     display: none;
   }
 }
 
-@container perm-matrix (max-width: 640px) {
-  .permMatrixTable {
-    --perm-action-col: 92px;
-    min-width: 464px;
+/* 포함 화면을 메뉴명 아래로 */
+@container perm-matrix (max-width: 760px) {
+  .permHeadMain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .permHeadPages {
+    display: none;
+  }
+
+  .permRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px 0;
+  }
+
+  .permRowName {
+    grid-area: 1 / 1;
+  }
+
+  .permRowPages {
+    grid-area: 2 / 1;
+  }
+
+  .permRow .permSegs {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+
+/* 휴대폰: 권한 칸을 한 줄 전체 폭으로, 머리글 대신 칸 안에 이름 표시 */
+@container perm-matrix (max-width: 520px) {
+  .permMatrixBody {
+    --perm-seg-cols: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+
+  .permRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .permRow .permSegs {
+    grid-area: 3 / 1;
+    margin-top: 4px;
+  }
+
+  .permSeg {
+    height: 44px;
+  }
+
+  .permCheck {
+    min-height: 44px;
+  }
+
+  .isView .permHead {
+    display: none;
+  }
+
+  .permHeadMain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .permSegLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .permSegs {
+    gap: 4px;
+  }
+
+  .permSeg.on {
+    background: var(--perm-accent-soft);
+  }
+
+  .permSegIcon,
+  .permSeg .permCkBox {
+    display: none;
+  }
+
+  button.permSeg {
+    border: 1px solid var(--perm-line-strong);
+  }
+
+  button.permSeg.on {
+    border-color: var(--perm-accent);
   }
 }
 
 @container content (max-width: 640px) {
+  .permToolbarSpacer {
+    display: none;
+  }
+
   .permSearchBox {
-    flex: 1;
+    flex: 1 1 200px;
   }
 
   .permSearchBox input {
@@ -1029,7 +1282,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .permissionTab,
-  .permMatrixTable tbody tr,
+  .permSeg,
   .permMenuItem,
   .permMenuBody,
   .permChev,
