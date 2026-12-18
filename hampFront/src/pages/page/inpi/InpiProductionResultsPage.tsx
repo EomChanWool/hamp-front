@@ -438,7 +438,7 @@ export function InpiProductionResultsPage() {
         header: '제품 LOT · 작업일',
         cell: ({ row }) => (
           <>
-            <span className="inpiPerfCode">{row.original.productLotCode}</span>
+            <span className="inpiPerfCode">{row.original.productLotCode}</span> · 
             <span className="inpiPerfSub">{row.original.workDate}</span>
           </>
         ),

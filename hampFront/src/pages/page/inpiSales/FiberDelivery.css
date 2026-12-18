@@ -761,9 +761,9 @@
 }
 
 /* 납품 목록 — 상태 필터 / 행 처리 버튼 / 반려 사유 */
-.fdPanelHead--top {
+/*.fdPanelHead--top {
   margin: -8px 0 0;
-}
+}*/
 
 .fdStatusTabs {
   display: flex;

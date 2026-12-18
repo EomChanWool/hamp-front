@@ -641,9 +641,6 @@ export function InpiDeliveryManagePage() {
                         toolbar={<SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />}
                     >
                         <div className="fdPanelHead fdPanelHead--top">
-                            <span className="fdPanelDesc">
-                                총 {totalElements.toLocaleString('ko-KR')}건 · 납품일 최근 순
-                            </span>
                             <div className="toggleGroup" role="group" aria-label="상태 필터">
                                 {STATUS_TABS.map((t) => (
                                     <button
@@ -658,6 +655,10 @@ export function InpiDeliveryManagePage() {
                                     </button>
                                 ))}
                             </div>
+                            <span className="fdPanelDesc">
+                                총 {totalElements.toLocaleString('ko-KR')}건 · 납품일 최근 순
+                            </span>
+                            
                         </div>
 
                         {/* 로딩 중에도 표를 유지하고 위에 스피너만 덮어 높이가 접히지 않게 */}

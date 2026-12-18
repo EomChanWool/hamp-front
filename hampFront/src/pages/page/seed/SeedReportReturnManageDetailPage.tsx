@@ -283,7 +283,7 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
           <div className="seedEmptyState">신고 정보를 찾을 수 없습니다.</div>
         </Panel>
       ) : (
-        <>
+        <div className="hullSummaryCardGrid">
           <div className="hullSummaryCard">
             <div className="hullSummaryHead">
               <h2 className="hullSummaryTitle">껍질 신고 #{report.reportId}</h2>
@@ -424,14 +424,20 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
             )}
           </div>
 
-          <Panel title="포함된 배치">
-            <CusTable
-              data={report.lines ?? []}
-              columns={lineColumns}
-              noDataMessage="포함된 배치 정보가 없습니다."
-            />
-          </Panel>
-        </>
+          <div className="hullSummaryCard">
+            <div className="hullSummaryHead">
+              <h2 className="hullSummaryTitle">포함된 배치</h2>
+            </div>
+             
+                <CusTable
+                  data={report.lines ?? []}
+                  columns={lineColumns}
+                  noDataMessage="포함된 배치 정보가 없습니다."
+                />
+            
+          </div>
+         
+        </div>
       )}
     </section>
   );

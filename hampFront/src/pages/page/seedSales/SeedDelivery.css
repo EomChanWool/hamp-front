@@ -48,9 +48,9 @@
   flex-wrap: wrap;
 }
 
-.sdPanelHead--top {
+/*.sdPanelHead--top {
   margin: -8px 0 0;
-}
+}*/
 
 .sdPanelDesc {
   font-size: 13px;

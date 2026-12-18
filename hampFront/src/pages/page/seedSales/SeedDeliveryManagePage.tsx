@@ -434,9 +434,6 @@ export function SeedDeliveryManagePage() {
                     toolbar={<SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} />}
                 >
                     <div className="sdPanelHead sdPanelHead--top">
-                        <span className="sdPanelDesc">
-                            총 {totalElements.toLocaleString('ko-KR')}건 · 수주 1건당 완료(취소 아닌) 납품은 최대 1건입니다.
-                        </span>
                         <div className="toggleGroup" role="group" aria-label="상태 필터">
                             {STATUS_TABS.map((t) => (
                                 <button
@@ -451,6 +448,9 @@ export function SeedDeliveryManagePage() {
                                 </button>
                             ))}
                         </div>
+                        <span className="sdPanelDesc">
+                            총 {totalElements.toLocaleString('ko-KR')}건 · 수주 1건당 완료(취소 아닌) 납품은 최대 1건입니다.
+                        </span>
                     </div>
 
                     {/* 로딩 중에도 표를 유지하고 위에 스피너만 덮어 높이가 접히지 않게 */}

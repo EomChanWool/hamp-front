@@ -1204,9 +1204,12 @@ export function InpiDefectManagePage() {
                 ))}
               </div>
         </div>
-        <p className="fdef-notice" role="status">
-          {notice}
-        </p>
+       {notice ? (
+          <p className="fdef-notice" role="status">
+            {notice}
+          </p>
+        ) : null}
+        
 
         {list.error && <p className="fwo-fieldError">{list.error}</p>}
         {list.truncated && !list.loading && (

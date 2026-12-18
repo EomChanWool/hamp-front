@@ -594,7 +594,6 @@ export function SeedOrderStatusPage() {
             {/* 그룹별 생산 진행률 (목업 형식: 이름 | 진행바 | 생산/예정 (%) 한 줄, 100% 완료 그룹도 표시) */}
             <Panel title="그룹별 생산 진행률">
                 <div className="sos-panelHead">
-                    <span className="sos-panelDesc">기준별로 라인을 합산한 생산 진행률입니다. (생산량 / 예정 산출량)</span>
                     <div className="toggleGroup" role="tablist" aria-label="그룹 집계 기준">
                         {GROUP_TABS.map((t) => (
                             <button
@@ -609,6 +608,7 @@ export function SeedOrderStatusPage() {
                             </button>
                         ))}
                     </div>
+                    <span className="sos-panelDesc">기준별로 라인을 합산한 생산 진행률입니다. (생산량 / 예정 산출량)</span>
                 </div>
 
                 {isGroupLoading ? (
