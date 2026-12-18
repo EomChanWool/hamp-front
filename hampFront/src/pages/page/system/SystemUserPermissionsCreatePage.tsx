@@ -8,6 +8,7 @@ import { AuthGroupApi } from "@/api/auth/Auth";
 import type { AuthGroupCreateRequest } from "@/api/auth/Auth";
 import { useMenuPermission, buildMenuPermState } from "@/hooks/usePermission";
 import { MenuPermissionMatrix, searchTopMenus } from "@/components/permission/MenuPermissionMatrix";
+import { removeHiddenMenus } from "@/utils/hiddenMenu";
 import "@/pages/layout/Layout.css";
 import "@components/permission/PermissonBoard.css";
 
@@ -42,7 +43,8 @@ export function SystemUserPermissionsCreatePage() {
             try {
                 const response = await MenuApi.getList();
                 if (!isMounted) return;
-                const menuData = response.data ?? [];
+                // 라우터에서 숨긴 화면(hidden)은 권한 화면에서도 제외
+                const menuData = removeHiddenMenus(response.data ?? []);
                 setMenus(menuData);
                 initializePerms(buildMenuPermState(menuData));
             } catch (error) {
