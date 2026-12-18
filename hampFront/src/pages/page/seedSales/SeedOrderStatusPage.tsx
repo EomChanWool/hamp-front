@@ -17,7 +17,6 @@ import { Badge } from "@/components/common/Badge";
 import type { StatusTone } from "@/types";
 import { useTableSorting } from "@/hooks/useTableSorting";
 import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from "@/api/sales/BusinessPartner";
-import { ItemApi, type ItemOptionResponse } from "@/api/master/Item";
 import {
     SalesOrderApi,
     type SalesOrderStage,
@@ -34,11 +33,11 @@ import { SalesOrderDetailModal } from "@/components/modal/SalesOrderDetailModal"
 
 const PAGE_SIZE = 10;
 
-type GroupTab = "item" | "bp" | "order";
+// API 는 "item" 도 지원하지만, 화면에서는 품목별 탭을 노출하지 않음
+type GroupTab = "bp" | "order";
 type StageKey = "" | SalesOrderStage;
 
 const GROUP_TABS: { key: GroupTab; label: string }[] = [
-    { key: "item", label: "품목별" },
     { key: "bp", label: "거래처별" },
     { key: "order", label: "수주번호별" },
 ];
@@ -190,13 +189,12 @@ export function SeedOrderStatusPage() {
 
     // 옵션
     const [businessPartnerOptions, setBusinessPartnerOptions] = useState<BusinessPartnerOptionResponse[]>([]);
-    const [itemOptions, setItemOptions] = useState<ItemOptionResponse[]>([]);
 
     // 그룹별 생산 진행률
     const [groupData, setGroupData] = useState<SalesOrderStatusGroupResponse[]>([]);
     const [isGroupLoading, setIsGroupLoading] = useState(false);
     const [isGroupError, setIsGroupError] = useState(false);
-    const [groupTab, setGroupTab] = useState<GroupTab>("item");
+    const [groupTab, setGroupTab] = useState<GroupTab>("bp");
 
     // 행 클릭 상세 모달
     const [selectedOrder, setSelectedOrder] = useState<SalesOrderOverviewLineResponse | null>(null);
@@ -230,23 +228,17 @@ export function SeedOrderStatusPage() {
     const currentPage = Number(searchParams.get("page") || "0");
     const queryOrderCode = searchParams.get("orderCode") || "";
     const queryBpCode = searchParams.get("bpCode") || "";
-    const queryItemCode = searchParams.get("itemCode") || "";
     const queryStage = (searchParams.get("stage") || "") as StageKey;
 
     // 검색 입력용 Ref
     const orderCodeRef = useRef<HTMLInputElement>(null);
     const bpCodeRef = useRef<HTMLSelectElement>(null);
-    const itemCodeRef = useRef<HTMLSelectElement>(null);
 
-    // 거래처 / 품목 옵션 API 호출
+    // 거래처 옵션 API 호출
     const fetchOptions = useCallback(async () => {
         try {
-            const [bpRes, itemRes] = await Promise.all([
-                BusinessPartnerApi.getOptions(BP_DIVISION.FOOD),
-                ItemApi.getOptions({ productType: 0, category: [2] }),
-            ]);
+            const bpRes = await BusinessPartnerApi.getOptions(BP_DIVISION.FOOD);
             setBusinessPartnerOptions(bpRes.data ?? []);
-            setItemOptions(itemRes.data ?? []);
         } catch (error) {
             console.error("옵션 목록 조회 실패:", error);
         }
@@ -278,27 +270,13 @@ export function SeedOrderStatusPage() {
                 })),
             ],
         },
-        {
-            type: "select",
-            label: "품목",
-            ref: itemCodeRef as any,
-            value: queryItemCode,
-            options: [
-                { label: "전체", value: "" },
-                ...itemOptions.map((opt) => ({
-                    label: `${opt.itemNm} (${opt.itemCode ?? "-"})`,
-                    value: opt.itemCode,
-                })),
-            ],
-        },
-    ], [businessPartnerOptions, itemOptions]);
+    ], [businessPartnerOptions]);
 
     // URL 값 → SearchBand 입력 폼 동기화
     useEffect(() => {
         if (orderCodeRef.current) orderCodeRef.current.value = queryOrderCode;
         if (bpCodeRef.current) bpCodeRef.current.value = queryBpCode;
-        if (itemCodeRef.current) itemCodeRef.current.value = queryItemCode;
-    }, [queryOrderCode, queryBpCode, queryItemCode, businessPartnerOptions, itemOptions]);
+    }, [queryOrderCode, queryBpCode, businessPartnerOptions]);
 
     // 수주현황 오버뷰 조회 (KPI + 단계별 집계 + 수주 목록)
     // stage 는 서버에 넘기지 않고 화면에서 거른다 → 단계별 건수가 선택 단계와 무관하게 항상 전체 기준으로 유지됨
@@ -307,10 +285,9 @@ export function SeedOrderStatusPage() {
         setIsLoading(true);
 
         try {
-            const params: { orderCode?: string; bpCode?: string; itemCode?: string } = {};
+            const params: { orderCode?: string; bpCode?: string } = {};
             if (queryOrderCode) params.orderCode = queryOrderCode;
             if (queryBpCode) params.bpCode = queryBpCode;
-            if (queryItemCode) params.itemCode = queryItemCode;
 
             const res = await SalesOrderApi.getOverview(params);
             const data = res?.data;
@@ -323,7 +300,7 @@ export function SeedOrderStatusPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [isReady, queryOrderCode, queryBpCode, queryItemCode]);
+    }, [isReady, queryOrderCode, queryBpCode]);
 
     // 그룹별 생산 진행률 조회
     const fetchStatusSummary = useCallback(async (currentGroupTab: GroupTab) => {
@@ -332,12 +309,11 @@ export function SeedOrderStatusPage() {
         setIsGroupError(false);
 
         try {
-            const params: { groupBy: string; orderCode?: string; bpCode?: string; itemCode?: string } = {
+            const params: { groupBy: string; orderCode?: string; bpCode?: string } = {
                 groupBy: currentGroupTab,
             };
             if (queryOrderCode) params.orderCode = queryOrderCode;
             if (queryBpCode) params.bpCode = queryBpCode;
-            if (queryItemCode) params.itemCode = queryItemCode;
 
             const res = await SalesOrderApi.getStatusSummary(params);
             setGroupData(res?.data ?? []);
@@ -348,7 +324,7 @@ export function SeedOrderStatusPage() {
         } finally {
             setIsGroupLoading(false);
         }
-    }, [isReady, queryOrderCode, queryBpCode, queryItemCode]);
+    }, [isReady, queryOrderCode, queryBpCode]);
 
     useEffect(() => {
         fetchOverview();
@@ -375,7 +351,6 @@ export function SeedOrderStatusPage() {
 
         const orderCode = orderCodeRef.current?.value.trim() || "";
         const bpCode = bpCodeRef.current?.value.trim() || "";
-        const itemCode = itemCodeRef.current?.value.trim() || "";
 
         if (orderCode) nextParams.set("orderCode", orderCode);
         else nextParams.delete("orderCode");
@@ -383,8 +358,8 @@ export function SeedOrderStatusPage() {
         if (bpCode) nextParams.set("bpCode", bpCode);
         else nextParams.delete("bpCode");
 
-        if (itemCode) nextParams.set("itemCode", itemCode);
-        else nextParams.delete("itemCode");
+        // 이전에 쓰던 품목 조건이 URL 에 남아 있으면 정리
+        nextParams.delete("itemCode");
 
         setSearchParams(nextParams);
     };
@@ -393,7 +368,6 @@ export function SeedOrderStatusPage() {
     const handleReset = () => {
         if (orderCodeRef.current) orderCodeRef.current.value = "";
         if (bpCodeRef.current) bpCodeRef.current.value = "";
-        if (itemCodeRef.current) itemCodeRef.current.value = "";
 
         const next: Record<string, string> = { page: "0" };
         if (queryStage) next.stage = queryStage;
