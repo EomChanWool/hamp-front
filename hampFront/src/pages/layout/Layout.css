@@ -2235,7 +2235,7 @@
 /* ---------- 우측 요약 패널 ---------- */
 .formAside {
   position: sticky;
-  top: 16px;
+  top: 0px;
   display: flex;
   flex-direction: column;
   gap: 16px;

@@ -303,7 +303,7 @@
 /* ── ② 산출 입력 카드 ── */
 .foodFinishEntry {
   position: sticky;
-  top: 16px;
+  top: 0px;
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 32px);

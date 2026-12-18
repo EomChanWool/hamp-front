@@ -135,7 +135,7 @@
 /* 검색 조건(검색어 카테고리) select: 검색 input 왼쪽의 컴팩트 셀렉트 */
 .searchKeywordRow > .searchSelectField.scopeField {
   flex: 0 0 auto;
-  width: 128px;
+  width: 136px;
 }
 
 /* 라벨은 시각적으로만 숨김 (aria-labelledby로 연결되어 있음) */

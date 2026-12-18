@@ -2569,10 +2569,10 @@ textarea.tableInput {
   margin-top: 1px;
 }
 
-.toggleButton.isActive .toggleCount,
+/*.toggleButton.isActive .toggleCount,
 .toggleButton.isActive b {
-  color: #0f172a; /* #57d3a1 위 흰 글씨는 대비 부족 */
-}
+  color: #0f172a; #57d3a1 위 흰 글씨는 대비 부족 
+}*/
 
 /* ---------- Modifiers ---------- */
 

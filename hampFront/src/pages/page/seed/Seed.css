@@ -1794,6 +1794,24 @@
   color: #f3f4f6;
 }
 
+.hullSummaryCardGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.inpiSplit__pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inpiSplit__pane > .panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
 .hullSummaryCard {
   background: #ffffff;
   border: 1px solid #e3e6df;
