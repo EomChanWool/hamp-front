@@ -16,6 +16,7 @@ import type { MenuResponse } from "@/api/Menu";
 import { MenuApi } from "@/api/Menu";
 import { useMenuPermission, buildMenuPermState, flattenMenuTree } from "@/hooks/usePermission";
 import { MenuPermissionMatrix, searchTopMenus } from "@/components/permission/MenuPermissionMatrix";
+import { removeHiddenMenus } from "@/utils/hiddenMenu";
 import "./PermissonBoard.css";
 
 type PermissionBoardProps = {
@@ -87,7 +88,8 @@ export function PermissionBoard({ onRegister, registerLabel = "등록" }: Permis
                     setActiveAuthId(null);
                     setGroupDetail(null);
                 }
-                setMenus(menuRes.data ?? []);
+                // 라우터에서 숨긴 화면(hidden)은 권한 화면에서도 제외
+                setMenus(removeHiddenMenus(menuRes.data ?? []));
             } catch (error) {
                 console.error("데이터 초기화 실패:", error);
                 if (isMounted) showToast("error", "메뉴/권한 그룹 정보를 불러오지 못했습니다.");

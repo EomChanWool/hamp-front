@@ -46,7 +46,7 @@ export const groupTopMenus = (menus: MenuResponse[]): MenuGroup[] =>
 export const toReadText = (granted: number, total?: number): string => {
     if (total === undefined) return `${granted}개 조회 가능`;
     if (granted === 0) return "조회 권한 없음";
-    if (granted === total) return "전체 조회 가능";
+    if (granted === total) return "";
     return `${total}개 중 ${granted}개 조회 가능`;
 };
 
