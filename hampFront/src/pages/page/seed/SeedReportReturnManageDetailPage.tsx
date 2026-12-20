@@ -253,18 +253,12 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
   const isPending = report?.status === "PENDING";
   const isDeciding = decisionAction !== null;
   const isBusy = isSaving || isDeleting || isDeciding;
-  const hasDecisionNote =
-    report != null && !isPending && Boolean(report.decisionNote);
+  const lineCount = report?.lines?.length ?? 0;
 
   return (
     <section className="screenStack">
       <div>
-        <button
-          type="button"
-          className="hullBackLink"
-          onClick={handleGoList}
-          disabled={isBusy}
-        >
+        <button type="button" className="hullBackLink" onClick={handleGoList} disabled={isBusy}>
           <ChevronLeftIcon className="hullBackLink__icon" aria-hidden="true" />
           <span>목록으로</span>
         </button>
@@ -283,29 +277,25 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
           <div className="seedEmptyState">신고 정보를 찾을 수 없습니다.</div>
         </Panel>
       ) : (
-        <div className="hullSummaryCardGrid">
-          <div className="hullSummaryCard">
-            <div className="hullSummaryHead">
-              <h2 className="hullSummaryTitle">껍질 신고 #{report.reportId}</h2>
+        <>
+          {/* 헤더: 식별 + 핵심 수치 + 편집 액션 */}
+          <div className="hullDetailHead">
+            <div className="hullDetailHead__top">
+              <div className="hullDetailHead__title">
+                <h2 className="hullDetailHead__name">껍질 신고 #{report.reportId}</h2>
+                <Badge tone={STATUS_TONE[report.status] ?? "muted"}>
+                  {STATUS_LABEL[report.status] ?? report.status}
+                </Badge>
+              </div>
 
               {isPending && (
                 <div className="hullActionRow">
                   {isEditing ? (
                     <>
-                      <button
-                        type="button"
-                        className="hullGhostBtn"
-                        onClick={handleCancelEdit}
-                        disabled={isSaving}
-                      >
+                      <button type="button" className="hullGhostBtn" onClick={handleCancelEdit} disabled={isSaving}>
                         취소
                       </button>
-                      <button
-                        type="button"
-                        className="hullPrimaryBtn"
-                        onClick={handleSaveEdit}
-                        disabled={isSaving}
-                      >
+                      <button type="button" className="hullPrimaryBtn" onClick={handleSaveEdit} disabled={isSaving}>
                         {isSaving ? "저장 중..." : "저장"}
                       </button>
                     </>
@@ -333,111 +323,120 @@ function SeedReportReturnManageDetailContent({ reportId }: { reportId?: string }
               )}
             </div>
 
-            <div className="hullSummaryKv">
-              <div className="hullKvItem">
-                <span className="hullKvLabel">신고일자</span>
-                <span className="hullKvValue">{report.reportDate || "-"}</span>
+            <dl className="hullDetailStats">
+              <div className="hullDetailStat hullDetailStat--key">
+                <dt>수량합계</dt>
+                <dd>
+                  {(report.totalQty ?? 0).toLocaleString()}
+                  <span className="hullDetailStat__unit">kg</span>
+                </dd>
               </div>
 
-              <div className="hullKvItem">
-                <span className="hullKvLabel">상태</span>
-                <div>
-                  <Badge tone={STATUS_TONE[report.status] ?? "muted"}>
-                    {STATUS_LABEL[report.status] ?? report.status}
-                  </Badge>
-                </div>
+              <div className="hullDetailStat hullDetailStat--date">
+                <dt>신고일자</dt>
+                <dd>{report.reportDate || "-"}</dd>
               </div>
 
-              <div className="hullKvItem">
-                <span className="hullKvLabel">수량합계</span>
-                <span className="hullKvValue">
-                  {(report.totalQty ?? 0).toLocaleString()} kg
-                </span>
+              <div className="hullDetailStat hullDetailStat--count">
+                <dt>포함 배치</dt>
+                <dd>
+                  {lineCount.toLocaleString()}
+                  <span className="hullDetailStat__unit">건</span>
+                </dd>
               </div>
 
-              {!isEditing && (
-                <div className="hullKvItem">
-                  <span className="hullKvLabel">비고</span>
-                  <span className="hullKvValue">{report.note || "-"}</span>
-                </div>
+              <div className="hullDetailStat hullDetailStat--note">
+                <dt>{isEditing ? <label htmlFor="hull-edit-note">비고 (선택)</label> : "비고"}</dt>
+                <dd className="is-text">
+                  {isEditing ? (
+                    <textarea
+                      id="hull-edit-note"
+                      className="hullTextarea"
+                      rows={2}
+                      maxLength={NOTE_MAX_LENGTH}
+                      placeholder="비고를 입력하세요"
+                      value={editNote}
+                      onChange={(e) => setEditNote(e.target.value)}
+                    />
+                  ) : (
+                    report.note || "-"
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="hullDetailBody">
+            {/* 포함된 배치 */}
+            <div className="hullDetailCard">
+              <div className="hullDetailCard__head">
+                <h3 className="hullDetailCard__title">포함된 배치</h3>
+                <span className="hullDetailCard__count">{lineCount}</span>
+              </div>
+              <CusTable data={report.lines ?? []} columns={lineColumns} noDataMessage="포함된 배치 정보가 없습니다." />
+              <div className="hullDetailCard__foot">
+                <span>합계</span>
+                <strong>{(report.totalQty ?? 0).toLocaleString()} kg</strong>
+              </div>
+            </div>
+
+            {/* 처리 패널 */}
+            <aside className="hullDetailCard hullDecision">
+              {isPending ? (
+                <>
+                  <h3 className="hullDetailCard__title">승인 / 반려 처리</h3>
+                  <div className="hullDecision__field">
+                    <label htmlFor="hull-decision-note" className="hullKvLabel">
+                      사유 (선택)
+                    </label>
+                    <textarea
+                      id="hull-decision-note"
+                      className="hullTextarea"
+                      rows={4}
+                      maxLength={NOTE_MAX_LENGTH}
+                      placeholder="승인 또는 반려 사유를 입력하세요"
+                      value={decisionNoteInput}
+                      onChange={(e) => setDecisionNoteInput(e.target.value)}
+                      disabled={isEditing || isDeleting || isDeciding}
+                    />
+                  </div>
+                  <div className="hullDecision__actions">
+                    <button
+                      type="button"
+                      className="hullDangerBtn hullBtnBlock"
+                      onClick={handleClickReject}
+                      disabled={isEditing || isDeleting || isDeciding}
+                    >
+                      {decisionAction === "reject" ? "반려 중..." : "반려"}
+                    </button>
+                    <button
+                      type="button"
+                      className="hullPrimaryBtn hullBtnBlock"
+                      onClick={handleClickApprove}
+                      disabled={isEditing || isDeleting || isDeciding}
+                    >
+                      {decisionAction === "approve" ? "승인 중..." : "승인"}
+                    </button>
+                  </div>
+                  {isEditing && <p className="hullDecision__hint">비고 수정을 마친 뒤에 처리할 수 있습니다.</p>}
+                </>
+              ) : (
+                <>
+                  <h3 className="hullDetailCard__title">처리 결과</h3>
+                  <div className="hullDecision__result">
+                    <Badge tone={STATUS_TONE[report.status] ?? "muted"}>
+                      {STATUS_LABEL[report.status] ?? report.status}
+                    </Badge>
+                  </div>
+                  <div className="hullDecision__field">
+                    <span className="hullKvLabel">처리 사유</span>
+                    <p className="hullDecision__reason">{report.decisionNote || "입력된 사유가 없습니다."}</p>
+                  </div>
+                </>
               )}
-            </div>
-
-            {isEditing && (
-              <div className="hullDecisionSection">
-                <label htmlFor="hull-edit-note" className="hullKvLabel">
-                  비고 (선택)
-                </label>
-                <textarea
-                  id="hull-edit-note"
-                  className="hullTextarea"
-                  rows={2}
-                  maxLength={NOTE_MAX_LENGTH}
-                  placeholder="비고를 입력하세요"
-                  value={editNote}
-                  onChange={(e) => setEditNote(e.target.value)}
-                />
-              </div>
-            )}
-
-            {isPending && !isEditing && (
-              <div className="hullDecisionSection">
-                <label htmlFor="hull-decision-note" className="hullKvLabel">
-                  승인/반려 사유 (선택)
-                </label>
-                <textarea
-                  id="hull-decision-note"
-                  className="hullTextarea"
-                  rows={2}
-                  maxLength={NOTE_MAX_LENGTH}
-                  placeholder="사유를 입력하세요"
-                  value={decisionNoteInput}
-                  onChange={(e) => setDecisionNoteInput(e.target.value)}
-                  disabled={isDeleting || isDeciding}
-                />
-                <div className="hullActionRow">
-                  <button
-                    type="button"
-                    className="hullPrimaryBtn"
-                    onClick={handleClickApprove}
-                    disabled={isDeleting || isDeciding}
-                  >
-                    {decisionAction === "approve" ? "승인 중..." : "승인"}
-                  </button>
-                  <button
-                    type="button"
-                    className="hullDangerBtn"
-                    onClick={handleClickReject}
-                    disabled={isDeleting || isDeciding}
-                  >
-                    {decisionAction === "reject" ? "반려 중..." : "반려"}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {hasDecisionNote && (
-              <div className="hullDecisionNote">
-                <span className="hullKvLabel">처리 사유</span>
-                <span className="hullKvValue">{report.decisionNote}</span>
-              </div>
-            )}
+            </aside>
           </div>
-
-          <div className="hullSummaryCard">
-            <div className="hullSummaryHead">
-              <h2 className="hullSummaryTitle">포함된 배치</h2>
-            </div>
-             
-                <CusTable
-                  data={report.lines ?? []}
-                  columns={lineColumns}
-                  noDataMessage="포함된 배치 정보가 없습니다."
-                />
-            
-          </div>
-         
-        </div>
+        </>
       )}
     </section>
   );
