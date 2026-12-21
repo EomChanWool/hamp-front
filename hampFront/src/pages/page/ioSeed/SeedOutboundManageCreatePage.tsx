@@ -113,8 +113,8 @@ export function SeedOutboundManageCreatePage() {
         () =>
             salesOrderOptions.map((order) => ({
                 value: order.orderCode,
-                label: order.bpNm ?? order.orderCode,
-                description: order.orderCode,
+                label: order.orderCode ?? order.bpNm,
+                description: order.bpNm,
             })),
         [salesOrderOptions]
     );
@@ -362,7 +362,6 @@ export function SeedOutboundManageCreatePage() {
                 },
             },
         ],
-        // eslint-disable-next-line react-hooks/exhaustive-deps
         [isSubmitting, shippableLines]
     );
 
@@ -529,7 +528,7 @@ export function SeedOutboundManageCreatePage() {
                                         value={form.orderCode}
                                         options={orderSelectOptions}
                                         placeholder="수주를 선택해주세요"
-                                        searchPlaceholder="거래처명 또는 수주번호 검색"
+                                        searchPlaceholder="수주번호 또는 거래처명 검색"
                                         searchable
                                         disabled={isSubmitting}
                                         invalid={isInvalid("orderCode")}
