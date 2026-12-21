@@ -525,22 +525,23 @@ function DefectFields({
   return (
     <>
       <div className="fdef-grid">
-        <label className="fdef-field">
+        {/* SelectBox 를 label 로 감싸면 옵션 클릭이 여는 버튼으로 다시 전달돼 선택창이 닫히지 않으므로 div 를 쓴다 */}
+        <div className="fdef-field">
           <span>
             불량코드 <em>*</em>
           </span>
           <SelectBox
-              ariaLabel="불량코드"
-              value={form.defCode}
-              placeholder="불량코드를 선택해주세요"
-              options={options.map((d) => ({
-                value: d.defCode,
-                label: `${d.defNm} (${d.defCode})`,
-              }))}
-              onChange={(v) => onChange({ defCode: v })}
-            />
+            ariaLabel="불량코드"
+            value={form.defCode}
+            placeholder="불량코드를 선택해주세요"
+            options={options.map((d) => ({
+              value: d.defCode,
+              label: `${d.defNm} (${d.defCode})`,
+            }))}
+            onChange={(v) => onChange({ defCode: v })}
+          />
           {optionsError && <small className="is-error">{optionsError}</small>}
-        </label>
+        </div>
 
         <div className="fdef-field">
           <div className="fdef-field__label">
@@ -640,7 +641,6 @@ export function InpiDefectManagePage() {
     }
     setIsReady(true);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 저장 결과 안내는 잠시 뒤 사라진다
@@ -1268,30 +1268,27 @@ export function InpiDefectManagePage() {
         }
       >
         <form id={CREATE_FORM_ID} className="fdef-form" onSubmit={handleCreate} noValidate>
-          <label className="fdef-field">
-          <span>
-            LOT <em>*</em>
-          </span>
-          <SelectBox
-          options={lotSelectOptions}
-          value={selectedLot ? createLot : ""}
-          placeholder={
-            lotLoading
-              ? "불러오는 중…"
-              : lotSelectOptions.length === 0
-              ? "등록 가능한 LOT 없음"
-              : "LOT 선택"
-          }
-          disabled={lotLoading || lotSelectOptions.length === 0}
-          searchable
-          onChange={(val) => {
-            setCreateLot(val);
-            setCreateForm((f) => ({ ...f, qty: "" }));
-            setCreateError(null);
-          }}
-        />
-          {!lotError && <small>출고 전 포장이 남아 있는 LOT만 표시됩니다.</small>}
-        </label>
+          <div className="fdef-field">
+            <span>
+              LOT <em>*</em>
+            </span>
+            <SelectBox
+              ariaLabel="LOT"
+              options={lotSelectOptions}
+              value={selectedLot ? createLot : ""}
+              placeholder={
+                lotLoading ? "불러오는 중…" : lotSelectOptions.length === 0 ? "등록 가능한 LOT 없음" : "LOT 선택"
+              }
+              disabled={lotLoading || lotSelectOptions.length === 0}
+              searchable
+              onChange={(val) => {
+                setCreateLot(val);
+                setCreateForm((f) => ({ ...f, qty: "" }));
+                setCreateError(null);
+              }}
+            />
+            {!lotError && <small>출고 전 포장이 남아 있는 LOT만 표시됩니다.</small>}
+          </div>
 
           {lotError && (
             <div className="fdef-alert is-error" role="alert">
