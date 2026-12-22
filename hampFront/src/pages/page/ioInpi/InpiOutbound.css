@@ -153,26 +153,6 @@
   height: 7px;
 }
 
-/* ---------- 현장 검수 중 띠 (목록 맨 위) ---------- */
-.fsh-checkPanel {
-  padding: 16px 22px;
-  border-radius: 12px;
-  border: 1px solid var(--warn-fg, #9a6410);
-  background: var(--warn-bg, #fcf3e0);
-  display: grid;
-  gap: 8px;
-}
-.fsh-checkRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: 14px;
-}
-.fsh-checkId {
-  font-size: 15px;
-}
-
 /* ---------- 출고 확인 대기 ---------- */
 .fsh-confirmBar {
   display: flex;
