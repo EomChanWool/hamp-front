@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Panel } from '@components/card/Panel'
+import { InpiWorkOrdersScanModal } from '@components/modal/InpiWorkOrdersScanModal'
 import { SearchBand, type SearchField } from '@components/search/SearchBand'
 import { CusTable } from '@components/table/CusTable'
 import { CusPagination } from '@components/table/CusPagination'
@@ -47,6 +48,7 @@ export function InpiWorkOrdersPage() {
   const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null)
   const [bpOptions, setBpOptions] = useState<BusinessPartnerOptionResponse[]>([])
   const [userOptions, setUserOptions] = useState<UserOptionResponse[]>([])
+  const [isScanModalOpen, setIsScanModalOpen] = useState(false)
 
   const { sorting, sortParams, handleSortingChange } = useTableSorting()
 
@@ -341,10 +343,18 @@ export function InpiWorkOrdersPage() {
     <section className="screenStack">
       <Panel
         title="섬유 작업지시 목록"
+        action={
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <button type="button" className="ghostButton" onClick={() => setIsScanModalOpen(true)}>
+              바코드 스캔
+            </button>
+          </div>
+        }
         toolbar={
-          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} onRegister={goCreate} />
+          <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} onRegister={goCreate} />        
         }
       >
+        <InpiWorkOrdersScanModal onClose={() => setIsScanModalOpen(false)} open={isScanModalOpen} onScanned={() => setRefreshKey((k) => k + 1)} />
         <div className="inpiListBar">
           <div className="toggleGroup" role="group" aria-label="작업상태 빠른 필터">
             {TABS.map((tab) => (
@@ -387,11 +397,12 @@ export function InpiWorkOrdersPage() {
         </div>
       </Panel>
 
-      {/* [PC 스캔 1/3] 아래 한 줄 주석 처리 */}
-      <PcScanPanel onScanned={() => setRefreshKey((key) => key + 1)} />
+   
     </section>
   )
 }
+
+
 
 // ============================================================================
 // [PC 스캔 3/3] 시작 - PC 대체 스캔 입력 (필요 없어지면 여기부터 '끝'까지 주석 처리)

@@ -1,0 +1,38 @@
+.fwo-scanModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(15, 23, 42, 0.45);
+}
+
+.fwo-scanModal {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fwo-scanModal .detailModalBody {
+  overflow-y: auto;
+}
+
+[data-theme="dark"] .fwo-scanModalBackdrop {
+  background-color: rgba(2, 6, 23, 0.65);
+}
+
+.fwo-scanModal .detailModalBody {
+  background-color: var(--color-bg-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+.fwo-scanModal .detailModalFooter{
+  display: flex;
+  justify-content: flex-end;
+}
