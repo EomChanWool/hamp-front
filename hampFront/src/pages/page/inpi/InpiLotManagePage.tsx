@@ -938,7 +938,7 @@ export function InpiLotManagePage() {
               <SourceTag sourceType={lot.sourceType} />
               {lot.status === "CANCELLED" ? <StatusTag status={lot.status} /> : <ShipBadge lot={lot} />}
               <span className="flot-modal__metaText">
-                {lot.productItemNm} · 생산일 {lot.productionDate} · 등록 {lot.registeredByNm || lot.registeredBy}
+                {lot.productItemNm} · 등록 {lot.registeredByNm || lot.registeredBy}
               </span>
             </>
           ) : undefined
@@ -1026,7 +1026,7 @@ export function InpiLotManagePage() {
             <section className="flot-section">
               <div className="flot-sectionHead">
                 <h3>
-                  포장 · 라벨 <small>라벨 바코드 · 실린 출고지시서 · {detail.packages.length}개</small>
+                  포장 · 라벨 <small>실린 출고지시서 · {detail.packages.length}개</small>
                 </h3>
                 {/* 취소된 LOT은 포장이 지워져 라벨이 없다 */}
                 {lot.status !== "CANCELLED" && (
