@@ -8,24 +8,29 @@ import {
   ShipmentOrderApi,
   type ShipmentOrderResponse,
   type ShipmentOrderLineResponse,
+  type ShipmentOrderStatus,
 } from "@/api/ioSeed/ShipmentOrder";
 import "@/pages/page/food/Food.css";
 // 진행상태 배지 / 프로그레스 바 스타일(statusBadge, seedProgressBar 등) 재사용
 import "@/pages/page/ioSeed/ioSeed.css";
 // 상세 레이아웃(스테퍼 / 수주 카드) — 인피 출고지시서 상세 구조를 씨드용으로 옮긴 것
-import "@/pages/page/ioSeed/SeedOutBound.css";
+import "@/pages/page/ioSeed/SeedOutbound.css";
 
 /* ==========================================================================
    상태 정규화
    ========================================================================== */
 
-type ShipStatus = "WAIT" | "PROGRESS" | "DONE" | "DELAY";
+type ShipStatus = ShipmentOrderStatus;
 
 const normalizeStatus = (status?: string): ShipStatus | null => {
   switch (status?.trim()) {
     case "DONE":
     case "완료":
       return "DONE";
+    // 전량 스캔 확정, 관리자 승인 전 (완료 아님)
+    case "CONFIRMED":
+    case "승인대기":
+      return "CONFIRMED";
     case "PROGRESS":
     case "진행중":
       return "PROGRESS";
@@ -45,6 +50,8 @@ const getStatusBadge = (status?: string) => {
   switch (normalizeStatus(status)) {
     case "DONE":
       return <Badge tone="good">완료</Badge>;
+    case "CONFIRMED":
+      return <Badge tone="warn">승인대기</Badge>;
     case "PROGRESS":
       return <Badge tone="info">진행중</Badge>;
     case "DELAY":
@@ -135,6 +142,7 @@ const buildSteps = (params: {
   const scanStep: StepItem = (() => {
     switch (status) {
       case "DONE":
+      case "CONFIRMED":
         return { title: "현장 스캔", sub: `스캔 완료 · ${qtyText}`, state: "done" };
       case "DELAY":
         return { title: "현장 스캔", sub: `지연 · ${pct}% (${qtyText})`, state: "late" };
@@ -146,6 +154,17 @@ const buildSteps = (params: {
     }
   })();
 
+  const finishStep: StepItem = (() => {
+    switch (status) {
+      case "DONE":
+        return { title: "출고 완료", sub: "출고 완료", state: "done" };
+      case "CONFIRMED":
+        return { title: "출고 완료", sub: "관리자 승인 대기 중", state: "now" };
+      default:
+        return { title: "출고 완료", sub: dueDate ? `납기 ${dueDate}` : "-", state: "off" };
+    }
+  })();
+
   return [
     {
       title: "출고지시 등록",
@@ -153,11 +172,7 @@ const buildSteps = (params: {
       state: "done",
     },
     scanStep,
-    {
-      title: "출고 완료",
-      sub: status === "DONE" ? "출고 완료" : dueDate ? `납기 ${dueDate}` : "-",
-      state: status === "DONE" ? "done" : "off",
-    },
+    finishStep,
   ];
 };
 
@@ -231,10 +246,11 @@ export function SeedOutboundManageDetailPage() {
   }, [lines]);
 
   // 상태: 서버 값 우선, 알 수 없으면 진행률로 추정
+  // (전량 스캔이어도 관리자 승인 전이므로 DONE 으로 추정하지 않는다)
   const shipStatus: ShipStatus = useMemo(() => {
     const normalized = normalizeStatus(shipment?.status);
     if (normalized) return normalized;
-    if (totals.instructQty > 0 && totals.scannedQty >= totals.instructQty) return "DONE";
+    if (totals.instructQty > 0 && totals.scannedQty >= totals.instructQty) return "CONFIRMED";
     if (totals.scannedQty > 0) return "PROGRESS";
     return "WAIT";
   }, [shipment?.status, totals]);

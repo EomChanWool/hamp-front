@@ -213,7 +213,7 @@ export function SystemUserPermissionsCreatePage() {
                                         메뉴 권한 설정 <span className="required" aria-hidden="true">*</span>
                                     </h2>
                                     <p className="formCardDesc">
-                                        대메뉴별로 권한을 선택하면 포함된 모든 화면에 똑같이 적용됩니다. 조회를 해제하면 나머지 권한도 함께 해제됩니다.
+                                        메뉴별로 권한을 선택하면 포함된 모든 화면에 똑같이 적용됩니다.
                                     </p>
                                 </div>
                                 <div className="permSearchBox">
