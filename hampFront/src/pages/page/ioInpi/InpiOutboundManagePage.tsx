@@ -14,6 +14,7 @@ import { UserApi, type UserOptionResponse } from '@/api/User'
 import { FiberShipmentApi, type FiberShipmentResponse } from '@/api/ioInpi/FiberShipment'
 import { fmtKg, getErrorMessage } from '@/utils/fiberWorkOrder'
 import { todayString } from '@/utils/fiberSalesOrderAllocation'
+import { InpiOutboundScanModal } from '@/components/modal/InpiOutboundScanModal'
 import {
   FIBER_SHIP_STATUS_BAR,
   FIBER_SHIP_STATUS_LABEL,
@@ -62,7 +63,8 @@ export function InpiOutboundManagePage() {
   const [isReady, setIsReady] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [liveTick, setLiveTick] = useState(0)
-
+  const [isScanModalOpen, setIsScanModalOpen] = useState(false)
+  
   const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null)
   const [bpOptions, setBpOptions] = useState<BusinessPartnerOptionResponse[]>([])
   const [userOptions, setUserOptions] = useState<UserOptionResponse[]>([])
@@ -614,10 +616,18 @@ export function InpiOutboundManagePage() {
 
       <Panel
         title="섬유 출고지시서 목록"
+        action={
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <button type="button" className="ghostButton" onClick={() => setIsScanModalOpen(true)}>
+              출고 바코드 스캔
+            </button>
+          </div>
+        }
         toolbar={
           <SearchBand fields={searchFields} onSearch={handleSearch} onReset={handleReset} onRegister={goCreate} />
         }
       >
+        <InpiOutboundScanModal onClose={() => setIsScanModalOpen(false)} open={isScanModalOpen} onScanned={() => setRefreshKey((k) => k + 1)} />
         <div className="inpiListBar">
           <div className="toggleGroup" role="group" aria-label="출고상태 빠른 필터">
             {TABS.map((tab) => (
@@ -661,8 +671,7 @@ export function InpiOutboundManagePage() {
         </div>
       </Panel>
 
-      {/* [PC 스캔 1/2] 아래 한 줄 주석 처리 */}
-      <PcScanPanel onScanned={refresh} />
+    
     </section>
   )
 }
