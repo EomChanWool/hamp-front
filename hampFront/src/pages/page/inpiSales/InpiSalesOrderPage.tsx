@@ -16,7 +16,10 @@ import {
     type FiberSalesOrderLineResponse,
     type FiberSalesOrderResponse,
 } from "@/api/sales/FiberSalesOrder";
-import { FiberAllocationMiniBar } from "@/components/common/FiberSalesOrderAllocationSection";
+import {
+    buildFiberAllocationLegendItems,
+    FiberAllocationMiniBar,
+} from "@/components/common/FiberSalesOrderAllocationSection";
 import { Badge } from "@/components/common/Badge";
 import type { StatusTone } from "@/types";
 import {
@@ -27,6 +30,7 @@ import {
     formatKg,
     formatWon,
 } from "@/utils/fiberSalesOrderAllocation";
+
 import Spinner from "@/components/common/Spinner";
 import "@/pages/page/inpiSales/InpiSales.css";
 
@@ -230,6 +234,7 @@ export function InpiSalesOrderPage() {
 
             const response = await FiberSalesOrderApi.getList(params);
             const pageData = response.data;
+            //console.table(pageData.content?.flatMap((r) => r.lines ?? []));
 
             setOrders(pageData.content ?? []);
             setTotalElements(pageData.totalElements ?? 0);
@@ -356,6 +361,16 @@ export function InpiSalesOrderPage() {
         []
     );
 
+    const fallbackLines = useMemo(
+        () => orders.flatMap((order) => order.lines ?? []),
+        [orders]
+    );
+
+    const legendItems = useMemo(
+        () => buildFiberAllocationLegendItems(rawItemOptions, fallbackLines),
+        [rawItemOptions, fallbackLines]
+    );
+
     return (
         <section className="screenStack">
             <Panel
@@ -375,6 +390,22 @@ export function InpiSalesOrderPage() {
                 />
               }
             >
+            {legendItems.length > 0 && (
+                <div className="fsoLegendBar" aria-label="제품별 배분 색상 범례">
+                <span className="fsoLegendLabel">제품 종류</span>
+                <ul className="fsoLegendList">
+                    {legendItems.map((item) => (
+                    <li key={item.code} className="fsoLegendItem">
+                        <span
+                        className={`fsoLegendDot fsoSeg--${item.colorIndex}`}
+                        aria-hidden="true"
+                        />
+                        <span>{item.label}</span>
+                    </li>
+                    ))}
+                </ul>
+                </div>
+            )}
                 <div className="relative min-h-[300px]">
                     {isLoading ? (
                         <div className="absolute inset-0 flex items-center justify-center">

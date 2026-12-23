@@ -21,6 +21,69 @@ export const FIBER_ALLOCATION_ELEMENT_ID = "fso-allocation";
 /** 구간별 색상 개수 (CSS의 fsoSeg--0 ~ fsoSeg--3 과 맞춘다) */
 const SEGMENT_COLOR_COUNT = 4;
 
+/** 제품 코드별 고정 색상 번호 (상단 범례 · 편집 라인 · 목록 미니 막대 공용) */
+export const FIBER_PRODUCT_COLOR_INDEX: Record<string, number> = {
+  HEMP_FIBER_COTTON: 0, // 햄프솜
+  HEMP_FIBER_MAT: 1,    // 햄프 부직포 매트
+  HEMP_FIBER_SHORT: 2,  // 햄프 단섬유
+  HEMP_FIBER_SLIVER: 3, // 햄프 슬라이버
+};
+
+export interface FiberAllocationLegendItem {
+  code: string;
+  label: string;
+  colorIndex: number;
+}
+
+export function getFiberProductColorIndex(
+  productKey: string | null | undefined,
+  fallbackIndex = 0,
+  fallbackName?: string | null
+): number {
+  if (productKey && productKey in FIBER_PRODUCT_COLOR_INDEX) {
+    return FIBER_PRODUCT_COLOR_INDEX[productKey] % SEGMENT_COLOR_COUNT;
+  }
+  if (fallbackName && fallbackName in FIBER_PRODUCT_COLOR_INDEX) {
+    return FIBER_PRODUCT_COLOR_INDEX[fallbackName] % SEGMENT_COLOR_COUNT;
+  }
+  return ((fallbackIndex % SEGMENT_COLOR_COUNT) + SEGMENT_COLOR_COUNT) % SEGMENT_COLOR_COUNT;
+}
+
+/** 상단 범례용 항목 생성 (productOptions 기준, 없으면 현재 lines 기준) */
+export function buildFiberAllocationLegendItems(
+  productOptions: Pick<ItemOptionResponse, "itemCode" | "itemNm">[],
+  fallbackLines?: { productItemCode: string; productItemNm?: string | null }[]
+): FiberAllocationLegendItem[] {
+  const fromOptions = productOptions
+    .filter(
+      (opt) =>
+        opt.itemCode in FIBER_PRODUCT_COLOR_INDEX ||
+        (opt.itemNm && opt.itemNm in FIBER_PRODUCT_COLOR_INDEX)
+    )
+    .map((opt) => ({
+      code: opt.itemCode,
+      label: opt.itemNm ?? opt.itemCode,
+      colorIndex: getFiberProductColorIndex(opt.itemCode, 0, opt.itemNm),
+    }));
+
+  if (fromOptions.length > 0) {
+    return fromOptions.sort((a, b) => a.colorIndex - b.colorIndex);
+  }
+
+  const seen = new Set<string>();
+  const items: FiberAllocationLegendItem[] = [];
+  (fallbackLines ?? []).forEach((line, idx) => {
+    if (!line.productItemCode || seen.has(line.productItemCode)) return;
+    seen.add(line.productItemCode);
+    items.push({
+      code: line.productItemCode,
+      label: line.productItemNm || line.productItemCode,
+      colorIndex: getFiberProductColorIndex(line.productItemCode, idx),
+    });
+  });
+  return items.sort((a, b) => a.colorIndex - b.colorIndex);
+}
+
 // ── 공용 배분 막대 (수정 모드 / 상세 읽기 모드 공용) ───────────────────────────
 
 /** 배분 막대 한 구간 */
@@ -175,7 +238,11 @@ export function FiberSalesOrderAllocationSection({
     key: line.key,
     label: line.productItemCode ? productName(line.productItemCode) : "미선택",
     qty: line.allocatedInputQty ?? 0,
-    colorIndex: index,
+    colorIndex: getFiberProductColorIndex(
+      line.productItemCode,
+      index,
+      line.productItemCode ? productName(line.productItemCode) : undefined
+    ),
   }));
 
   const body = (
@@ -191,7 +258,14 @@ export function FiberSalesOrderAllocationSection({
           const qtyMissing = showErrors && !(qty > 0);
           return (
             <div className="fsoLineRow" key={line.key}>
-              <span className={`fsoLineDot fsoSeg--${index % SEGMENT_COLOR_COUNT}`} aria-hidden="true" />
+              <span
+                  className={`fsoLineDot fsoSeg--${getFiberProductColorIndex(
+                    line.productItemCode,
+                    index,
+                    line.productItemCode ? productName(line.productItemCode) : undefined
+                  )}`}
+                  aria-hidden="true"
+                />
 
               <div className="fsoLineProduct">
                 <SelectBox
@@ -336,7 +410,7 @@ export function FiberAllocationMiniBar({ lines, totalQty }: FiberAllocationMiniB
         {lines.map((line, index) => (
           <span
             key={`${line.productItemCode}-${index}`}
-            className={`fsoSeg--${index % SEGMENT_COLOR_COUNT}`}
+            className={`fsoSeg--${getFiberProductColorIndex(line.productItemCode, index, line.productItemNm)}`}
             style={{ width: `${(line.allocatedInputQty / base) * 100}%` }}
           />
         ))}
@@ -353,7 +427,10 @@ export function FiberAllocationMiniBar({ lines, totalQty }: FiberAllocationMiniB
             <div className="fsoTipTitle">제품별 원물 배분</div>
             {lines.map((line, index) => (
               <div className="fsoTipRow" key={`${line.productItemCode}-${index}`}>
-                <span className={`fsoTipDot fsoSeg--${index % SEGMENT_COLOR_COUNT}`} aria-hidden="true" />
+                <span
+                  className={`fsoTipDot fsoSeg--${getFiberProductColorIndex(line.productItemCode, index, line.productItemNm)}`}
+                  aria-hidden="true"
+                />
                 <span className="fsoTipName">{line.productItemNm || line.productItemCode}</span>
                 <span className="fsoTipQty">
                   {formatKg(line.allocatedInputQty)} {FIBER_QTY_UNIT}
