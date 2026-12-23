@@ -1246,3 +1246,48 @@
 [data-theme="dark"] .fsoDoneBadge {
   --fso-done: #34d399;
 }
+
+/* ==========================================================================
+   섬유 수주 상태 - 진행률 뱃지
+   - 상태는 서버에서 자동으로 완료 처리되며, 목록 상태 컬럼에 뱃지로 표시
+   ========================================================================== */
+
+  .fsoLegendBar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end; 
+    gap: 8px;
+    padding: 6px 0;
+    margin-left: auto;
+    outline: none;
+    cursor: default;
+  }
+  .fsoLegendLabel{
+    display:none;
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+  }
+  .fsoLegendList{
+    display: flex;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+  }
+  .fsoLegendList .fsoLegendItem{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fsoLegendList .fsoLegendDot{
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+.fsoLegendList .fsoLegendDot.fsoSeg--0 { background-color: var(--fso-seg-0, #57d3a1); }
+.fsoLegendList .fsoLegendDot.fsoSeg--1 { background-color: var(--fso-seg-1, #6b8de3); }
+.fsoLegendList .fsoLegendDot.fsoSeg--2 { background-color: var(--fso-seg-2, #e7a94b); }
+.fsoLegendList .fsoLegendDot.fsoSeg--3 { background-color: var(--fso-seg-3, #b07ad9); }
