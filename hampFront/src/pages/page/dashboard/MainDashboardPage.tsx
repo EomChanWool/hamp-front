@@ -7,10 +7,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  // RadarChart,
-  // PolarGrid,
-  // PolarAngleAxis,
-  // Radar,
 } from "recharts";
 import styles from "./MainDashboardPage.module.css";
 
@@ -30,12 +26,6 @@ interface DefectStat {
   type: string;
   count: number;
   rate: number;
-  color: string;
-}
-
-interface ProcessUnit {
-  label: string;
-  status: LineStatus;
 }
 
 interface TrendPoint {
@@ -63,39 +53,21 @@ const FIBER_LINES: ProductionLine[] = [
 ];
 
 const FOOD_DEFECTS: DefectStat[] = [
-  { type: "이물", count: 12, rate: 2.4, color: "#059669" },
-  { type: "중량미달", count: 28, rate: 5.6, color: "#10b981" },
-  { type: "파손", count: 9, rate: 1.8, color: "#34d399" },
-  { type: "색상불량", count: 15, rate: 3.0, color: "#22c55e" },
-  { type: "포장불량", count: 18, rate: 3.6, color: "#4ade80" },
-  { type: "기타", count: 5, rate: 1.0, color: "#86efac" },
+  { type: "이물", count: 12, rate: 2.4 },
+  { type: "중량미달", count: 28, rate: 5.6 },
+  { type: "파손", count: 9, rate: 1.8 },
+  { type: "색상불량", count: 15, rate: 3.0 },
+  { type: "포장불량", count: 18, rate: 3.6 },
+  { type: "기타", count: 5, rate: 1.0 },
 ];
 
 const FIBER_DEFECTS: DefectStat[] = [
-  { type: "이물혼입", count: 8, rate: 1.6, color: "#6366f1" },
-  { type: "중량미달", count: 22, rate: 4.4, color: "#4f46e5" },
-  { type: "파손", count: 14, rate: 2.8, color: "#818cf8" },
-  { type: "성형불량", count: 19, rate: 3.8, color: "#3b82f6" },
-  { type: "포장불량", count: 11, rate: 2.2, color: "#0ea5e9" },
-  { type: "기타", count: 3, rate: 0.6, color: "#a5b4fc" },
-];
-
-const FOOD_PROCESSES: ProcessUnit[] = [
-  { label: "원료투입", status: "on" },
-  { label: "세척", status: "on" },
-  { label: "건조", status: "warn" },
-  { label: "분쇄", status: "on" },
-  { label: "선별", status: "on" },
-  { label: "포장", status: "off" },
-];
-
-const FIBER_PROCESSES: ProcessUnit[] = [
-  { label: "원료투입", status: "on" },
-  { label: "개섬", status: "on" },
-  { label: "정렬", status: "on" },
-  { label: "압축", status: "on" },
-  { label: "성형", status: "warn" },
-  { label: "포장", status: "on" },
+  { type: "이물혼입", count: 8, rate: 1.6 },
+  { type: "중량미달", count: 22, rate: 4.4 },
+  { type: "파손", count: 14, rate: 2.8 },
+  { type: "성형불량", count: 19, rate: 3.8 },
+  { type: "포장불량", count: 11, rate: 2.2 },
+  { type: "기타", count: 3, rate: 0.6 },
 ];
 
 const FOOD_TREND: TrendPoint[] = [
@@ -122,7 +94,6 @@ const FIBER_TREND: TrendPoint[] = [
 const statusLabel: Record<LineStatus, string> = { on: "가동중", off: "정지", warn: "주의" };
 const badgeClass: Record<LineStatus, string> = { on: styles.badgeOn, off: styles.badgeOff, warn: styles.badgeWarn };
 const dotClass: Record<LineStatus, string> = { on: styles.dotOn, off: styles.dotOff, warn: styles.dotWarn };
-// const nodeClass: Record<LineStatus, string> = { on: styles.nodeOn, off: styles.nodeOff, warn: styles.nodeWarn };
 
 function sum(nums: number[]) {
   return nums.reduce((a, b) => a + b, 0);
@@ -169,44 +140,6 @@ function KpiCard({
     </div>
   );
 }
-
-// ── 공정 흐름도 ───────────────────────────────────────────────────────────────
-// function ProcessFlow({ processes }: { processes: ProcessUnit[] }) {
-//   return (
-//     <div className={styles.processFlow}>
-//       {processes.map((p, i) => (
-//         <div key={p.label} className={styles.processStep}>
-//           <div className={`${styles.processNode} ${nodeClass[p.status]}`}>
-//             <span className={`${styles.processDot} ${dotClass[p.status]}`} />
-//             <span className={styles.processLabel}>{p.label}</span>
-//           </div>
-//           {i < processes.length - 1 && (
-//             <div className={`${styles.processArrow} ${p.status === "off" ? styles.arrowOff : ""}`}>
-//               <svg width="26" height="12" viewBox="0 0 26 12" fill="none">
-//                 <line
-//                   x1="0"
-//                   y1="6"
-//                   x2="18"
-//                   y2="6"
-//                   stroke="currentColor"
-//                   strokeWidth="1.5"
-//                   strokeDasharray={p.status === "off" ? "4 3" : "none"}
-//                 />
-//                 <polyline
-//                   points="14,2 20,6 14,10"
-//                   stroke="currentColor"
-//                   strokeWidth="1.5"
-//                   fill="none"
-//                   strokeLinejoin="round"
-//                 />
-//               </svg>
-//             </div>
-//           )}
-//         </div>
-//       ))}
-//     </div>
-//   );
-// }
 
 // ── 생산라인 카드 ─────────────────────────────────────────────────────────────
 function LineCard({ line }: { line: ProductionLine }) {
@@ -284,72 +217,6 @@ function TrendChart({ data, accent }: { data: TrendPoint[]; accent: string }) {
   );
 }
 
-// ── 불량 구성비 레이더차트 ─────────────────────────────────────────────────────
-// function DefectRadar({ defects, accent }: { defects: DefectStat[]; accent: string }) {
-//   const total = sum(defects.map((d) => d.count));
-
-//   return (
-//     <div className={styles.donutRow}>
-//       <div className={styles.radarChartWrap}>
-//         <ResponsiveContainer width={220} height={200}>
-//           <RadarChart data={defects} outerRadius="80%">
-//             <PolarGrid stroke="var(--border)" />
-//             <PolarAngleAxis dataKey="type" tick={{ fontSize: 10, fill: "var(--text-muted)" }} />
-//             <Radar
-//               dataKey="count"
-//               stroke={accent}
-//               fill={accent}
-//               fillOpacity={0.18}
-//               strokeWidth={2}
-//               dot={(dotProps: any) => {
-//                 const { cx, cy, index, key } = dotProps;
-//                 const color = defects[index]?.color ?? accent;
-//                 return (
-//                   <circle key={key} cx={cx} cy={cy} r={5} fill={color} stroke="var(--bg-card)" strokeWidth={1.5} />
-//                 );
-//               }}
-//             />
-//             <Tooltip
-//               contentStyle={{
-//                 background: "var(--bg-card)",
-//                 border: "1px solid var(--border)",
-//                 borderRadius: 8,
-//                 fontSize: 12,
-//               }}
-//               labelStyle={{ color: "var(--text-muted)" }}
-//               formatter={(v) => [`${Number(v)}건`, "불량건수"]}
-//             />
-//           </RadarChart>
-//         </ResponsiveContainer>
-//         <span className={styles.radarTotal}>
-//           총 <strong>{total}</strong>건
-//         </span>
-//       </div>
-//       <div className={styles.defectList}>
-//         {defects.map((d) => (
-//           <div key={d.type} className={styles.defectRow}>
-//             <span className={styles.defectDot} style={{ background: d.color }} />
-//             <span className={styles.defectType}>{d.type}</span>
-//             <div className={styles.defectBar}>
-//               <div
-//                 className={styles.defectBarFill}
-//                 style={{
-//                   width: `${(d.count / Math.max(...defects.map((x) => x.count), 1)) * 100}%`,
-//                   background: `linear-gradient(90deg, ${d.color}cc, ${d.color}55)`,
-//                 }}
-//               />
-//             </div>
-//             <span className={styles.defectCount} style={{ color: d.color }}>
-//               {d.count}건
-//             </span>
-//             <span className={styles.defectRate}>{d.rate}%</span>
-//           </div>
-//         ))}
-//       </div>
-//     </div>
-//   );
-// }
-
 // ── 공정 섹션 ─────────────────────────────────────────────────────────────────
 function ProcessSection({
   title,
@@ -360,8 +227,6 @@ function ProcessSection({
   title: string;
   accent: string;
   lines: ProductionLine[];
-  processes: ProcessUnit[];
-  defects: DefectStat[];
   trend: TrendPoint[];
 }) {
   const onCount = lines.filter((l) => l.status === "on").length;
@@ -410,14 +275,6 @@ function ProcessSection({
         <TrendChart data={trend} accent={accent} />
       </div>
 
-      {/* 공정 흐름도 */}
-      {/* <div className={styles.panelCard}>
-        <div className={styles.panelTitle}>
-          <span className={styles.panelName}>공정 흐름</span>
-        </div>
-        <ProcessFlow processes={processes} />
-      </div> */}
-
       {/* 생산라인 */}
       <div className={styles.panelCard}>
         <div className={styles.panelTitle}>
@@ -430,14 +287,6 @@ function ProcessSection({
           ))}
         </div>
       </div>
-
-      {/* 불량현황 */}
-      {/* <div className={styles.panelCard}>
-        <div className={styles.panelTitle}>
-          <span className={styles.panelName}>불량현황</span>
-        </div>
-        <DefectRadar defects={defects} accent={accent} />
-      </div> */}
     </div>
   );
 }
@@ -494,16 +343,12 @@ export function MainDashboardPage() {
           title="식품가공공정"
           accent="#10b981"
           lines={FOOD_LINES}
-          processes={FOOD_PROCESSES}
-          defects={FOOD_DEFECTS}
           trend={FOOD_TREND}
         />
         <ProcessSection
           title="단섬유가공공정"
           accent="#818cf8"
           lines={FIBER_LINES}
-          processes={FIBER_PROCESSES}
-          defects={FIBER_DEFECTS}
           trend={FIBER_TREND}
         />
       </div>
