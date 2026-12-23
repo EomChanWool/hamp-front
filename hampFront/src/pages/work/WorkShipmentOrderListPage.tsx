@@ -19,6 +19,7 @@ import {
   type ShipmentOrderStatus,
 } from '@/api/ioSeed/ShipmentOrder';
 import { useNativeQrScan } from '@/hooks/useNativeQrScan';
+import { LabelCodeInput } from '@/pages/work/LabelCodeInput';
 import '@/pages/work/WorkTabletHome.css';
 import '@/pages/work/WorkTabletScan.css';
 import '@/pages/work/WorkOrderEntry.css';
@@ -37,7 +38,7 @@ import '@/pages/work/WorkShipmentOrderListPage.css';
        · 전량 스캔이 끝나면 서버가 CONFIRMED(승인대기)로 바꾼다 → 관리자 웹에서 승인해야 DONE
    - CONFIRMED(승인대기) / DONE(완료) 건은 스캔·확정 불가 (조회만)
    - 스캔 UX 는 작업지시 전처리 화면(WorkOrderListPage > PretreatmentView)과 같은 구성/클래스를 쓴다
-     (키보드형 스캐너 입력칸 + 앱 카메라 스캔 + 스캔 대기 프레임 + 연속 스캔 큐)
+     (앱 카메라 스캔 + 스캔 대기 프레임 + 버튼으로 여는 라벨 번호/스캐너 입력칸 + 연속 스캔 큐)
 ================================================================ */
 
 type ViewMode = 'list' | 'detail';
@@ -639,7 +640,7 @@ export function WorkShipmentOrderListPage() {
     </div>
   );
 
-  /* ── 박스 스캔 섹션 (스캐너 입력 + 카메라 + 방금 찍은 라벨 미리보기) ── */
+  /* ── 박스 스캔 섹션 (카메라 + 방금 찍은 라벨 미리보기 + 직접 입력) ── */
   const renderScanSection = (current: ShipmentOrderResponse) => {
     const previewLine = lastPreview
       ? current.lines.find((line) => line.shipOrderLineId === lastPreview.shipOrderLineId)
@@ -661,32 +662,6 @@ export function WorkShipmentOrderListPage() {
             </button>
           </div>
         )}
-
-        {/* 라벨 번호 직접 입력 / 키보드형 스캐너 입력칸 */}
-        <div className="workPtScanInput">
-          <input
-            type="text"
-            value={codeInput}
-            placeholder="박스 라벨 번호 입력 또는 스캐너로 스캔"
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            spellCheck={false}
-            aria-label="박스 라벨 번호"
-            disabled={isConfirming}
-            onChange={(e) => setCodeInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                submitCodeInput();
-              }
-            }}
-          />
-          {/* 스캔 처리 중에도 다음 라벨은 계속 입력 가능 (큐로 순서대로 처리) */}
-          <button type="button" disabled={!codeInput.trim() || isConfirming} onClick={submitCodeInput}>
-            {isScanning ? `처리 중(${pendingScans})` : '스캔'}
-          </button>
-        </div>
 
         {lastPreview ? (
           <>
@@ -774,6 +749,17 @@ export function WorkShipmentOrderListPage() {
             )}
           </div>
         )}
+
+        {/* 라벨 번호 직접 입력 / 키보드형 스캐너 (버튼을 누르면 열림) */}
+        <LabelCodeInput
+          value={codeInput}
+          onChange={setCodeInput}
+          onSubmit={submitCodeInput}
+          placeholder="박스 라벨 번호 입력 또는 스캐너로 스캔"
+          ariaLabel="박스 라벨 번호"
+          pendingCount={pendingScans}
+          disabled={isConfirming}
+        />
       </div>
     );
   };
