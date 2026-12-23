@@ -25,6 +25,13 @@ type SalesOrderCreateForm = Omit<SalesOrderCreateRequest, "lines">;
 // 거래처 · 투입수량 · 가공비 (투입원료는 헴프 원물 고정)
 const REQUIRED_TOTAL = 3;
 
+// 오늘 날짜(YYYY-MM-DD, 사용자 PC 로컬 기준) - toISOString()은 UTC라 한국 오전 9시 전에는 어제로 나온다
+const getToday = () => {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+};
 
 export function SeedSalesOrderCreatePage() {
   const navigate = useNavigate();
@@ -51,6 +58,7 @@ export function SeedSalesOrderCreatePage() {
   const qtyInputRef = useRef<HTMLInputElement>(null);
   const bpSelectRef = useRef<HTMLButtonElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
+  const dueDateInputRef = useRef<HTMLInputElement>(null);
   const qtyAlertShownRef = useRef(false);
   // 등록을 한 번 눌러 필수값 검증에 걸린 뒤부터 비어 있는 필수 칸을 빨갛게 표시
   const [showRequiredErrors, setShowRequiredErrors] = useState(false);
@@ -104,6 +112,10 @@ export function SeedSalesOrderCreatePage() {
   };
   const isInvalid = (key: keyof typeof missingRequired) => (showRequiredErrors && missingRequired[key]) || undefined;
 
+  // 납기일자는 선택 입력 - 입력했다면 등록일(오늘) 이후여야 한다 (당일 허용)
+  const today = getToday();
+  const isDueDatePast = !!form.dueDate && form.dueDate < today;
+
   const handleCancel = () => {
     const queryString = searchParams.toString();
     navigate(queryString ? `/seed-sales/sales-order?${queryString}` : "/seed-sales/sales-order");
@@ -112,18 +124,25 @@ export function SeedSalesOrderCreatePage() {
   const handleSubmit = async (e: SyntheticEvent) => {
     e.preventDefault();
 
-    // 비어 있는 첫 필수 칸을 안내하고 그 칸으로 이동
-    const firstMissing = (
+    // 비어 있거나 잘못 입력된 첫 칸을 안내하고 그 칸으로 이동
+    const firstInvalid = (
       [
-        { missing: missingRequired.bpCode, ref: bpSelectRef, message: "거래처를 선택해주세요." },
-        { missing: missingRequired.orderQty, ref: qtyInputRef, message: "투입수량을 입력해주세요." },
-        { missing: missingRequired.orderAmount, ref: amountInputRef, message: "가공비를 입력해주세요." },
+        { invalid: missingRequired.bpCode, ref: bpSelectRef, message: "거래처를 선택해주세요." },
+        {
+          // 연·월·일 중 일부만 입력한 상태 (값이 빈 문자열로 들어와 미입력으로 저장되는 것을 막는다)
+          invalid: dueDateInputRef.current?.validity.badInput ?? false,
+          ref: dueDateInputRef,
+          message: "납기일자를 올바르게 입력해주세요.",
+        },
+        { invalid: isDueDatePast, ref: dueDateInputRef, message: "납기일자는 등록일(오늘) 이전으로 입력할 수 없습니다." },
+        { invalid: missingRequired.orderQty, ref: qtyInputRef, message: "투입수량을 입력해주세요." },
+        { invalid: missingRequired.orderAmount, ref: amountInputRef, message: "가공비를 입력해주세요." },
       ] as const
-    ).find((field) => field.missing);
-    if (firstMissing) {
+    ).find((field) => field.invalid);
+    if (firstInvalid) {
       setShowRequiredErrors(true);
-      alert(firstMissing.message);
-      focusField(firstMissing.ref.current);
+      alert(firstInvalid.message);
+      focusField(firstInvalid.ref.current);
       return;
     }
 
@@ -196,7 +215,8 @@ export function SeedSalesOrderCreatePage() {
 
   return (
     <section className="screenStack">
-      <form className="formPage" onSubmit={handleSubmit}>
+      {/* 브라우저 기본 검증 말풍선 대신 handleSubmit의 안내를 사용 */}
+      <form className="formPage" onSubmit={handleSubmit} noValidate>
         <div className="formPageHead">
           <h1 className="formPageTitle">신규 수주 등록</h1>
           <span className="formPageMeta">
@@ -238,9 +258,12 @@ export function SeedSalesOrderCreatePage() {
                 <div className="formField col2">
                   <label className="formLabel" htmlFor="order-due">납기일자</label>
                   <input
+                    ref={dueDateInputRef}
                     id="order-due"
                     type="date"
                     className="formInput"
+                    min={today}
+                    aria-invalid={isDueDatePast || undefined}
                     value={form.dueDate ?? ""}
                     onChange={(e) => handleChange("dueDate", e.target.value)}
                     disabled={isSubmitting}
