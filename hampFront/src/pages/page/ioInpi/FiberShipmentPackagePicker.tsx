@@ -7,9 +7,9 @@ export type { PackagePicks, ShippableLotGroup } from "@/utils/fiberShipment";
 type ShippablePackage = ShippableLotGroup["packages"][number];
 
 interface Props {
-  lots?: ShippableLotGroup[];
-  picks?: PackagePicks;
-  onChange?: (next: PackagePicks) => void;
+  lots: ShippableLotGroup[];
+  picks: PackagePicks;
+  onChange: (next: PackagePicks) => void;
   loading?: boolean;
   disabled?: boolean;
 }
@@ -37,72 +37,24 @@ const isPartiallyPicked = (lot: ShippableLotGroup, picks: PackagePicks) => {
   return pickedCount > 0 && pickedCount < lot.packages.length;
 };
 
-const DEMO_LOTS: ShippableLotGroup[] = [
-  {
-    perfId: 101,
-    productLotCode: "LOT-20261203-01",
-    workDate: "2026-12-03",
-    productItemCode: "FBR-PSF-001",
-    productItemNm: "폴리에스터 단섬유 1.5D × 38mm (고강력)",
-    packages: [
-      { packageId: 1001, packageCode: "PKG-1001", seq: 1, qty: 248.5 },
-      { packageId: 1002, packageCode: "PKG-1002", seq: 2, qty: 251.0 },
-      { packageId: 1003, packageCode: "PKG-1003", seq: 3, qty: 249.2 },
-      { packageId: 1004, packageCode: "PKG-1004", seq: 4, qty: 250.4 },
-      { packageId: 1005, packageCode: "PKG-1005", seq: 5, qty: 247.8 },
-      { packageId: 1006, packageCode: "PKG-1006", seq: 6, qty: 250.0 },
-    ],
-  },
-  {
-    perfId: 102,
-    productLotCode: "LOT-20261202-04",
-    workDate: "2026-12-02",
-    productItemCode: "FBR-PSF-002",
-    productItemNm: "재생 폴리에스터 단섬유 3.0D × 51mm",
-    packages: [
-      { packageId: 2001, packageCode: "PKG-2001", seq: 1, qty: 252.0 },
-      { packageId: 2002, packageCode: "PKG-2002", seq: 2, qty: 249.6 },
-      { packageId: 2003, packageCode: "PKG-2003", seq: 3, qty: 251.3 },
-      { packageId: 2004, packageCode: "PKG-2004", seq: 4, qty: 248.9 },
-    ],
-  },
-  {
-    // 수동 LOT 예시 (perfId 없음)
-    perfId: null,
-    productLotCode: "LOT-20261204-M1",
-    workDate: "2026-12-04",
-    productItemCode: "FBR-PSF-002",
-    productItemNm: "재생 폴리에스터 단섬유 3.0D × 51mm",
-    packages: [{ packageId: 3001, packageCode: "PKG-3001", seq: 1, qty: 10.0 }],
-  },
-];
-
 export function FiberShipmentPackagePicker({
-  lots = DEMO_LOTS,
-  picks: controlledPicks,
+  lots,
+  picks,
   onChange,
   loading = false,
   disabled = false,
 }: Props) {
-  const [internalPicks, setInternalPicks] = useState<PackagePicks>(() => new Set([1001, 1002]));
-  const picks = controlledPicks ?? internalPicks;
-  const handleChange = (next: PackagePicks) => {
-    if (controlledPicks === undefined) {
-      setInternalPicks(next);
-    }
-    onChange?.(next);
-  };
-
   // 펼친 LOT (productLotCode 기준)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setExpanded((prev) => {
-      const next = new Set(prev);
-      lots.forEach((l) => {
-        if (isPartiallyPicked(l, picks)) next.add(lotKeyOf(l));
-      });
-      return next;
+      const toOpen = lots
+        .filter((l) => isPartiallyPicked(l, picks))
+        .map(lotKeyOf)
+        .filter((key) => !prev.has(key));
+      // 새로 펼칠 LOT이 없으면 prev를 그대로 반환해 불필요한 재렌더를 막는다
+      return toOpen.length === 0 ? prev : new Set([...prev, ...toOpen]);
     });
   }, [lots]);
 
@@ -121,7 +73,7 @@ export function FiberShipmentPackagePicker({
     if (disabled) return;
     const next = new Set(picks);
     ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
-    handleChange(next);
+    onChange(next);
   };
 
   const toggleExpand = (lotKey: string) =>
@@ -269,13 +221,5 @@ export function FiberShipmentPackagePicker({
         )}
       </div>
     </>
-  );
-}
-
-export default function App() {
-  return (
-    <div style={{ padding: 24, maxWidth: 960, margin: "0 auto" }}>
-      <FiberShipmentPackagePicker />
-    </div>
   );
 }

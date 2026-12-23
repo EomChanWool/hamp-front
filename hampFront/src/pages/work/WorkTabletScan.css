@@ -530,6 +530,65 @@
   cursor: not-allowed;
 }
 
+/* ── 라벨 번호 직접 입력: 평소엔 버튼만, 누르면 입력칸이 열린다 (LabelCodeInput) ── */
+.workPtManual {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workPtManualToggle {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.workPtManualToggle svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.workPtManualToggle:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.workPtManualToggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 출고처리 화면은 섹션에 gap 이 없어서 위쪽 여백을 따로 준다 */
+.workOutboundLinesSection .workPtManual {
+  margin-top: 14px;
+}
+
+@media (min-width: 768px) {
+  .workPtManualToggle {
+    height: 52px;
+    padding: 0 24px;
+    font-size: 17px;
+  }
+
+  .workPtManualToggle svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
 /* 스캔 실패 배너 (새 배치 화면 안에서만. 기존 전체화면 실패 카드 대신 목록을 유지하려고 인라인으로 처리) */
 .workPtScanFail {
   display: flex;

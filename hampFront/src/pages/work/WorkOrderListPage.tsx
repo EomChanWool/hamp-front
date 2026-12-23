@@ -27,6 +27,7 @@ import { WorkDryingApi } from '@/api/seed/WorkDrying';
 import type { ItemOptionResponse } from '@/api/master/Item';
 import { DefectApi, type DefectOptionResponse } from '@/api/master/Defect';
 import { useNativeQrScan } from '@/hooks/useNativeQrScan';
+import { LabelCodeInput } from '@/pages/work/LabelCodeInput';
 import '@/pages/work/WorkTabletHome.css';
 import '@/pages/work/WorkTabletScan.css';
 import '@/pages/work/WorkOrderEntry.css';
@@ -1206,7 +1207,7 @@ function PerformanceEntryView({
      DONE    : 결과만 표시
    - 스캔은 한 건씩 독립 호출. 실패(중복/형식오류/수주불일치 등)는 알림만 띄우고 화면 상태는 유지
    - 스캔 UX 는 공통 스캔 스타일(WorkTabletScan.css)의 구성/클래스를 쓴다
-     (키보드형 스캐너 입력칸 + 앱 카메라 스캔 + 스캔 대기 프레임)
+     (앱 카메라 스캔 + 스캔 대기 프레임 + 버튼으로 여는 라벨 번호/스캐너 입력칸)
 ================================================================ */
 
 const PRETREAT_SEMI_SEED = 'SEMI_SEED';
@@ -1641,32 +1642,6 @@ function PretreatmentView({
               </div>
             </div>
 
-            {/* 라벨 번호 직접 입력 / 키보드형 스캐너 입력칸 */}
-            <div className="workPtScanInput">
-              <input
-                type="text"
-                value={codeInput}
-                placeholder="라벨 번호 입력 또는 스캐너로 스캔"
-                autoCapitalize="off"
-                autoCorrect="off"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label="입고 라벨 번호"
-                disabled={isSubmitting}
-                onChange={(e) => setCodeInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    submitCodeInput();
-                  }
-                }}
-              />
-              {/* 스캔 처리 중에도 다음 라벨은 계속 입력 가능 (큐로 순서대로 처리) */}
-              <button type="button" disabled={!codeInput.trim() || isSubmitting} onClick={submitCodeInput}>
-                {isScanning ? `처리 중(${pendingScans})` : '스캔'}
-              </button>
-            </div>
-
             {receipts.length === 0 ? (
               <div className="workScanWaiting">
                 <div className="workScanTarget">
@@ -1695,19 +1670,34 @@ function PretreatmentView({
                 )}
               </div>
             ) : (
+              isNative && (
+                <button
+                  type="button"
+                  className="workPtCamBtn workPtCamBtn--compact"
+                  onClick={startScan}
+                  disabled={isSubmitting}
+                  aria-label="QR 카메라로 스캔"
+                >
+                  <QrCodeIcon aria-hidden="true" />
+                  입고건 추가 스캔
+                </button>
+              )
+            )}
+
+            {/* 라벨 번호 직접 입력 / 키보드형 스캐너 (버튼을 누르면 열림)
+                첫 스캔 후에도 열린 상태가 유지되도록 위 분기 바깥에 둔다 */}
+            <LabelCodeInput
+              value={codeInput}
+              onChange={setCodeInput}
+              onSubmit={submitCodeInput}
+              placeholder="라벨 번호 입력 또는 스캐너로 스캔"
+              ariaLabel="입고 라벨 번호"
+              pendingCount={pendingScans}
+              disabled={isSubmitting}
+            />
+
+            {receipts.length > 0 && (
               <>
-                {isNative && (
-                  <button
-                    type="button"
-                    className="workPtCamBtn workPtCamBtn--compact"
-                    onClick={startScan}
-                    disabled={isSubmitting}
-                    aria-label="QR 카메라로 스캔"
-                  >
-                    <QrCodeIcon aria-hidden="true" />
-                    입고건 추가 스캔
-                  </button>
-                )}
                 <div className="workPtLabel">스캔한 입고건 {receipts.length}건</div>
                 {renderReceipts()}
               </>

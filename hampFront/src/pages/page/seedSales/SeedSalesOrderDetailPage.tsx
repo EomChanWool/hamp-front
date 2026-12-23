@@ -25,6 +25,16 @@ import {
 // 폼은 문자열로 들고 있어 숫자 입력칸에 넘길 때만 바꾼다 (빈 값이면 null)
 const toNumberOrNull = (value: string | null | undefined) => (value == null || value === "" ? null : Number(value));
 
+// 일시를 날짜(YYYY-MM-DD, 사용자 PC 로컬 기준)로 변환 (값이 없거나 해석할 수 없으면 빈 문자열)
+const toDateString = (value: string | null | undefined) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
 const ALLOCATION_GROUP_LABEL: Record<string, string> = {
   RAW: "원물(RAW)",
   PARK: "헴프박(PARK)",
@@ -42,6 +52,7 @@ export function SeedSalesOrderDetailPage() {
   const [isEditing, setIsEditing] = useState(false);
   // 저장을 한 번 눌러 필수값 검증에 걸린 뒤부터 비어 있는 필수 칸을 빨갛게 표시 (수정을 새로 시작하면 초기화)
   const [showRequiredErrors, setShowRequiredErrors] = useState(false);
+  const dueDateInputRef = useRef<HTMLInputElement>(null);
   const qtyInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
 
@@ -54,6 +65,12 @@ export function SeedSalesOrderDetailPage() {
   const [rawItemOptions, setRawItemOptions] = useState<ItemOptionResponse[]>([]);
 
   const isBusy = isUpdating || isDeleting;
+
+  // 납기일자는 수주 등록일 이후여야 한다 (당일 허용, 오늘이 아니라 등록일 기준이라 납기가 지난 수주도 수정 가능)
+  // 검증이 없던 때 등록일보다 이른 납기로 저장된 수주는 납기일자를 바꿀 때만 검사한다
+  const createdDate = toDateString(order?.createdAt);
+  const isBeforeCreated = (dueDate: string | null | undefined) => !!dueDate && !!createdDate && dueDate < createdDate;
+  const isDueDateInvalid = isBeforeCreated(form.dueDate) && form.dueDate !== order?.dueDate;
 
   const toSelectOptions = (list: any[]): SelectOption[] =>
     list.map((opt) => ({
@@ -90,8 +107,11 @@ export function SeedSalesOrderDetailPage() {
           editable: true,
           renderEditor: (value, onchange, disabled) => (
             <input
+              ref={dueDateInputRef}
               type="date"
               className="tableInput"
+              min={createdDate && !isBeforeCreated(order?.dueDate) ? createdDate : undefined}
+              aria-invalid={isDueDateInvalid || undefined}
               value={value ?? ""}
               onChange={(e) => onchange(e.target.value)}
               disabled={disabled}
@@ -273,6 +293,17 @@ export function SeedSalesOrderDetailPage() {
 
   const handleSave = async () => {
     if (!order || isUpdating) return;
+    // 연·월·일 중 일부만 입력한 상태 (값이 빈 문자열로 들어와 납기일자가 지워진 채 저장되는 것을 막는다)
+    const isDueDateIncomplete = dueDateInputRef.current?.validity.badInput ?? false;
+    if (isDueDateIncomplete || isDueDateInvalid) {
+      alert(
+        isDueDateIncomplete
+          ? "납기일자를 올바르게 입력해주세요."
+          : `납기일자는 등록일(${createdDate}) 이전으로 입력할 수 없습니다.`
+      );
+      focusField(dueDateInputRef.current);
+      return;
+    }
     // 비어 있는 첫 필수 칸을 안내하고 그 칸으로 이동
     if (!form.orderQty || !form.orderAmount) {
       setShowRequiredErrors(true);

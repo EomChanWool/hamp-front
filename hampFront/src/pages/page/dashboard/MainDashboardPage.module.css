@@ -220,70 +220,6 @@
   width: 100%;
 }
 
-/* ── 공정 흐름도 ─────────────────────────────────────────────────────────────── */
-.processFlow {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-
-.processStep {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.processNode {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  transition: 0.15s;
-}
-
-.nodeOn {
-  background: rgba(16, 185, 129, 0.08);
-  border-color: rgba(16, 185, 129, 0.25);
-}
-.nodeWarn {
-  background: rgba(245, 158, 11, 0.08);
-  border-color: rgba(245, 158, 11, 0.25);
-}
-.nodeOff {
-  background: var(--bg-card);
-  border-color: var(--border);
-}
-
-.processDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.processLabel {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-body);
-  white-space: nowrap;
-}
-
-.processArrow {
-  color: var(--text-muted);
-  opacity: 0.6;
-  margin: 0 -2px;
-  margin-bottom: 12px;
-}
-
-.arrowOff {
-  opacity: 0.25;
-}
-
 /* ── 생산라인 카드 (보더 대신 그라데이션 배경, 다크모드 자동 대응) ────────── */
 .lineGrid {
   display: grid;
@@ -426,95 +362,6 @@
   background: var(--text-muted);
 }
 
-/* ── 불량현황 (레이더 + 리스트) ───────────────────────────────────────────── */
-.donutRow {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.radarChartWrap {
-  width: 300px;
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.radarTotal {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.radarTotal strong {
-  color: var(--text-heading);
-  font-weight: 700;
-  font-size: 13px;
-}
-
-.defectList {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  min-width: 0;
-}
-
-.defectRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.defectDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.defectType {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-heading);
-  width: 60px;
-  flex-shrink: 0;
-  line-height: 1;
-}
-
-.defectBar {
-  flex: 1;
-  height: 8px;
-  background: var(--bg-subtle);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.defectBarFill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-}
-
-.defectCount {
-  font-size: 13px;
-  font-weight: 500;
-  width: 38px;
-  text-align: right;
-  flex-shrink: 0;
-}
-
-.defectRate {
-  font-size: 12px;
-  color: var(--text-muted);
-  width: 40px;
-  text-align: right;
-  flex-shrink: 0;
-}
-
 /* ── 반응형 ─────────────────────────────────────────────────────────────────── */
 @media (max-width: 1280px) {
   .kpiCardGrid {
@@ -528,10 +375,6 @@
   }
   .kpiCardGrid {
     grid-template-columns: repeat(2, 1fr);
-  }
-  .donutRow {
-    flex-direction: column;
-    align-items: flex-start;
   }
   .lineGrid {
     grid-template-columns: 1fr;
