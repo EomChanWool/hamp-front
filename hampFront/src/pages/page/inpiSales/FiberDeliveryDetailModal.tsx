@@ -215,7 +215,7 @@ export function FiberDeliveryDetailModal({ deliCode, isBlocked = false, onClose,
         ) : (
             <div className="fdNote fdNote--good">
                 <b>완료</b> · 확인 {delivery.confirmedByNm || '-'} · {formatDateTime(delivery.confirmedAt)}. 완료 건은
-                수정 · 취소할 수 없습니다. 고치려면 확인 취소를 먼저 하세요.
+                수정할 수 없습니다. 고치려면 확인 취소를 먼저 하세요.
                 {delivery.rejectReason && (
                     <>
                         <br />
