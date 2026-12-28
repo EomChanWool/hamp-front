@@ -18,6 +18,7 @@ import {
   FIBER_ALLOCATION_ELEMENT_ID,
   FiberAllocationBar,
   FiberSalesOrderAllocationSection,
+  getFiberProductColorIndex,
   type FiberAllocationSegment,
 } from "@/components/common/FiberSalesOrderAllocationSection";
 import {
@@ -457,7 +458,8 @@ export function InpiSalesOrderDetailPage() {
     key: String(line.fiberSalesOrderLineId ?? `${line.productItemCode}-${index}`),
     label: line.productItemNm || line.productItemCode || "-",
     qty: line.allocatedInputQty ?? 0,
-    colorIndex: index,
+    // 목록/범례/수정 모드와 같은 제품별 고정 색상
+    colorIndex: getFiberProductColorIndex(line.productItemCode, index, line.productItemNm),
   }));
 
   return (
@@ -575,10 +577,18 @@ export function InpiSalesOrderDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(order.lines || []).map((line) => (
+                  {(order.lines || []).map((line, index) => (
                     <tr key={line.fiberSalesOrderLineId ?? line.productItemCode}>
                       <td>{line.productItemCode || "-"}</td>
-                      <td>{line.productItemNm || "-"}</td>
+                      <td>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                          <span
+                            className={`fsoTipDot fsoSeg--${getFiberProductColorIndex(line.productItemCode, index, line.productItemNm)}`}
+                            aria-hidden="true"
+                          />
+                          {line.productItemNm || "-"}
+                        </span>
+                      </td>
                       <td>{line.productUnit || "-"}</td>
                       <td>{formatKg(line.allocatedInputQty)}</td>
                       <td>{line.allocationPercent != null ? `${line.allocationPercent}%` : "-"}</td>

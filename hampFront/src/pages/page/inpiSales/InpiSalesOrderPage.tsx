@@ -23,6 +23,7 @@ import {
 import { Badge } from "@/components/common/Badge";
 import type { StatusTone } from "@/types";
 import {
+    FIBER_PRODUCT_ITEM_CATEGORY,
     FIBER_QTY_UNIT,
     FIBER_RAW_ITEM_CATEGORY,
     FIBER_STATUS_LABEL,
@@ -78,6 +79,8 @@ export function InpiSalesOrderPage() {
     const [totalElements, setTotalElements] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
     const [isLoading, setIsLoading] = useState(false);
+    // 범례용 가공 제품 옵션
+    const [productOptions, setProductOptions] = useState<ItemOptionResponse[]>([]);
 
     const [isReady, setIsReady] = useState(false);
 
@@ -125,15 +128,17 @@ export function InpiSalesOrderPage() {
     const orderDateFromRef = useRef<HTMLInputElement>(null);
     const orderDateToRef = useRef<HTMLInputElement>(null);
 
-    // 거래처 / 투입원료 옵션 API 호출
+    // 거래처 / 투입원료 / 가공 제품 옵션 API 호출
     const loadOptions = useCallback(async () => {
         try {
-            const [bpRes, rawItemRes] = await Promise.all([
+            const [bpRes, rawItemRes, productRes] = await Promise.all([
                 BusinessPartnerApi.getOptions(BP_DIVISION.FIBER),
                 ItemApi.getOptions({ productType: 1, category: FIBER_RAW_ITEM_CATEGORY }),
+                ItemApi.getOptions({ productType: 1, category: FIBER_PRODUCT_ITEM_CATEGORY }),
             ]);
             setBusinessPartnerOptions(bpRes.data ?? []);
             setRawItemOptions(rawItemRes.data ?? []);
+            setProductOptions(productRes.data ?? []);
         } catch (error) {
             console.error("옵션 목록 조회 실패:", error);
         }
@@ -367,8 +372,8 @@ export function InpiSalesOrderPage() {
     );
 
     const legendItems = useMemo(
-        () => buildFiberAllocationLegendItems(rawItemOptions, fallbackLines),
-        [rawItemOptions, fallbackLines]
+        () => buildFiberAllocationLegendItems(productOptions, fallbackLines),
+        [productOptions, fallbackLines]
     );
 
     return (
