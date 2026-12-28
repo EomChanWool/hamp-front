@@ -18,22 +18,6 @@
   font-weight: 600;
 }
 
-/* 체크박스 */
-.fsh-check {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary, #57d3a1);
-  cursor: pointer;
-  vertical-align: middle;
-}
-.fsh-check.is-blue {
-  accent-color: var(--blue, #2563eb);
-}
-.fsh-check:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 /* 선택된 행 */
 .fsh-lotTable tbody tr.fsh-on td {
   background: var(--primary-light, #dff7ec);
@@ -187,6 +171,55 @@
   opacity: 0.45;
   cursor: not-allowed;
   text-decoration: none;
+}
+
+/* 출고 확인 대기 - 관리 열 버튼 */
+.fsh-scanTable th.fsh-actionCol,
+.fsh-scanTable td.fsh-actionCol {
+  width: 180px;
+  text-align: center;
+  white-space: nowrap;
+}
+.fsh-rowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fsh-rowBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border, #ebecee);
+  border-radius: 8px;
+  background: var(--bg-card, #fff);
+  color: var(--text-heading, #0f172a);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.fsh-rowBtn:hover:not(:disabled) {
+  background: var(--bg-subtle, #f8fafc);
+  border-color: var(--text-muted, #64748b);
+}
+.fsh-rowBtn.is-danger {
+  color: var(--danger, #c0293d);
+}
+.fsh-rowBtn.is-danger:hover:not(:disabled) {
+  background: var(--danger-soft, #fbe9eb);
+  border-color: var(--danger, #c0293d);
+}
+.fsh-rowBtn:focus-visible {
+  outline: 2px solid var(--blue, #2563eb);
+  outline-offset: 2px;
+}
+.fsh-rowBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* ---------- PC 대체 스캔 기록 ---------- */
