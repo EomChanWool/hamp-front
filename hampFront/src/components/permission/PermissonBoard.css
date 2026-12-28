@@ -1006,7 +1006,7 @@ button.permSeg:focus-visible,
   white-space: nowrap;
 }
 
-/* ── 등록 화면 요약 칩 ── */
+/* ── 등록 화면 요약 ── */
 
 /* 요약 항목명 칸: '등록·수정·삭제'가 한 줄에 들어가는 폭 */
 .permScope .formSummaryRow {
@@ -1020,25 +1020,85 @@ button.permSeg:focus-visible,
   color: var(--text-heading);
 }
 
-.permAsideChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.permAsideEmpty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
-.permAsideChip {
-  padding: 3px 9px;
+/* 업무 그룹별 조회 가능 메뉴 */
+.permAsideGroups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.permAsideGroup {
+  padding: 10px 14px 12px;
+}
+
+.permAsideGroup + .permAsideGroup {
+  border-top: 1px solid var(--border);
+}
+
+.permAsideGroupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.permAsideGroupName {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.permAsideGroupCount {
+  padding: 1px 8px;
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--perm-accent);
   background: var(--perm-accent-soft);
   border-radius: 999px;
 }
 
-.permAsideEmpty {
-  margin: 0;
-  font-size: 13px;
+.permAsideGroupCount.isNone {
   color: var(--text-muted);
+  background: var(--bg-subtle);
+}
+
+.permAsideMenus {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.permAsideMenus li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-body);
+  word-break: keep-all;
+}
+
+.permAsideMenus li::before {
+  content: "";
+  flex-shrink: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--perm-accent);
+  transform: translateY(-3px);
 }
 
 /* ── 버튼 ── */
