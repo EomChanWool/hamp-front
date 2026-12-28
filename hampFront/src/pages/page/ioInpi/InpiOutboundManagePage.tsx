@@ -484,7 +484,7 @@ export function InpiOutboundManagePage() {
                 <th className="is-num">출고 중량</th>
                 <th>검수 마감</th>
                 <th>출고 예정일</th>
-                <th />
+                <th className="fsh-actionCol">관리</th>
               </tr>
             </thead>
             <tbody>
@@ -522,18 +522,20 @@ export function InpiOutboundManagePage() {
                       <td className="is-num">{fmtKg(s.totalShipQty)} kg</td>
                       <td className="fwo-time">{s.scannedAt ? formatDateTime(s.scannedAt) : '-'}</td>
                       <td>{s.shipDate || '-'}</td>
-                      <td>
-                        <button type="button" className="fsh-linkBtn" onClick={() => goDetail(s.shipId)}>
-                          상세
-                        </button>
-                        <button
-                          type="button"
-                          className="fsh-linkBtn is-danger"
-                          disabled={isBusy}
-                          onClick={() => handleRevertScan(s)}
-                        >
-                          스캔 취소
-                        </button>
+                      <td className="fsh-actionCol">
+                        <div className="fsh-rowActions">
+                          <button type="button" className="fsh-rowBtn" onClick={() => goDetail(s.shipId)}>
+                            상세
+                          </button>
+                          <button
+                            type="button"
+                            className="fsh-rowBtn is-danger"
+                            disabled={isBusy}
+                            onClick={() => handleRevertScan(s)}
+                          >
+                            스캔 취소
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
