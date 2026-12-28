@@ -6,8 +6,8 @@ import type { FacilityDetailResponse, FacilityUpdateRequest, StatusType } from "
 import { FacilityApi, STATUS_TYPE_LABEL } from "@/api/equipment/Facility";
 import { EquipmentApi } from "@/api/master/Equipment";
 import { FactoryZoneApi } from "@/api/master/FactoryZone";
-import type { UserOptionResponse } from "@/api/User";
-import { UserApi } from "@/api/User";
+import type { UserOptionResponse } from "@/api/system/User";
+import { UserApi } from "@/api/system/User";
 import { AttachmentApi } from "@/api/Attachment";
 import Spinner from "@/components/common/Spinner";
 import { apiClient } from "@/api/apiClient";

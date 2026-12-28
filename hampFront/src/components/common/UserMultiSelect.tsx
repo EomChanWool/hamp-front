@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { UserOptionResponse } from "@/api/User";
+import type { UserOptionResponse } from "@/api/system/User";
 import "@/pages/layout/Layout.css";
 
 /**

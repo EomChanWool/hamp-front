@@ -1,10 +1,10 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import type { UserCreateRequest } from "@/api/User";
+import type { UserCreateRequest } from "@/api/system/User";
 import type { AuthGroupResponse } from "@/api/system/AuthGroup";
 import { AuthGroupApi } from "@/api/system/AuthGroup";
-import { UserApi } from "@/api/User";
+import { UserApi } from "@/api/system/User";
 import { isValidPhone } from "@/utils/common";
 import "@/pages/layout/Layout.css";
 import './SystemUser.css';

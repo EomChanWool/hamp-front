@@ -5,7 +5,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { WorkOrderApi } from "@/api/seed/WorkOrder";
-import { UserApi, type UserOptionResponse } from "@/api/User";
+import { UserApi, type UserOptionResponse } from "@/api/system/User";
 import {
   SalesOrderApi,
   type InstructQtyPreviewLineResponse,

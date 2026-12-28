@@ -8,7 +8,7 @@ import { Badge } from '@/components/common/Badge'
 import Spinner from '@/components/common/Spinner'
 import { SelectBox, type SelectBoxOption } from '@/components/common/SelectBox'
 import { formatDateTime } from '@/utils/common'
-import { UserApi, type UserOptionResponse } from '@/api/User'
+import { UserApi, type UserOptionResponse } from '@/api/system/User'
 import {
   FiberWorkOrderApi,
   type FiberInputReceiptResponse,
