@@ -18,22 +18,6 @@
   font-weight: 600;
 }
 
-/* 체크박스 */
-.fsh-check {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary, #57d3a1);
-  cursor: pointer;
-  vertical-align: middle;
-}
-.fsh-check.is-blue {
-  accent-color: var(--blue, #2563eb);
-}
-.fsh-check:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 /* 선택된 행 */
 .fsh-lotTable tbody tr.fsh-on td {
   background: var(--primary-light, #dff7ec);

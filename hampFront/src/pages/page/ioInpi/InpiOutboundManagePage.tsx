@@ -471,7 +471,7 @@ export function InpiOutboundManagePage() {
                 <th style={{ width: 44 }}>
                   <input
                     type="checkbox"
-                    className="fsh-check is-blue"
+                    className="checkbox"
                     aria-label="전체 선택"
                     checked={allSelected}
                     disabled={scanned.length === 0 || isBusy}
@@ -506,7 +506,7 @@ export function InpiOutboundManagePage() {
                       <td>
                         <input
                           type="checkbox"
-                          className="fsh-check is-blue"
+                          className="checkbox"
                           aria-label={`${s.shipId} 선택`}
                           checked={on}
                           disabled={isBusy}
