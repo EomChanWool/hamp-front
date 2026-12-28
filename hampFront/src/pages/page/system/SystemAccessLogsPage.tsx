@@ -9,8 +9,8 @@ import { CusPagination } from "@components/table/CusPagination";
 import { formatDateTime } from "@/utils/common";
 import { useTableSorting } from "@/hooks/useTableSorting";
 import Spinner from "@/components/common/Spinner";
-import { UserLoginApi } from "@/api/UserLogin";
-import type { UserLoginResponse, UserLoginStatus } from "@/api/UserLogin";
+import { UserLoginApi } from "@/api/system/UserLogin";
+import type { UserLoginResponse, UserLoginStatus } from "@/api/system/UserLogin";
 
 // 접속상태 코드 → 화면 표시명
 const STATUS_LABEL: Record<UserLoginStatus, string> = {
