@@ -326,7 +326,7 @@ export function InpiDeliveryManagePage() {
             case 'confirm':
                 return {
                     title: `${d.deliCode} ${d.status === 'REJECTED' ? '다시 확인' : '확인'}할까요?`,
-                    description: `확인하면 납품이 완료되고 수주 ${d.orderCode}도 완료(COMPLETED)로 닫힙니다. 완료된 납품은 수정 · 취소할 수 없습니다(필요하면 확인 취소).`,
+                    description: `확인하면 납품이 완료되고 수주 ${d.orderCode}도 완료(COMPLETED)로 닫힙니다. 완료된 납품은 수정할 수 없습니다(필요하면 확인 취소).`,
                     okLabel: d.status === 'REJECTED' ? '다시 확인' : '확인',
                     okClassName: 'primaryButton',
                     onOk: async () => {
