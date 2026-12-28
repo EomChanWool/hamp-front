@@ -488,7 +488,7 @@ export function SeedOutboundManagePage() {
                 <th style={{ width: 44 }}>
                   <input
                     type="checkbox"
-                    className="sodCheck"
+                    className="checkbox"
                     aria-label="전체 선택"
                     checked={allSelected}
                     disabled={pending.length === 0 || isBusy}
@@ -502,7 +502,7 @@ export function SeedOutboundManagePage() {
                 <th>담당자</th>
                 <th>스캔 완료</th>
                 <th>출고일자</th>
-                <th />
+                <th className="sodPendActions">관리</th>
               </tr>
             </thead>
             <tbody>
@@ -525,7 +525,7 @@ export function SeedOutboundManagePage() {
                       <td>
                         <input
                           type="checkbox"
-                          className="sodCheck"
+                          className="checkbox"
                           aria-label={`${s.shipId} 선택`}
                           checked={on}
                           disabled={isBusy}
@@ -533,7 +533,7 @@ export function SeedOutboundManagePage() {
                         />
                       </td>
                       <td>
-                        <span className="food-table-code-cell">{s.shipId}</span>
+                        <span className="sodPendCode">{s.shipId}</span>
                       </td>
                       <td>
                         {s.bpNm || "-"}
@@ -546,17 +546,19 @@ export function SeedOutboundManagePage() {
                       <td className="sodPendTime">{formatDateTime(s.updatedAt)}</td>
                       <td>{s.shipDate || "-"}</td>
                       <td className="sodPendActions">
-                        <button type="button" className="sodLinkBtn" onClick={() => goDetail(s.shipId)}>
-                          상세
-                        </button>
-                        <button
-                          type="button"
-                          className="sodApproveBtn"
-                          disabled={isBusy}
-                          onClick={() => approve([s])}
-                        >
-                          {isApproving ? "승인 중..." : "승인"}
-                        </button>
+                        <div className="sodRowActions">
+                          <button type="button" className="sodRowBtn" onClick={() => goDetail(s.shipId)}>
+                            상세
+                          </button>
+                          <button
+                            type="button"
+                            className="sodRowBtn is-primary"
+                            disabled={isBusy}
+                            onClick={() => approve([s])}
+                          >
+                            {isApproving ? "승인 중..." : "승인"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
