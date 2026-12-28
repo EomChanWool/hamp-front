@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CubeIcon, Square3Stack3DIcon } from '@heroicons/react/24/outline'
-import { UserApi, type UserOptionResponse } from '@/api/User'
+import { UserApi, type UserOptionResponse } from '@/api/system/User'
 import {
   FiberSalesOrderApi,
   type FiberSalesOrderDetailResponse,

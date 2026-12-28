@@ -1,6 +1,6 @@
 import { apiClient } from '@/api/apiClient';
 import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
-import type { AuthGroupDetailResponse } from './auth/Auth';
+import type { AuthGroupDetailResponse } from '@/api/system/AuthGroup';
 
 /** 회원 등록(가입) 요청 */
 export interface UserCreateRequest {

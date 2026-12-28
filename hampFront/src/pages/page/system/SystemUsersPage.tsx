@@ -13,9 +13,9 @@ import { formatDateTime } from "@/utils/common";
 import { useTableSorting } from "@/hooks/useTableSorting";
 import type {
   UserResponse,
-} from "@/api/User";
+} from "@/api/system/User";
 import Spinner from "@/components/common/Spinner";
-import { UserApi } from "@/api/User";
+import { UserApi } from "@/api/system/User";
 
 export function SystemUsersPage() {
   const navigate = useNavigate();

@@ -8,7 +8,7 @@ import { Badge } from "@/components/common/Badge";
 import Spinner from "@/components/common/Spinner";
 import { SelectBox, type SelectBoxOption } from "@/components/common/SelectBox";
 import { WorkOrderApi, type WorkOrderRoutingStepResponse, type WorkOrderRoutingStepMaterialResponse } from "@/api/seed/WorkOrder";
-import { UserApi, type UserOptionResponse } from "@/api/User";
+import { UserApi, type UserOptionResponse } from "@/api/system/User";
 import { SalesOrderApi, type SalesOrderDetailResponse } from "@/api/sales/SalesOrder";
 import { unitText } from "@/utils/workOrderCalc";
 import {

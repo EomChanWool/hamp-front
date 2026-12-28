@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ColumnDef, SortingState } from '@tanstack/react-table';
 import { Panel } from '@components/card/Panel';
 import { SearchBand, type SearchField } from '@components/search/SearchBand';
@@ -33,6 +33,30 @@ const EMPTY_FILTERS = {
     itemCode: '',
     itemNm: '',
     ioType: '',
+};
+
+/** 증감 방향과 상관없이 고유한 스타일을 쓰는 처리구분 */
+const SPECIAL_BADGES: Record<string, { className: string; icon: ReactNode }> = {
+    조정: { className: 'badge warn', icon: <PenIcon /> },
+    신고입고취소: { className: 'badge muted', icon: <RotateIcon /> },
+};
+
+/** 그 외는 수량으로 증가/감소 자동 판별 */
+const getBadge = ({ ioType, decreaseQty }: StockHistoryResponse) => {
+    if (SPECIAL_BADGES[ioType]) return SPECIAL_BADGES[ioType];
+
+    if (decreaseQty > 0) {
+        return {
+            className: 'badge info',
+            icon: (
+                <span style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}>
+                    <TriangleIcon />
+                </span>
+            ),
+        };
+    }
+
+    return { className: 'badge danger', icon: <TriangleIcon /> };
 };
 
 export function SeedInventoryManagePage() {
@@ -438,33 +462,12 @@ export function SeedInventoryManagePage() {
                         );
                     }
 
-                    const ioType = row.original.ioType;
-
-                    let badgeClass = 'badge info';
-                    let iconNode = null;
-
-                    if (ioType === '조정') {
-                        badgeClass = 'badge warn';
-                        iconNode = <PenIcon />;
-                    } else if (ioType === '신고입고취소') {
-                        badgeClass = 'badge muted';
-                        iconNode = <RotateIcon />;
-                    } else if (ioType === '생산투입') {
-                        badgeClass = 'badge info';
-                        iconNode = (
-                            <span style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}>
-                                <TriangleIcon />
-                            </span>
-                        );
-                    } else {
-                        badgeClass = 'badge danger';
-                        iconNode = <TriangleIcon />;
-                    }
+                    const { className, icon } = getBadge(row.original);
 
                     return (
-                        <span className={badgeClass} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            {iconNode}
-                            {ioType}
+                        <span className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            {icon}
+                            {row.original.ioType}
                         </span>
                     );
                 },
@@ -606,16 +609,16 @@ export function SeedInventoryManagePage() {
     return (
         <section className="screenStack">
             <Panel
-              title="재고이력 관리 목록"
-              toolbar={
-                <SearchBand
-                  fields={searchFields}
-                  onSearch={handleSearch}
-                  onReset={handleReset}
-                  onRegister={handleStartCreate}
-                  registerLabel="재고 조정 등록"
-                />
-              }
+                title="재고이력 관리 목록"
+                toolbar={
+                    <SearchBand
+                        fields={searchFields}
+                        onSearch={handleSearch}
+                        onReset={handleReset}
+                        onRegister={handleStartCreate}
+                        registerLabel="재고 조정 등록"
+                    />
+                }
             >
                 <div className="relative min-h-[300px]">
                     {isLoading ? (

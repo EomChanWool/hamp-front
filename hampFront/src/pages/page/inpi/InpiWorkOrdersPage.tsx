@@ -11,7 +11,7 @@ import Spinner from '@/components/common/Spinner'
 import { useTableSorting } from '@/hooks/useTableSorting'
 import { formatDateTime } from '@/utils/common'
 import { BP_DIVISION, BusinessPartnerApi, type BusinessPartnerOptionResponse } from '@/api/sales/BusinessPartner'
-import { UserApi, type UserOptionResponse } from '@/api/User'
+import { UserApi, type UserOptionResponse } from '@/api/system/User'
 import { FiberWorkOrderApi, type FiberWorkOrderResponse } from '@/api/inpi/FiberWorkOrder'
 import {
   FIBER_WO_STATUS_LABEL,

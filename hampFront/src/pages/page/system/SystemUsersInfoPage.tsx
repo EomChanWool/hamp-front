@@ -4,7 +4,7 @@ import { Badge } from "@components/common/Badge";
 import { formatDateTime } from "@/utils/common";
 import { apiClient } from "@/api/apiClient";
 import { useAuth } from "@/context/AuthContext";
-import type { UserDetailResponse, ApiResponseUserDetailResponse, UserUpdateRequest } from "@/api/User";
+import type { UserDetailResponse, ApiResponseUserDetailResponse, UserUpdateRequest } from "@/api/system/User";
 import Spinner from "@/components/common/Spinner";
 import { isValidPhone } from "@/utils/common";
 import "./SystemUser.css";

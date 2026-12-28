@@ -10,8 +10,8 @@ import type {
     AuthGroupResponse,
     AuthGroupDetailResponse,
     AuthGroupUpdateRequest,
-} from "@/api/auth/Auth";
-import { AuthGroupApi } from "@/api/auth/Auth";
+} from "@/api/system/AuthGroup";
+import { AuthGroupApi } from "@/api/system/AuthGroup";
 import type { MenuResponse } from "@/api/Menu";
 import { MenuApi } from "@/api/Menu";
 import { useMenuPermission, buildMenuPermState, flattenMenuTree } from "@/hooks/usePermission";
