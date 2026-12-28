@@ -86,7 +86,7 @@ export function SystemUserPermissionsCreatePage() {
         return true;
     };
 
-    // 2. 권한 그룹 생성
+    // 2. 권한 그룹 등록
     const handleSubmit = async (e: SyntheticEvent) => {
         e.preventDefault();
         if (!validateForm()) return;
@@ -102,12 +102,12 @@ export function SystemUserPermissionsCreatePage() {
         setIsSubmitting(true);
         try {
             await AuthGroupApi.create(payload);
-            alert("권한 그룹이 성공적으로 생성되었습니다.");
+            alert("권한 그룹이 성공적으로 등록되었습니다.");
             navigate({ pathname: "/system/auths", search: location.search });
         } catch (error) {
-            console.error("권한 그룹 생성 실패:", error);
+            console.error("권한 그룹 등록 실패:", error);
             const message = axios.isAxiosError(error) ? error.response?.data?.message : null;
-            alert(message || "권한 그룹 생성 중 오류가 발생했습니다.");
+            alert(message || "권한 그룹 등록 중 오류가 발생했습니다.");
         } finally {
             setIsSubmitting(false);
         }
@@ -279,7 +279,7 @@ export function SystemUserPermissionsCreatePage() {
 
                         <div className="formActions">
                             <button type="submit" className="primaryButton" disabled={isSubmitting}>
-                                {isSubmitting ? "생성 중..." : "생성"}
+                                {isSubmitting ? "등록 중..." : "등록"}
                             </button>
                             <button type="button" className="ghostButton" onClick={handleCancel} disabled={isSubmitting}>
                                 취소

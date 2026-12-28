@@ -2,7 +2,7 @@ import { apiClient } from '@/api/apiClient';
 import type { ApiResponse } from '@/api/Common';
 import type { MenuPermissionRequest, MenuPermissionResponse } from '@/api/Menu';
 
-/** 권한 그룹 응답 (리스트용 및 생성/수정 응답) */
+/** 권한 그룹 응답 (리스트용 및 등록/수정 응답) */
 export interface AuthGroupResponse {
   authId: string;
   authNm: string;
@@ -16,7 +16,7 @@ export interface AuthGroupOptionResponse {
   authNm: string;
 }
 
-/** 권한 그룹 생성 요청 */
+/** 권한 그룹 등록 요청 */
 export interface AuthGroupCreateRequest {
   authId: string;
   authNm: string;
@@ -72,7 +72,7 @@ export const AuthGroupApi = {
     return res.data;
   },
 
-  /** 권한 그룹 생성 */
+  /** 권한 그룹 등록 */
   create: async (data: AuthGroupCreateRequest): Promise<ApiResponseAuthGroupResponse> => {
     const res = await apiClient.post('/auth-groups', data);
     return res.data;
