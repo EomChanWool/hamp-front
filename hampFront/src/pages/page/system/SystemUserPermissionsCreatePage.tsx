@@ -7,7 +7,7 @@ import { MenuApi } from "@/api/Menu";
 import { AuthGroupApi } from "@/api/system/AuthGroup";
 import type { AuthGroupCreateRequest } from "@/api/system/AuthGroup";
 import { useMenuPermission, buildMenuPermState } from "@/hooks/usePermission";
-import { MenuPermissionMatrix, searchTopMenus } from "@/components/permission/MenuPermissionMatrix";
+import { MenuPermissionMatrix, searchTopMenus, groupTopMenus } from "@/components/permission/MenuPermissionMatrix";
 import { removeHiddenMenus } from "@/utils/hiddenMenu";
 import "@/pages/layout/Layout.css";
 import "@components/permission/PermissonBoard.css";
@@ -118,6 +118,12 @@ export function SystemUserPermissionsCreatePage() {
     };
 
     const visibleMenus = useMemo(() => searchTopMenus(menus, query), [menus, query]);
+
+    // 요약 패널: 업무 그룹별 조회 가능 메뉴
+    const summaryGroups = groupTopMenus(menus).map((group) => ({
+        ...group,
+        picked: group.menus.filter((m) => getPerm(m.menuId).read),
+    }));
 
     const summaryRows: { label: string; value: string }[] = [
         { label: "그룹 ID", value: form.authId.trim() },
@@ -264,16 +270,30 @@ export function SystemUserPermissionsCreatePage() {
                             </dl>
 
                             <p className="permAsideSub">조회 가능 메뉴</p>
-                            {pickedMenus.length > 0 ? (
-                                <div className="permAsideChips">
-                                    {pickedMenus.map((m) => (
-                                        <span key={m.menuId} className="permAsideChip">
-                                            {m.menuNm}
-                                        </span>
+                            {summaryGroups.length > 0 ? (
+                                <ul className="permAsideGroups">
+                                    {summaryGroups.map((group) => (
+                                        <li key={group.key} className="permAsideGroup">
+                                            <div className="permAsideGroupHead">
+                                                <span className="permAsideGroupName">{group.label}</span>
+                                                <span className={`permAsideGroupCount ${group.picked.length ? "" : "isNone"}`}>
+                                                    {group.picked.length} / {group.menus.length}
+                                                </span>
+                                            </div>
+                                            {group.picked.length > 0 ? (
+                                                <ul className="permAsideMenus">
+                                                    {group.picked.map((m) => (
+                                                        <li key={m.menuId}>{m.menuNm}</li>
+                                                    ))}
+                                                </ul>
+                                            ) : (
+                                                <p className="permAsideEmpty">선택한 메뉴 없음</p>
+                                            )}
+                                        </li>
                                     ))}
-                                </div>
+                                </ul>
                             ) : (
-                                <p className="permAsideEmpty">조회 권한을 선택한 메뉴가 없습니다.</p>
+                                <p className="permAsideEmpty">표시할 메뉴가 없습니다.</p>
                             )}
                         </section>
 
