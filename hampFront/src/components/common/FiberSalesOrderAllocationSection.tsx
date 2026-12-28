@@ -78,7 +78,7 @@ export function buildFiberAllocationLegendItems(
     items.push({
       code: line.productItemCode,
       label: line.productItemNm || line.productItemCode,
-      colorIndex: getFiberProductColorIndex(line.productItemCode, idx),
+      colorIndex: getFiberProductColorIndex(line.productItemCode, idx, line.productItemNm),
     });
   });
   return items.sort((a, b) => a.colorIndex - b.colorIndex);
