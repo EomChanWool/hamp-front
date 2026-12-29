@@ -264,9 +264,9 @@ export function SystemUsersPage() {
             return val ? val : "-";
           },
         },
-        {
-          accessorKey: "position",
-          header: "직책",
+         {
+          accessorKey: "belong",
+          header: "소속",
           cell: ({ getValue }) => {
             const val =
               getValue<string>();
@@ -275,8 +275,8 @@ export function SystemUsersPage() {
           },
         },
         {
-          accessorKey: "belong",
-          header: "소속",
+          accessorKey: "position",
+          header: "직책",
           cell: ({ getValue }) => {
             const val =
               getValue<string>();
