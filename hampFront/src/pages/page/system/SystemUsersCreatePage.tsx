@@ -176,7 +176,7 @@ export function SystemUsersCreatePage() {
               <div className="formCardHead">
                 <div>
                   <h2 className="formCardTitle" id="user-sec-basic">기본정보</h2>
-                  <p className="formCardDesc">사용자를 구분하는 ID와 이름, 연락처, 직책, 소속을 입력합니다.</p>
+                  <p className="formCardDesc">사용자를 구분하는 ID와 이름, 연락처, 소속, 직책을 입력합니다.</p>
                 </div>
               </div>
 
