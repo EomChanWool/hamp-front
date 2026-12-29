@@ -905,8 +905,9 @@
 /* 배분 막대 (수정 모드 / 상세 읽기 모드 공용) */
 .fsoAllocBar {
   display: flex;
-  height: 34px;
-  border-radius: 10px;
+  width: 50%;
+  height: 10px;
+  border-radius: 5px;
   overflow: hidden;
   background: var(--fso-seg-rest);
 }
@@ -921,7 +922,7 @@
   overflow: hidden;
   text-overflow: ellipsis; /* 구간이 좁으면 말줄임 (전체 내용은 title 로 확인) */
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 0px;
   font-weight: 600;
   color: #fff;
   transition: width 0.2s;
@@ -942,6 +943,7 @@
 
 /* 배분 합계 / 상태 문구 */
 .fsoAllocMeta {
+  width: 50%;
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
