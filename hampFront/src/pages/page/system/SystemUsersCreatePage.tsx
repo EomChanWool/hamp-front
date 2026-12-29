@@ -154,8 +154,8 @@ export function SystemUsersCreatePage() {
     { label: "사용자ID", value: form.userId.trim() },
     { label: "이름", value: form.userNm.trim() },
     { label: "전화번호", value: form.phone?.trim() ?? "" },
-    { label: "직책", value: form.position?.trim() ?? "" },
     { label: "소속", value: form.belong },
+    { label: "직책", value: form.position?.trim() ?? "" },
     { label: "권한 그룹", value: selectedAuthNames },
   ];
 
@@ -239,7 +239,7 @@ export function SystemUsersCreatePage() {
                     disabled={isSubmitting}
                   />
                 </div>
-                
+
                 <div className="formField col3">
                   <label className="formLabel" htmlFor="user-position">직책</label>
                   <input
