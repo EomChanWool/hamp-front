@@ -2,21 +2,34 @@ import { apiClient } from '@/api/apiClient';
 import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
 import type { AuthGroupDetailResponse } from '@/api/system/AuthGroup';
 
+/** 회원 소속 */
+export const BELONG_LIST = ['식품', '작물', '사무'] as const;
+export type Belong = (typeof BELONG_LIST)[number];
+
+/** 소속 SelectBox 옵션 */
+export const BELONG_OPTIONS = BELONG_LIST.map((v) => ({ value: v, label: v }));
+
+/** 선택 가능한 소속 값인지 확인 */
+export const isBelong = (value: string): value is Belong =>
+  (BELONG_LIST as readonly string[]).includes(value);
+
 /** 회원 등록(가입) 요청 */
 export interface UserCreateRequest {
   userId: string;
   userNm: string;
   phone?: string | null;
   position?: string | null;
+  belong: Belong;
   authIds: string[];
 }
 
 /** 회원 정보 수정 요청 */
 export interface UserUpdateRequest {
-  userNm?: string | null;
+  userNm: string;
   phone?: string | null;
   position?: string | null;
-  authIds?: string[] | null;
+  belong: Belong;
+  authIds: string[];
 }
 
 /** 회원 정보 응답 Data */
@@ -25,6 +38,7 @@ export interface UserResponse {
   userNm: string;
   phone: string;
   position: string;
+  belong: Belong;
   use: boolean;
   passwordChanged: boolean;
   createdAt: string;
@@ -42,6 +56,7 @@ export interface UserDetailResponse {
   userNm: string;
   phone: string;
   position: string;
+  belong: Belong;
   use: boolean;
   passwordChanged: boolean;
   createdAt: string;
@@ -110,8 +125,8 @@ export const UserApi = {
   },
 
   /** 회원 셀렉트 옵션 조회 */
-    getOptions: async (): Promise<ApiResponseListUserOptionResponse> => {
-      const res = await apiClient.get<ApiResponseListUserOptionResponse>('/users/options');
-      return res.data;
-    },
+  getOptions: async (): Promise<ApiResponseListUserOptionResponse> => {
+    const res = await apiClient.get<ApiResponseListUserOptionResponse>('/users/options');
+    return res.data;
+  },
 };

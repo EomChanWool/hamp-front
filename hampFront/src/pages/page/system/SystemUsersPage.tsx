@@ -275,6 +275,16 @@ export function SystemUsersPage() {
           },
         },
         {
+          accessorKey: "belong",
+          header: "소속",
+          cell: ({ getValue }) => {
+            const val =
+              getValue<string>();
+
+            return val ? val : "-";
+          },
+        },
+        {
           accessorKey: "use",
           header: "사용여부",
           cell: ({ getValue }) => (

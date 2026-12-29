@@ -11,6 +11,7 @@ import "./SystemUser.css";
 import { useNavigate } from "react-router-dom";
 import {
   BriefcaseIcon,
+  BuildingOfficeIcon,
   CalendarDaysIcon,
   CheckBadgeIcon,
   IdentificationIcon,
@@ -127,6 +128,12 @@ export function SystemUsersInfoPage() {
       return;
     }
 
+    // 소속은 이 화면에서 변경할 수 없지만 수정 API의 필수값이라 기존 값을 그대로 보낸다
+    if (!user.belong) {
+      alert("소속이 지정되어 있지 않습니다. 관리자에게 문의해주세요.");
+      return;
+    }
+
     // 비밀번호 검증
     const wantsPasswordChange = !!(passwordForm.current || passwordForm.new || passwordForm.confirm);
     if (wantsPasswordChange) {
@@ -160,6 +167,7 @@ export function SystemUsersInfoPage() {
         userNm,
         phone: phone || null,
         position: position || null,
+        belong: user.belong,
         authIds: form.authIds,
       };
 
@@ -299,6 +307,10 @@ export function SystemUsersInfoPage() {
               ) : (
                 user.position || "-"
               )}
+            </Row>
+
+            <Row icon={<BuildingOfficeIcon />} label="소속">
+              {user.belong || "-"}
             </Row>
 
             <Row icon={<CheckBadgeIcon />} label="사용 여부">
