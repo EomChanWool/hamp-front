@@ -1,13 +1,17 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import type { UserCreateRequest } from "@/api/system/User";
+import type { Belong, UserCreateRequest } from "@/api/system/User";
 import type { AuthGroupResponse } from "@/api/system/AuthGroup";
 import { AuthGroupApi } from "@/api/system/AuthGroup";
-import { UserApi } from "@/api/system/User";
+import { UserApi, BELONG_OPTIONS, isBelong } from "@/api/system/User";
+import { SelectBox } from "@/components/common/SelectBox";
 import { isValidPhone } from "@/utils/common";
 import "@/pages/layout/Layout.css";
 import './SystemUser.css';
+
+// 선택 전에는 소속이 비어 있으므로 폼에서는 "" 허용
+type CreateForm = Omit<UserCreateRequest, "belong"> & { belong: Belong | "" };
 
 export function SystemUsersCreatePage() {
   const navigate = useNavigate();
@@ -17,11 +21,12 @@ export function SystemUsersCreatePage() {
   const [isLoadingGroups, setIsLoadingGroups] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [form, setForm] = useState<UserCreateRequest>({
+  const [form, setForm] = useState<CreateForm>({
     userId: "",
     userNm: "",
     phone: "",
     position: "",
+    belong: "",
     authIds: [],
   });
 
@@ -50,7 +55,7 @@ export function SystemUsersCreatePage() {
     };
   }, []);
 
-  const handleChange = (key: keyof UserCreateRequest, value: string) => {
+  const handleChange = (key: keyof CreateForm, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -85,6 +90,10 @@ export function SystemUsersCreatePage() {
       alert("이름을 입력해주세요.");
       return false;
     }
+    if (!isBelong(form.belong)) {
+      alert("소속을 선택해주세요.");
+      return false;
+    }
     if (!form.authIds || form.authIds.length === 0) {
       alert("최소 하나 이상의 권한 그룹을 선택해주세요.");
       return false;
@@ -108,6 +117,7 @@ export function SystemUsersCreatePage() {
       userNm: form.userNm.trim(),
       phone: form.phone?.trim() ? form.phone.trim() : null,
       position: form.position?.trim() ? form.position.trim() : null,
+      belong: form.belong as Belong, // validateForm에서 확인됨
       authIds: form.authIds ?? [],
     };
 
@@ -145,6 +155,7 @@ export function SystemUsersCreatePage() {
     { label: "이름", value: form.userNm.trim() },
     { label: "전화번호", value: form.phone?.trim() ?? "" },
     { label: "직책", value: form.position?.trim() ?? "" },
+    { label: "소속", value: form.belong },
     { label: "권한 그룹", value: selectedAuthNames },
   ];
 
@@ -165,7 +176,7 @@ export function SystemUsersCreatePage() {
               <div className="formCardHead">
                 <div>
                   <h2 className="formCardTitle" id="user-sec-basic">기본정보</h2>
-                  <p className="formCardDesc">사용자를 구분하는 ID와 이름, 연락처, 직책을 입력합니다.</p>
+                  <p className="formCardDesc">사용자를 구분하는 ID와 이름, 연락처, 직책, 소속을 입력합니다.</p>
                 </div>
               </div>
 
@@ -216,6 +227,19 @@ export function SystemUsersCreatePage() {
                   />
                 </div>
 
+                <div className="formField col3">
+                  <label className="formLabel" htmlFor="user-belong">
+                    소속 <span className="required" aria-hidden="true">*</span>
+                  </label>
+                  <SelectBox
+                    id="user-belong"
+                    value={form.belong}
+                    options={BELONG_OPTIONS}
+                    onChange={(value) => handleChange("belong", value)}
+                    disabled={isSubmitting}
+                  />
+                </div>
+                
                 <div className="formField col3">
                   <label className="formLabel" htmlFor="user-position">직책</label>
                   <input

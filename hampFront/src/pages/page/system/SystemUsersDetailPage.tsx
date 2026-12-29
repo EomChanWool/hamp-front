@@ -8,7 +8,7 @@ import type { UserDetailResponse, UserUpdateRequest } from "@/api/system/User";
 import type { AuthGroupResponse } from "@/api/system/AuthGroup";
 import type { MenuResponse } from "@/api/Menu";
 import Spinner from "@/components/common/Spinner";
-import { UserApi } from "@/api/system/User";
+import { UserApi, BELONG_OPTIONS, isBelong } from "@/api/system/User";
 import { AuthGroupApi } from "@/api/system/AuthGroup";
 import { MenuApi } from "@/api/Menu";
 import { MENU_PERM_ACTIONS, buildMenuPermState } from "@/hooks/usePermission";
@@ -164,6 +164,7 @@ export function SystemUserDetailPage() {
     userNm: "",
     phone: "",
     position: "",
+    belong: "",
     use: "",
     createdAt: "",
   });
@@ -177,6 +178,14 @@ export function SystemUserDetailPage() {
       fields: [
         { label: "이름", key: "userNm", editable: true, required: true },
         { label: "전화번호", key: "phone", editable: true },
+         {
+          label: "소속",
+          key: "belong",
+          editable: true,
+          required: true,
+          options: BELONG_OPTIONS,
+          placeholder: "소속 선택",
+        },
         { label: "직책", key: "position", editable: true },
       ],
     },
@@ -241,6 +250,7 @@ export function SystemUserDetailPage() {
           userNm: userData.userNm || "",
           phone: userData.phone || "",
           position: userData.position || "",
+          belong: userData.belong || "",
           use: userData.use ? "Y" : "N",
           createdAt: formatDateTime(userData.createdAt),
         });
@@ -267,6 +277,7 @@ export function SystemUserDetailPage() {
         userNm: user.userNm || "",
         phone: user.phone || "",
         position: user.position || "",
+        belong: user.belong || "",
         use: user.use ? "Y" : "N",
         createdAt: formatDateTime(user.createdAt),
       });
@@ -287,6 +298,11 @@ export function SystemUserDetailPage() {
       alert("이름을 입력해주세요.");
       return;
     }
+    const { belong } = form;
+    if (!isBelong(belong)) {
+      alert("소속을 선택해주세요.");
+      return;
+    }
     if (!authIds || authIds.length === 0) {
       alert("최소 하나 이상의 권한 그룹을 선택해주세요.");
       return;
@@ -302,6 +318,7 @@ export function SystemUserDetailPage() {
         userNm: form.userNm.trim(),
         phone: form.phone?.trim() ? form.phone.trim() : null,
         position: form.position?.trim() ? form.position.trim() : null,
+        belong,
         authIds,
       };
 
