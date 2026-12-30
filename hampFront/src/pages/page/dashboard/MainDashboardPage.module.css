@@ -67,10 +67,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-.clock span {
+.live {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   font-size: 13px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.live i {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #17875f;
 }
 
 .content {
@@ -96,6 +108,12 @@
   padding: 48px 16px;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.errorText {
+  margin: 0;
+  font-size: 13px;
+  color: #c0293d;
 }
 
 .statGrid {
@@ -425,6 +443,10 @@
   .clock {
     text-align: left;
   }
+
+  .live {
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 480px) {
@@ -434,6 +456,10 @@
 }
 
 /* 다크모드 강조색 - 식품동 생산현황과 동일 */
+:global([data-theme='dark']) .live i {
+  background: #57d3a1;
+}
+
 :global([data-theme='dark']) .toneBlue {
   --tone: #60a5fa;
 }

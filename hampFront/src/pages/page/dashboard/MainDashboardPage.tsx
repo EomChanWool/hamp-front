@@ -11,7 +11,8 @@ import {
 import { Panel } from "@components/card/Panel";
 import type { Belong } from "@/api/system/User";
 import { useAuth } from "@/context/AuthContext";
-import { CROP_MOCK, FOOD_MOCK, type StageKey } from "./mockData";
+import { CROP_MOCK, FOOD_MOCK, type DefectSummary, type DeliverySummary, type HullSummary, type OrderSummary, type ProductionSummary, type StageKey } from "./mockData";
+import { useFoodDashboard } from "@/hooks/useFoodDashboard";
 import styles from "./MainDashboardPage.module.css";
 
 // ── 소속별 접근 규칙 ─────────────────────────────────────────────────────────
@@ -64,8 +65,8 @@ function StatCard({ label, value, note, tone, Icon }: { label: string; value: nu
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
-/** 섬유동 작업현황판과 같은 형식의 시계 */
-function Clock() {
+/** 생산현황판과 같은 형식의 시계. status 는 날짜 뒤에 붙는 갱신 상태 */
+function Clock({ live, status }: { live: boolean; status?: string }) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -77,112 +78,143 @@ function Clock() {
   return (
     <div className={styles.clock}>
       <strong>{two(now.getHours())}:{two(now.getMinutes())}</strong>
-      <span>
+      <span className={styles.live}>
+        {live && <i aria-hidden="true" />}
         {now.getFullYear()}-{two(now.getMonth() + 1)}-{two(now.getDate())} ({WEEK[now.getDay()]})
+        {status ? ` · ${status}` : ""}
       </span>
     </div>
   );
 }
 
-function DivisionDashboard({ division }: { division: Division }) {
-  // TODO: API 연결 시 이 줄을 실제 조회로 교체
-  const data = division === "food" ? FOOD_MOCK : CROP_MOCK;
+interface DivisionData {
+  orders: OrderSummary | null;
+  production: ProductionSummary | null;
+  delivery: DeliverySummary;
+  defects: DefectSummary;
+  hull?: HullSummary | null;
+}
+
+function DivisionDashboard({ division, data }: { division: Division; data: DivisionData }) {
   const { orders, production, delivery, defects, hull } = data;
+  const isFood = division === "food";
   const onTimeRate = delivery.completed > 0 ? Math.round((delivery.onTime / delivery.completed) * 100) : null;
+  // 식품동에서 납기 준수율·불량 현황만 아직 목업
+  const mockBadge = isFood ? <span className={styles.mockBadge}>목업 데이터</span> : null;
 
   return (
     <div className={styles.content}>
-      <div className={styles.statGrid}>
-        <StatCard label="전체 수주" value={orders.total} note={`진행중 ${orders.inProgress} · 완료 ${orders.completed}`} tone={styles.toneBlue} Icon={DocumentTextIcon} />
-        <StatCard label="이번달 입고완료" value={orders.receivedThisMonth} note="입고 기록이 1건 이상 있는 수주" tone={styles.toneGreen} Icon={CheckIcon} />
-        <StatCard label="생산중" value={orders.byStage.PRODUCING} note="작업지시가 아직 완료되지 않음" tone={styles.toneAmber} Icon={ClockIcon} />
-        <StatCard label="출고가능(납품대기)" value={orders.byStage.PENDING_DELIVERY} note="재고는 다 나갔고 납품만 남음" tone={styles.toneBlue} Icon={ArchiveBoxArrowDownIcon} />
-        <StatCard label="이번달 납품완료" value={orders.deliveredThisMonth} note="납품 확정 기준" tone={styles.toneGreen} Icon={TruckIcon} />
-      </div>
-
-      <Panel title="프로세스 단계별 현황" className={styles.dashPanel}>
-        <p className={styles.panelSub}>전체 수주 {orders.total}건의 현재 단계</p>
-        <div className={styles.stageRows}>
-          {STAGES.map((stage) => {
-            const count = orders.byStage[stage.key];
-            const pct = orders.total > 0 ? (count / orders.total) * 100 : 0;
-            return (
-              <div key={stage.key} className={styles.stageRow}>
-                <span className={styles.stageName}>{stage.label}</span>
-                <span className={styles.stageTrack}>
-                  <span className={styles.stageFill} style={{ width: `${pct}%`, background: stage.color }}>
-                    {count > 0 ? `${count}건` : ""}
-                  </span>
-                </span>
-                <span className={styles.stageCount}>
-                  {count}
-                  <small>/{orders.total}</small>
-                </span>
-              </div>
-            );
-          })}
-        </div>
-        <p className={styles.note}>
-          작업지시 없음: 원료입고중 → 작업지시 미완료: 생산중 → 완료 후 가용재고 있음: 출고중, 없음: 출고가능 → 납품 확정: 납품완료
-        </p>
-      </Panel>
-
-      <div className={hull ? styles.splitRow : undefined}>
-        <Panel title="생산현황 요약" className={styles.dashPanel}>
-          <p className={styles.panelSub}>기준일 {production.baseDate}</p>
-          <div className={styles.miniGrid}>
-            <div className={styles.mini}>
-            <small>{division === "food" ? "진행중 누적 투입량" : "오늘 생산량"}</small>
-            <b>{((division === "food" ? production.inputKg : production.outputKg) ?? 0).toLocaleString()}kg</b>
+      {orders ? (
+        <>
+          <div className={styles.statGrid}>
+            <StatCard label="전체 수주" value={orders.total} note={`진행중 ${orders.inProgress} · 완료 ${orders.completed}`} tone={styles.toneBlue} Icon={DocumentTextIcon} />
+            <StatCard label="이번달 입고완료" value={orders.receivedThisMonth} note="계약 원료수량을 채운 수주" tone={styles.toneGreen} Icon={CheckIcon} />
+            <StatCard label="생산중" value={orders.byStage.PRODUCING} note="작업지시가 아직 완료되지 않음" tone={styles.toneAmber} Icon={ClockIcon} />
+            <StatCard label="출고가능(납품대기)" value={orders.byStage.PENDING_DELIVERY} note="재고는 다 나갔고 납품만 남음" tone={styles.toneBlue} Icon={ArchiveBoxArrowDownIcon} />
+            <StatCard label="이번달 납품완료" value={orders.deliveredThisMonth} note="납품 확정 기준" tone={styles.toneGreen} Icon={TruckIcon} />
           </div>
-            <div className={styles.mini}><small>작업 중</small><b>{production.working}건</b></div>
-            <div className={styles.mini}><small>오늘 시작 예정</small><b>{production.startingToday}건</b></div>
-            <div className={styles.mini}>
-              <small>시작 지연</small>
-              <b className={production.delayed > 0 ? styles.textDanger : undefined}>{production.delayed}건</b>
+
+          <Panel title="프로세스 단계별 현황" className={styles.dashPanel}>
+            <p className={styles.panelSub}>전체 수주 {orders.total}건의 현재 단계</p>
+            <div className={styles.stageRows}>
+              {STAGES.map((stage) => {
+                const count = orders.byStage[stage.key];
+                const pct = orders.total > 0 ? (count / orders.total) * 100 : 0;
+                return (
+                  <div key={stage.key} className={styles.stageRow}>
+                    <span className={styles.stageName}>{stage.label}</span>
+                    <span className={styles.stageTrack}>
+                      <span className={styles.stageFill} style={{ width: `${pct}%`, background: stage.color }}>
+                        {count > 0 ? `${count}건` : ""}
+                      </span>
+                    </span>
+                    <span className={styles.stageCount}>
+                      {count}
+                      <small>/{orders.total}</small>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-          </div>
-          {production.workOrders.length === 0 ? (
-            <p className={styles.note}>진행중인 작업지시가 없습니다.</p>
+            <p className={styles.note}>
+              작업지시 없음: 원료입고중 → 작업지시 미완료: 생산중 → 완료 후 가용재고 있음: 출고중, 없음: 출고가능 → 납품 확정: 납품완료
+            </p>
+          </Panel>
+        </>
+      ) : (
+        <p className={styles.note}>수주 현황 데이터가 아직 없습니다.</p>
+      )}
+
+      <div className={isFood ? styles.splitRow : undefined}>
+        <Panel title="생산현황 요약" className={styles.dashPanel}>
+          {production ? (
+            <>
+              <p className={styles.panelSub}>기준일 {production.baseDate}</p>
+              <div className={styles.miniGrid}>
+                <div className={styles.mini}>
+                  <small>{isFood ? "진행중 누적 투입량" : "오늘 생산량"}</small>
+                  <b>{((isFood ? production.inputKg : production.outputKg) ?? 0).toLocaleString()}kg</b>
+                </div>
+                <div className={styles.mini}><small>작업 중</small><b>{production.working}건</b></div>
+                <div className={styles.mini}><small>오늘 시작 예정</small><b>{production.startingToday}건</b></div>
+                <div className={styles.mini}>
+                  <small>시작 지연</small>
+                  <b className={production.delayed > 0 ? styles.textDanger : undefined}>{production.delayed}건</b>
+                </div>
+              </div>
+              {production.workOrders.length === 0 ? (
+                <p className={styles.note}>진행중인 작업지시가 없습니다.</p>
+              ) : (
+                <ul className={styles.workList}>
+                  {production.workOrders.map((wo) => (
+                    <li key={wo.workOrderNo} className={styles.workItem}>
+                      <span>
+                        <b>{wo.workOrderNo}</b> · {wo.salesOrderNo} {wo.customerName} · 투입 {wo.inputKg?.toLocaleString() ?? "-"}/
+                        {wo.plannedKg?.toLocaleString() ?? "-"}kg
+                      </span>
+                      <span className={styles.elapsed}>{wo.elapsed}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           ) : (
-            <ul className={styles.workList}>
-              {production.workOrders.map((wo) => (
-                <li key={wo.workOrderNo} className={styles.workItem}>
-                  <span>
-                    <b>{wo.workOrderNo}</b> · {wo.salesOrderNo} {wo.customerName} · 투입 {wo.inputKg.toLocaleString()}/
-                    {wo.plannedKg.toLocaleString()}kg
-                  </span>
-                  <span className={styles.elapsed}>{wo.elapsed}</span>
-                </li>
-              ))}
-            </ul>
+            <p className={styles.note}>생산현황 데이터가 아직 없습니다.</p>
           )}
         </Panel>
 
-        {hull && (
+        {isFood && (
           <Panel title="껍질 신고반납 현황" className={styles.dashPanel}>
-            <p className={styles.panelSub}>지금 시점 기준</p>
-            <div className={`${styles.flag} ${styles.flagWarn}`}>
-              <span className={styles.flagIcon} aria-hidden="true">
-                <ExclamationTriangleIcon />
-              </span>
-              <div className={styles.flagBody}>
-                <b>{hull.pendingCount > 0 ? `승인 대기 신고 ${hull.pendingCount}건` : "승인 대기 신고 없음"}</b>
-                {hull.pendingNote && <span>{hull.pendingNote}</span>}
-              </div>
-              <div className={styles.flagFigure}>
-                <span>껍질 현재고</span>
-                <strong>{hull.stockG.toLocaleString()}G</strong>
-              </div>
-            </div>
-            <p className={styles.note}>승인되면 신고 총수량만큼 껍질 재고가 차감됩니다. 승인 전까지는 적립된 재고가 유지됩니다.</p>
+            {hull ? (
+              <>
+                <p className={styles.panelSub}>지금 시점 기준</p>
+                <div className={`${styles.flag} ${styles.flagWarn}`}>
+                  <span className={styles.flagIcon} aria-hidden="true">
+                    <ExclamationTriangleIcon />
+                  </span>
+                  <div className={styles.flagBody}>
+                    <b>{hull.pendingCount > 0 ? `승인 대기 신고 ${hull.pendingCount}건` : "승인 대기 신고 없음"}</b>
+                    {hull.pendingNote && <span>{hull.pendingNote}</span>}
+                  </div>
+                  {/* TODO: 껍질 현재고 - 재고 API 연결 후 주석 해제
+                  <div className={styles.flagFigure}>
+                    <span>껍질 현재고</span>
+                    <strong>{hull.stockG.toLocaleString()}G</strong>
+                  </div>
+                  */}
+                </div>
+                <p className={styles.note}>승인되면 신고 총수량만큼 껍질 재고가 차감됩니다. 승인 전까지는 재고가 유지됩니다.</p>
+              </>
+            ) : (
+              <p className={styles.note}>껍질 신고 데이터가 아직 없습니다.</p>
+            )}
           </Panel>
         )}
       </div>
 
       <div className={styles.splitRow}>
         <Panel title="납기 준수율" className={styles.dashPanel}>
-          <p className={styles.panelSub}>완료 수주의 납품일이 납기일 이내였는지</p>
+          <p className={styles.panelSub}>완료 수주의 납품일이 납기일 이내였는지 {mockBadge}</p>
           <div className={`${styles.flag} ${styles.flagGood}`}>
             <span className={styles.flagIcon} aria-hidden="true">
               <CheckIcon />
@@ -202,7 +234,7 @@ function DivisionDashboard({ division }: { division: Division }) {
         </Panel>
 
         <Panel title="불량/폐기 현황" className={styles.dashPanel}>
-          <p className={styles.panelSub}>공정종료 확정 시 기록되는 불량 내역</p>
+          <p className={styles.panelSub}>공정종료 확정 시 기록되는 불량 내역 {mockBadge}</p>
           <div className={styles.flag}>
             <span className={styles.flagIcon} aria-hidden="true">
               <XCircleIcon />
@@ -232,6 +264,8 @@ export function MainDashboardPage() {
 
   // 선택값이 권한 밖이면 허용된 첫 번째 화면을 사용
   const division: Division | undefined = allowed.includes(selected) ? selected : allowed[0];
+  // 식품동 화면일 때만 1분 폴링
+  const food = useFoodDashboard(division === "food");
 
   if (!division) {
     return (
@@ -246,13 +280,29 @@ export function MainDashboardPage() {
     else void pageRef.current?.requestFullscreen();
   };
 
+  // 시계 아래 줄에 표시할 갱신 상태 (작물동은 목업이라 표시하지 않음)
+  const updateStatus =
+    division !== "food"
+      ? undefined
+      : food.updatedAt
+        ? `마지막 갱신 ${food.updatedAt.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`
+        : food.loading
+          ? "불러오는 중"
+          : undefined;
+
+  const data: DivisionData =
+    division === "food"
+      ? { orders: food.orders, production: food.production, hull: food.hull, ...FOOD_MOCK }
+      : CROP_MOCK;
+
   return (
     <div className={`screenStack ${styles.page}`} ref={pageRef}>
       <header className={styles.header}>
         <div>
           <h1 className={styles.title}>{DIVISION_LABEL[division]} 통합 대시보드</h1>
           <p className={styles.subtitle}>
-            조회 전용 · 수주~생산~납기~품질 전체 프로세스 요약 <span className={styles.mockBadge}>목업 데이터</span>
+            조회 전용 · 수주~생산~납기~품질 전체 프로세스 요약{" "}
+            {division === "crop" && <span className={styles.mockBadge}>목업 데이터</span>}
           </p>
         </div>
         <div className={styles.headerRight}>
@@ -273,15 +323,21 @@ export function MainDashboardPage() {
               </div>
             )}
 
-            <button type="button" className="ghostButton" onClick={() => window.location.reload()}>새로고침</button>
+            <button type="button" className="ghostButton" onClick={division === "food" ? food.refetch : () => window.location.reload()}>새로고침</button>
             <button type="button" className="ghostButton" onClick={toggleFullscreen}>전체화면</button>
           </div>
-          <Clock />
+          <Clock live={division === "food"} status={updateStatus} />
         </div>
       </header>
 
+      {division === "food" && food.failed.length > 0 && (
+        <p className={styles.errorText} role="alert">
+          {food.failed.join(", ")} 조회에 실패했습니다. 이전에 받은 값이 있으면 그대로 표시하며, 1분 뒤 다시 시도합니다.
+        </p>
+      )}
+
       {/* key: 탭을 바꾸면 이전 화면 데이터가 남지 않도록 새로 마운트 */}
-      <DivisionDashboard key={division} division={division} />
+      <DivisionDashboard key={division} division={division} data={data} />
     </div>
   );
 }
