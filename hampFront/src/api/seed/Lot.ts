@@ -5,6 +5,9 @@ import type { ApiResponse, ApiResponsePage, PageResponse } from '@/api/Common';
 export interface LotResponse {
     lotCode: string;
     perfId: number;
+    itemCode: string;
+    itemNm: string;
+    unit: string;
     productionDate: string;
     productionQty: number;
     currentStatus: string;
@@ -30,6 +33,7 @@ export interface LotBoxResponse {
     itemCode: string;
     itemNm: string;
     unit: string;
+    qty: number;
     productionDate: string;
     /** 0 = 미출고, 1 = 출고완료 */
     shipYn: number;
