@@ -1,357 +1,287 @@
-import type { CSSProperties } from "react";
+import { useEffect, useRef, useState, type ComponentType, type SVGProps } from "react";
 import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
+  ArchiveBoxArrowDownIcon,
+  CheckIcon,
+  ClockIcon,
+  DocumentTextIcon,
+  ExclamationTriangleIcon,
+  TruckIcon,
+  XCircleIcon,
+} from "@heroicons/react/24/outline";
+import { Panel } from "@components/card/Panel";
+import type { Belong } from "@/api/system/User";
+import { useAuth } from "@/context/AuthContext";
+import { CROP_MOCK, FOOD_MOCK, type StageKey } from "./mockData";
 import styles from "./MainDashboardPage.module.css";
 
-// ── 타입 ──────────────────────────────────────────────────────────────────────
-type LineStatus = "on" | "off" | "warn";
+// ── 소속별 접근 규칙 ─────────────────────────────────────────────────────────
+type Division = "food" | "crop";
 
-interface ProductionLine {
-  id: string;
-  name: string;
-  status: LineStatus;
-  output: number; // kg
-  target: number; // kg
-  process: string;
+const DIVISION_LABEL: Record<Division, string> = { food: "식품동", crop: "작물동" };
+
+const ACCESS: Record<Belong, Division[]> = {
+  식품: ["food"],
+  작물: ["crop"],
+  사무: ["food", "crop"],
+};
+
+/** 소속이 없거나 알 수 없는 값이면 아무것도 보여주지 않는다. */
+function getAllowedDivisions(belong: string | null | undefined): Division[] {
+  if (belong === "식품" || belong === "작물" || belong === "사무") {
+    return ACCESS[belong];
+  }
+  return [];
 }
 
-interface DefectStat {
-  type: string;
-  count: number;
-  rate: number;
-}
-
-interface TrendPoint {
-  day: string;
-  output: number;
-}
-
-// ── 목업 데이터 ───────────────────────────────────────────────────────────────
-const FOOD_LINES: ProductionLine[] = [
-  { id: "F-L1", name: "1라인", status: "on", output: 1240, target: 1500, process: "세척→건조→분쇄→포장" },
-  { id: "F-L2", name: "2라인", status: "warn", output: 820, target: 1200, process: "세척→건조→선별→포장" },
-  { id: "F-L3", name: "3라인", status: "on", output: 960, target: 1000, process: "추출→농축→캡슐화" },
-  { id: "F-L4", name: "4라인", status: "off", output: 0, target: 800, process: "오일→정제→병입" },
-  { id: "F-L5", name: "5라인", status: "off", output: 0, target: 800, process: "오일→정제→병입" },
-  { id: "F-L6", name: "6라인", status: "off", output: 0, target: 800, process: "오일→정제→병입" },
+// ── 화면 ─────────────────────────────────────────────────────────────────────
+const STAGES: { key: StageKey; label: string; color: string }[] = [
+  { key: "RECEIVING", label: "원료입고중", color: "#84b9f3" },
+  { key: "PRODUCING", label: "생산중", color: "#519ced" },
+  { key: "SHIPPING", label: "출고중", color: "#257de0" },
+  { key: "PENDING_DELIVERY", label: "출고가능(납품대기)", color: "#1b64be" },
+  { key: "COMPLETED", label: "납품완료", color: "#0f4a96" },
 ];
 
-const FIBER_LINES: ProductionLine[] = [
-  { id: "I-L1", name: "1라인", status: "on", output: 980, target: 1200, process: "개섬→정렬→압축→포장" },
-  { id: "I-L2", name: "2라인", status: "on", output: 1100, target: 1100, process: "투입→개섬→정렬→포장" },
-  { id: "I-L3", name: "3라인", status: "off", output: 0, target: 900, process: "압축→성형→검사" },
-  { id: "I-L4", name: "4라인", status: "warn", output: 430, target: 800, process: "정렬→결속→출하" },
-  { id: "I-L5", name: "5라인", status: "warn", output: 430, target: 800, process: "정렬→결속→출하" },
-  { id: "I-L6", name: "6라인", status: "warn", output: 430, target: 800, process: "정렬→결속→출하" },
-];
+type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
-const FOOD_DEFECTS: DefectStat[] = [
-  { type: "이물", count: 12, rate: 2.4 },
-  { type: "중량미달", count: 28, rate: 5.6 },
-  { type: "파손", count: 9, rate: 1.8 },
-  { type: "색상불량", count: 15, rate: 3.0 },
-  { type: "포장불량", count: 18, rate: 3.6 },
-  { type: "기타", count: 5, rate: 1.0 },
-];
-
-const FIBER_DEFECTS: DefectStat[] = [
-  { type: "이물혼입", count: 8, rate: 1.6 },
-  { type: "중량미달", count: 22, rate: 4.4 },
-  { type: "파손", count: 14, rate: 2.8 },
-  { type: "성형불량", count: 19, rate: 3.8 },
-  { type: "포장불량", count: 11, rate: 2.2 },
-  { type: "기타", count: 3, rate: 0.6 },
-];
-
-const FOOD_TREND: TrendPoint[] = [
-  { day: "6/24", output: 4820 },
-  { day: "6/25", output: 5210 },
-  { day: "6/26", output: 4990 },
-  { day: "6/27", output: 5430 },
-  { day: "6/28", output: 5100 },
-  { day: "6/29", output: 5680 },
-  { day: "6/30", output: 5020 },
-];
-
-const FIBER_TREND: TrendPoint[] = [
-  { day: "6/24", output: 3210 },
-  { day: "6/25", output: 3380 },
-  { day: "6/26", output: 3050 },
-  { day: "6/27", output: 3640 },
-  { day: "6/28", output: 3490 },
-  { day: "6/29", output: 3720 },
-  { day: "6/30", output: 2510 },
-];
-
-// ── 공통 헬퍼 ─────────────────────────────────────────────────────────────────
-const statusLabel: Record<LineStatus, string> = { on: "가동중", off: "정지", warn: "주의" };
-const badgeClass: Record<LineStatus, string> = { on: styles.badgeOn, off: styles.badgeOff, warn: styles.badgeWarn };
-const dotClass: Record<LineStatus, string> = { on: styles.dotOn, off: styles.dotOff, warn: styles.dotWarn };
-
-function sum(nums: number[]) {
-  return nums.reduce((a, b) => a + b, 0);
-}
-
-// ── KPI 요약 카드 ─────────────────────────────────────────────────────────────
-function KpiCard({
-  label,
-  value,
-  unit,
-  delta,
-  accent,
-}: {
-  label: string;
-  value: string;
-  unit?: string;
-  delta?: { value: string; positive: boolean };
-  accent: string;
-}) {
+function StatCard({ label, value, note, tone, Icon }: { label: string; value: number; note: string; tone: string; Icon: Icon }) {
   return (
-    <div className={styles.kpiCard} style={{ "--accent": accent } as CSSProperties}>
-      <div className={styles.kpiCardTop}>
-        <span className={styles.kpiCardDot} />
-        <span className={styles.kpiCardLabel}>{label}</span>
+    <div className={`${styles.stat} ${tone}`}>
+      <div className={styles.statHead}>
+        <span className={styles.statIcon} aria-hidden="true">
+          <Icon />
+        </span>
+        <span className={styles.statLabel}>{label}</span>
       </div>
-      <div className={styles.kpiCardValueBox}>
-        <div className={styles.kpiCardValueRow}>
-          <strong className={styles.kpiCardValue}>{value}</strong>
-          {unit && <span className={styles.kpiCardUnit}>{unit}</span>}
+      <strong className={styles.statValue}>
+        {value.toLocaleString()}
+        <small>건</small>
+      </strong>
+      <em className={styles.statNote}>{note}</em>
+    </div>
+  );
+}
+
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+
+/** 섬유동 작업현황판과 같은 형식의 시계 */
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const two = (n: number) => String(n).padStart(2, "0");
+  return (
+    <div className={styles.clock}>
+      <strong>{two(now.getHours())}:{two(now.getMinutes())}</strong>
+      <span>
+        {now.getFullYear()}-{two(now.getMonth() + 1)}-{two(now.getDate())} ({WEEK[now.getDay()]})
+      </span>
+    </div>
+  );
+}
+
+function DivisionDashboard({ division }: { division: Division }) {
+  // TODO: API 연결 시 이 줄을 실제 조회로 교체
+  const data = division === "food" ? FOOD_MOCK : CROP_MOCK;
+  const { orders, production, delivery, defects, hull } = data;
+  const onTimeRate = delivery.completed > 0 ? Math.round((delivery.onTime / delivery.completed) * 100) : null;
+
+  return (
+    <div className={styles.content}>
+      <div className={styles.statGrid}>
+        <StatCard label="전체 수주" value={orders.total} note={`진행중 ${orders.inProgress} · 완료 ${orders.completed}`} tone={styles.toneBlue} Icon={DocumentTextIcon} />
+        <StatCard label="이번달 입고완료" value={orders.receivedThisMonth} note="입고 기록이 1건 이상 있는 수주" tone={styles.toneGreen} Icon={CheckIcon} />
+        <StatCard label="생산중" value={orders.byStage.PRODUCING} note="작업지시가 아직 완료되지 않음" tone={styles.toneAmber} Icon={ClockIcon} />
+        <StatCard label="출고가능(납품대기)" value={orders.byStage.PENDING_DELIVERY} note="재고는 다 나갔고 납품만 남음" tone={styles.toneBlue} Icon={ArchiveBoxArrowDownIcon} />
+        <StatCard label="이번달 납품완료" value={orders.deliveredThisMonth} note="납품 확정 기준" tone={styles.toneGreen} Icon={TruckIcon} />
+      </div>
+
+      <Panel title="프로세스 단계별 현황" className={styles.dashPanel}>
+        <p className={styles.panelSub}>전체 수주 {orders.total}건의 현재 단계</p>
+        <div className={styles.stageRows}>
+          {STAGES.map((stage) => {
+            const count = orders.byStage[stage.key];
+            const pct = orders.total > 0 ? (count / orders.total) * 100 : 0;
+            return (
+              <div key={stage.key} className={styles.stageRow}>
+                <span className={styles.stageName}>{stage.label}</span>
+                <span className={styles.stageTrack}>
+                  <span className={styles.stageFill} style={{ width: `${pct}%`, background: stage.color }}>
+                    {count > 0 ? `${count}건` : ""}
+                  </span>
+                </span>
+                <span className={styles.stageCount}>
+                  {count}
+                  <small>/{orders.total}</small>
+                </span>
+              </div>
+            );
+          })}
         </div>
-        {delta && (
-          <span className={`${styles.kpiCardDelta} ${delta.positive ? styles.deltaUp : styles.deltaDown}`}>
-            <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
-              {delta.positive ? (
-                <path d="M5 1L9 7H1L5 1Z" fill="currentColor" />
-              ) : (
-                <path d="M5 9L1 3H9L5 9Z" fill="currentColor" />
-              )}
-            </svg>
-            {delta.value}
-          </span>
+        <p className={styles.note}>
+          작업지시 없음: 원료입고중 → 작업지시 미완료: 생산중 → 완료 후 가용재고 있음: 출고중, 없음: 출고가능 → 납품 확정: 납품완료
+        </p>
+      </Panel>
+
+      <div className={hull ? styles.splitRow : undefined}>
+        <Panel title="생산현황 요약" className={styles.dashPanel}>
+          <p className={styles.panelSub}>기준일 {production.baseDate}</p>
+          <div className={styles.miniGrid}>
+            <div className={styles.mini}>
+            <small>{division === "food" ? "진행중 누적 투입량" : "오늘 생산량"}</small>
+            <b>{((division === "food" ? production.inputKg : production.outputKg) ?? 0).toLocaleString()}kg</b>
+          </div>
+            <div className={styles.mini}><small>작업 중</small><b>{production.working}건</b></div>
+            <div className={styles.mini}><small>오늘 시작 예정</small><b>{production.startingToday}건</b></div>
+            <div className={styles.mini}>
+              <small>시작 지연</small>
+              <b className={production.delayed > 0 ? styles.textDanger : undefined}>{production.delayed}건</b>
+            </div>
+          </div>
+          {production.workOrders.length === 0 ? (
+            <p className={styles.note}>진행중인 작업지시가 없습니다.</p>
+          ) : (
+            <ul className={styles.workList}>
+              {production.workOrders.map((wo) => (
+                <li key={wo.workOrderNo} className={styles.workItem}>
+                  <span>
+                    <b>{wo.workOrderNo}</b> · {wo.salesOrderNo} {wo.customerName} · 투입 {wo.inputKg.toLocaleString()}/
+                    {wo.plannedKg.toLocaleString()}kg
+                  </span>
+                  <span className={styles.elapsed}>{wo.elapsed}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        {hull && (
+          <Panel title="껍질 신고반납 현황" className={styles.dashPanel}>
+            <p className={styles.panelSub}>지금 시점 기준</p>
+            <div className={`${styles.flag} ${styles.flagWarn}`}>
+              <span className={styles.flagIcon} aria-hidden="true">
+                <ExclamationTriangleIcon />
+              </span>
+              <div className={styles.flagBody}>
+                <b>{hull.pendingCount > 0 ? `승인 대기 신고 ${hull.pendingCount}건` : "승인 대기 신고 없음"}</b>
+                {hull.pendingNote && <span>{hull.pendingNote}</span>}
+              </div>
+              <div className={styles.flagFigure}>
+                <span>껍질 현재고</span>
+                <strong>{hull.stockG.toLocaleString()}G</strong>
+              </div>
+            </div>
+            <p className={styles.note}>승인되면 신고 총수량만큼 껍질 재고가 차감됩니다. 승인 전까지는 적립된 재고가 유지됩니다.</p>
+          </Panel>
         )}
       </div>
-    </div>
-  );
-}
 
-// ── 생산라인 카드 ─────────────────────────────────────────────────────────────
-function LineCard({ line }: { line: ProductionLine }) {
-  const pct = line.target > 0 ? Math.round((line.output / line.target) * 100) : 0;
-  return (
-    <div className={styles.lineCard}>
-      <div className={styles.lineTop}>
-        <div className={styles.lineInfo}>
-          <span className={`${styles.lineDot} ${dotClass[line.status]}`} />
-          <span className={styles.lineName}>{line.name}</span>
-          <span className={styles.lineProcess}>{line.process}</span>
-        </div>
-        <span className={`${styles.lineStatus} ${badgeClass[line.status]}`}>{statusLabel[line.status]}</span>
-      </div>
-      <div className={styles.lineOutputRow}>
-        <span className={styles.lineOutputVal}>
-          {line.output.toLocaleString()} <em>kg</em>
-        </span>
-        <span className={styles.lineTarget}>/ {line.target.toLocaleString()} kg</span>
-        <span className={styles.linePct}>{pct}%</span>
-      </div>
-      <div className={styles.lineBar}>
-        <div
-          className={`${styles.lineBarFill} ${line.status === "warn" ? styles.barWarn : line.status === "off" ? styles.barOff : styles.barOn}`}
-          style={{ width: `${Math.min(pct, 100)}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-// ── 생산량 추이 영역차트 ───────────────────────────────────────────────────────
-function TrendChart({ data, accent }: { data: TrendPoint[]; accent: string }) {
-  const gradientId = `trendGradient-${accent.replace("#", "")}`;
-  return (
-    <div className={styles.trendChartWrap}>
-      <ResponsiveContainer width="100%" height={140}>
-        <AreaChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={accent} stopOpacity={0.45} />
-              <stop offset="100%" stopColor={accent} stopOpacity={0.03} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-          <XAxis
-            dataKey="day"
-            tick={{ fontSize: 10, fill: "var(--text-muted)" }}
-            axisLine={{ stroke: "var(--border)" }}
-            tickLine={false}
-          />
-          <YAxis tick={{ fontSize: 10, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} width={40} />
-          <Tooltip
-            contentStyle={{
-              background: "var(--bg-card)",
-              border: "1px solid var(--border)",
-              borderRadius: 8,
-              fontSize: 12,
-            }}
-            labelStyle={{ color: "var(--text-muted)" }}
-            formatter={(v) => [`${Number(v).toLocaleString()} kg`, "생산량"]}
-          />
-          <Area
-            type="monotone"
-            dataKey="output"
-            stroke={accent}
-            strokeWidth={2.5}
-            fill={`url(#${gradientId})`}
-            dot={{ r: 3, fill: accent, strokeWidth: 0 }}
-            activeDot={{ r: 5 }}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
-// ── 공정 섹션 ─────────────────────────────────────────────────────────────────
-function ProcessSection({
-  title,
-  accent,
-  lines,
-  trend,
-}: {
-  title: string;
-  accent: string;
-  lines: ProductionLine[];
-  trend: TrendPoint[];
-}) {
-  const onCount = lines.filter((l) => l.status === "on").length;
-  const warnCount = lines.filter((l) => l.status === "warn").length;
-  const totalOut = sum(lines.map((l) => l.output));
-  const totalTgt = sum(lines.map((l) => l.target));
-  const eff = totalTgt > 0 ? Math.round((totalOut / totalTgt) * 100) : 0;
-
-  return (
-    <div className={styles.section}>
-      <div className={styles.sectionHeader}>
-        <div className={styles.sectionTitleRow}>
-          <span className={styles.sectionAccent} style={{ background: accent }} />
-          <h2 className={styles.sectionTitle}>{title}</h2>
-        </div>
-        <div className={styles.sectionKpis}>
-          <div className={styles.kpi}>
-            <span className={styles.kpiLabel}>가동</span>
-            <strong className={styles.kpiVal} style={{ color: "#10b981" }}>
-              {onCount}라인
-            </strong>
+      <div className={styles.splitRow}>
+        <Panel title="납기 준수율" className={styles.dashPanel}>
+          <p className={styles.panelSub}>완료 수주의 납품일이 납기일 이내였는지</p>
+          <div className={`${styles.flag} ${styles.flagGood}`}>
+            <span className={styles.flagIcon} aria-hidden="true">
+              <CheckIcon />
+            </span>
+            <div className={styles.flagBody}>
+              <b>정시(조기 포함) 납품 {delivery.onTime}건 / 완료 {delivery.completed}건</b>
+              {delivery.latestNote && <span>{delivery.latestNote}</span>}
+            </div>
+            <div className={styles.flagFigure}>
+              <span>준수율</span>
+              <strong>{onTimeRate === null ? "-" : `${onTimeRate}%`}</strong>
+            </div>
           </div>
-          <div className={styles.kpiDiv} />
-          <div className={styles.kpi}>
-            <span className={styles.kpiLabel}>주의</span>
-            <strong className={styles.kpiVal} style={{ color: "#f59e0b" }}>
-              {warnCount}라인
-            </strong>
-          </div>
-          <div className={styles.kpiDiv} />
-          <div className={styles.kpi}>
-            <span className={styles.kpiLabel}>효율</span>
-            <strong className={styles.kpiVal} style={{ color: accent }}>
-              {eff}%
-            </strong>
-          </div>
-        </div>
-      </div>
+          {delivery.completed > 0 && delivery.completed < 5 && (
+            <p className={styles.note}>완료 건수가 적어 추이 판단보다는 건별 확인용입니다.</p>
+          )}
+        </Panel>
 
-      {/* 생산량 추이 */}
-      <div className={styles.panelCard}>
-        <div className={styles.panelTitle}>
-          <span className={styles.panelName}>생산량 추이</span>
-          <span className={styles.panelValue}>최근 7일</span>
-        </div>
-        <TrendChart data={trend} accent={accent} />
-      </div>
-
-      {/* 생산라인 */}
-      <div className={styles.panelCard}>
-        <div className={styles.panelTitle}>
-          <span className={styles.panelName}>생산라인</span>
-          <span className={styles.panelValue}>총 생산량 {totalOut.toLocaleString()}kg</span>
-        </div>
-        <div className={styles.lineGrid}>
-          {lines.map((line) => (
-            <LineCard key={line.id} line={line} />
-          ))}
-        </div>
+        <Panel title="불량/폐기 현황" className={styles.dashPanel}>
+          <p className={styles.panelSub}>공정종료 확정 시 기록되는 불량 내역</p>
+          <div className={styles.flag}>
+            <span className={styles.flagIcon} aria-hidden="true">
+              <XCircleIcon />
+            </span>
+            <div className={styles.flagBody}>
+              <b>{defects.total === 0 ? "기록된 불량 없음" : "누적 불량"}</b>
+              {defects.items.length > 0 && (
+                <span>{defects.items.map((d) => `${d.type} ${d.count}건`).join(" · ")}</span>
+              )}
+            </div>
+            <div className={styles.flagFigure}>
+              <span>누적 불량</span>
+              <strong>{defects.total}건</strong>
+            </div>
+          </div>
+        </Panel>
       </div>
     </div>
   );
 }
 
-// ── 메인 페이지 ───────────────────────────────────────────────────────────────
 export function MainDashboardPage() {
-  const allLines = [...FOOD_LINES, ...FIBER_LINES];
-  const totalOutput = sum(allLines.map((l) => l.output));
-  const totalTarget = sum(allLines.map((l) => l.target));
-  const totalEff = totalTarget > 0 ? Math.round((totalOutput / totalTarget) * 100) : 0;
-  const onLines = allLines.filter((l) => l.status === "on").length;
-  const totalDefects = sum([...FOOD_DEFECTS, ...FIBER_DEFECTS].map((d) => d.count));
-  const avgDefectRate = (
-    sum([...FOOD_DEFECTS, ...FIBER_DEFECTS].map((d) => d.rate)) /
-    (FOOD_DEFECTS.length + FIBER_DEFECTS.length)
-  ).toFixed(1);
+  const belong = useAuth().user?.belong;
+  const allowed = getAllowedDivisions(belong);
+  const [selected, setSelected] = useState<Division>("food");
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  // 선택값이 권한 밖이면 허용된 첫 번째 화면을 사용
+  const division: Division | undefined = allowed.includes(selected) ? selected : allowed[0];
+
+  if (!division) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.message}>대시보드를 볼 수 있는 소속 정보가 없습니다. 관리자에게 문의하세요.</div>
+      </div>
+    );
+  }
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void pageRef.current?.requestFullscreen();
+  };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.pageHeader}>
-        <h1 className={styles.pageTitle}>생산 대시보드</h1>
-        <span className={styles.pageTime}>실시간 · {new Date().toLocaleString("ko-KR", { hour12: false })}</span>
-      </div>
+    <div className={`screenStack ${styles.page}`} ref={pageRef}>
+      <header className={styles.header}>
+        <div>
+          <h1 className={styles.title}>{DIVISION_LABEL[division]} 통합 대시보드</h1>
+          <p className={styles.subtitle}>
+            조회 전용 · 수주~생산~납기~품질 전체 프로세스 요약 <span className={styles.mockBadge}>목업 데이터</span>
+          </p>
+        </div>
+        <div className={styles.headerRight}>
+          <div className={styles.controls}>
+            {allowed.length > 1 && (
+              <div className="toggleGroup" role="group" aria-label="대시보드 선택">
+                {allowed.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={d === division}
+                    className={`toggleButton${d === division ? " isActive" : ""}`}
+                    onClick={() => setSelected(d)}
+                  >
+                    {DIVISION_LABEL[d]}
+                  </button>
+                ))}
+              </div>
+            )}
 
-      {/* 상단 KPI 요약 카드 */}
-      <div className={styles.kpiCardGrid}>
-        <KpiCard
-          label="총 생산량"
-          value={totalOutput.toLocaleString()}
-          unit="kg"
-          delta={{ value: "4.2%", positive: true }}
-          accent="#34d399"
-        />
-        <KpiCard
-          label="목표 대비 효율"
-          value={`${totalEff}`}
-          unit="%"
-          delta={{ value: "1.8%", positive: true }}
-          accent="#818cf8"
-        />
-        <KpiCard label="가동 라인" value={`${onLines}`} unit={`/ ${allLines.length}라인`} accent="#38bdf8" />
-        <KpiCard
-          label="총 불량건"
-          value={`${totalDefects}`}
-          unit="건"
-          delta={{ value: "0.6%", positive: false }}
-          accent="#f87171"
-        />
-        <KpiCard label="평균 불량률" value={avgDefectRate} unit="%" accent="#fbbf24" />
-      </div>
+            <button type="button" className="ghostButton" onClick={() => window.location.reload()}>새로고침</button>
+            <button type="button" className="ghostButton" onClick={toggleFullscreen}>전체화면</button>
+          </div>
+          <Clock />
+        </div>
+      </header>
 
-      <div className={styles.grid}>
-        <ProcessSection
-          title="식품가공공정"
-          accent="#10b981"
-          lines={FOOD_LINES}
-          trend={FOOD_TREND}
-        />
-        <ProcessSection
-          title="단섬유가공공정"
-          accent="#818cf8"
-          lines={FIBER_LINES}
-          trend={FIBER_TREND}
-        />
-      </div>
+      {/* key: 탭을 바꾸면 이전 화면 데이터가 남지 않도록 새로 마운트 */}
+      <DivisionDashboard key={division} division={division} />
     </div>
   );
 }

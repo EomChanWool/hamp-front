@@ -1,5 +1,6 @@
 import { apiClient } from '@/api/apiClient';
 import type { ApiResponse } from '@/api/Common';
+import type { Belong } from '@/api/system/User';
 
 /** 토큰 응답 데이터 */
 export interface TokenResponse {
@@ -22,6 +23,7 @@ export interface LoginResponse {
   userNm: string;
   phone: string;
   position: string;
+  belong: Belong;
   use: boolean;
   createdAt: string;
 }
