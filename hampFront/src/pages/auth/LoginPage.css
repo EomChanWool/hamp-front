@@ -132,6 +132,28 @@
   background: var(--primary-hover);
 }
 
+/* 로그아웃 버튼 (어두운 배경용) */
+.loginForm .ghostButton {
+  width: 100%;
+  height: 40px;
+  margin-top: -8px;
+  /* form gap(18px)을 줄여 위 버튼과 가깝게 */
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.loginForm .ghostButton:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
 .loginForm>p {
   color: #748094;
   font-size: 13px;
