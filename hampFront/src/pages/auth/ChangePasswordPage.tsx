@@ -129,7 +129,6 @@ export function ChangePasswordPage() {
                     <button
                         type="button"
                         className="ghostButton"
-                        style={{ marginTop: '8px', width: '100%' }}
                         onClick={handleLogout}
                     >
                         로그아웃하고 나가기
