@@ -16,38 +16,13 @@ import type {
 import { OperationApi, OPER_TYPE_LABEL } from "@/api/master/Operation";
 import Spinner from "@/components/common/Spinner";
 import { DepartmentApi, type DepartmentOptionResponse } from "@/api/master/Department";
-import { SelectBox, type SelectBoxOption } from "@components/common/SelectBox";
+import { EditSelectCell } from "@components/common/EditSelectCell";
+import type { SelectBoxOption } from "@components/common/SelectBox";
 
 const OPER_TYPE_OPTIONS: SelectBoxOption[] = Object.entries(OPER_TYPE_LABEL).map(([value, label]) => ({
     value,
     label,
 }));
-
-type EditSelectCellProps = {
-    initialValue: string;
-    options: SelectBoxOption[];
-    placeholder?: string;
-    ariaLabel: string;
-    onChange: (value: string) => void;
-};
-
-function EditSelectCell({ initialValue, options, placeholder, ariaLabel, onChange }: EditSelectCellProps) {
-    const [value, setValue] = useState(initialValue);
-
-    return (
-        <SelectBox
-            className="selectBox--cell"
-            ariaLabel={ariaLabel}
-            value={value}
-            options={options}
-            placeholder={placeholder}
-            onChange={(v) => {
-                setValue(v);
-                onChange(v);
-            }}
-        />
-    );
-}
 
 export function MasterOperationPage() {
     const [operations, setOperations] = useState<OperationResponse[]>([]);
