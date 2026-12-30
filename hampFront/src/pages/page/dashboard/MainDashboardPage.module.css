@@ -1,382 +1,447 @@
-/* ── 페이지 레이아웃 ─────────────────────────────────────────────────────────── */
+/* 색상 변수(--bg-card, --border 등)는 기존 전역 테마를 그대로 사용 (다크모드 대응) */
 .page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 16px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-.pageHeader {
+/* 전체화면일 때만 배경과 여백을 준다 */
+.page:fullscreen {
+  padding: 24px;
+  overflow: auto;
+  background: var(--bg-app);
+}
+
+.header {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 10px;
-  padding: 0 10px;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-heading);
+}
+
+.subtitle {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.headerRight {
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.clock {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+}
+
+.clock strong {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.clock span {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.mockBadge {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b45309;
+  background: color-mix(in srgb, #f59e0b 16%, var(--bg-card));
+  border-radius: 999px;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 16px;
   font-size: 13px;
   color: var(--text-muted);
 }
 
-.pageTitle {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-heading);
-  margin: 0;
-}
-
-.pageTime {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-/* ── 상단 KPI 카드 (파스텔톤, 다크모드 자동 대응) ──────────────────────────── */
-.kpiCardGrid {
+.statGrid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.kpiCard {
+.stat {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  padding: 20px 22px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
-.kpiCardTop {
+.statHead {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+  min-width: 0;
 }
 
-.kpiCardValueBox {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.kpiCardDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+.statIcon {
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, var(--bg-card));
+  border-radius: 10px;
 }
 
-.kpiCardLabel {
-  font-size: 11px;
-  color: var(--text-muted);
-  font-weight: 600;
+.statIcon svg {
+  width: 20px;
+  height: 20px;
 }
 
-.kpiCardValueRow {
+.statLabel {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-body, #5b6472);
+}
+
+.toneBlue {
+  --tone: #2563eb;
+}
+
+.toneGreen {
+  --tone: #17875f;
+}
+
+.toneAmber {
+  --tone: #b45309;
+}
+
+.statValue {
   display: flex;
   align-items: baseline;
   gap: 4px;
-}
-
-.kpiCardValue {
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 700;
+  font-family: "montserrat", sans-serif;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   color: var(--text-heading);
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-.kpiCardUnit {
-  font-size: 11px;
+.statValue small {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--text-muted);
 }
 
-.kpiCardDelta {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 11px;
-  font-weight: 600;
-  width: fit-content;
+.statNote {
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
 }
 
-.deltaUp {
-  color: #10b981;
-}
-.deltaDown {
-  color: #ef4444;
+/* 공통 Panel: 같은 줄 카드의 높이를 맞춘다 */
+.dashPanel {
+  grid-template-rows: auto 1fr;
 }
 
-/* ── 메인 그리드 (좌우 공정 섹션) ──────────────────────────────────────────── */
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  align-items: start;
+.dashPanel :global(.panelInner) {
+  align-content: start;
 }
 
-/* ── 섹션 — 컨텐츠 구분을 위해 큰 카드로 감쌈 ─────────────────────────────── */
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 16px;
-}
-
-.sectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.sectionTitleRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sectionAccent {
-  width: 4px;
-  height: 20px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
-.sectionTitle {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-heading);
+.panelSub {
   margin: 0;
-}
-
-.sectionKpis {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 14px;
-}
-
-.kpi {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.kpiLabel {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
-.kpiVal {
+.note {
+  margin: 0;
   font-size: 13px;
-  font-weight: 700;
+  color: var(--text-muted);
 }
 
-.kpiDiv {
-  width: 1px;
-  height: 14px;
-  background: var(--border);
+.stageRows {
+  display: grid;
+  gap: 10px;
 }
 
-/* 섹션 내부 패널 — section의 옅은 배경과 대비되도록 카드 배경 + 그림자 */
-.panelCard {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+.stageRow {
+  display: grid;
+  grid-template-columns: 140px 1fr 56px;
+  align-items: center;
+  gap: 12px;
 }
 
-.panelTitle {
+.stageName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.stageTrack {
+  height: 28px;
+  background: var(--bg-subtle);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.stageFill {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  height: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  border-radius: 8px;
+  transition: width 0.3s ease;
 }
 
-.panelName {
+.stageFill:not(:empty) {
+  padding-right: 8px;
+}
+
+.stageCount {
+  text-align: right;
   font-size: 14px;
   font-weight: 700;
   color: var(--text-heading);
 }
 
-.panelValue {
-  font-size: 13px;
-  font-weight: 600;
+.stageCount small {
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-muted);
 }
 
-/* ── 생산량 추이 영역차트 ───────────────────────────────────────────────────── */
-.trendChartWrap {
-  width: 100%;
-}
-
-/* ── 생산라인 카드 (보더 대신 그라데이션 배경, 다크모드 자동 대응) ────────── */
-.lineGrid {
+.miniGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
 
-.lineCard {
-  background: linear-gradient(150deg, var(--bg-card), var(--bg-subtle));
-  border: 1px solid var(--border);
-  border-radius: 12px;
+.mini {
+  display: grid;
+  gap: 4px;
   padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
+  background: var(--bg-subtle);
+  border-radius: 10px;
+}
+
+.mini small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mini b {
+  font-size: 20px;
+  color: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini b.textDanger {
+  color: #c0293d;
+}
+
+.workList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
   gap: 8px;
-  transition: 0.15s;
 }
 
-.lineTop {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.lineInfo {
+.workItem {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  color: var(--text-heading);
+  background: var(--bg-subtle);
+  border-radius: 10px;
+}
+
+.elapsed {
+  font-weight: 700;
+  color: #17875f;
+}
+
+/* 위아래 줄의 열 너비를 같게(1.5 : 1), 같은 줄 카드는 높이를 같게 */
+.splitRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.flag {
+  --tone: var(--text-muted);
+  display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.flagWarn {
+  --tone: #b45309;
+}
+
+.flagGood {
+  --tone: #17875f;
+}
+
+.flagWarn,
+.flagGood {
+  background: color-mix(in srgb, var(--tone) 7%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--tone) 40%, var(--bg-card));
+}
+
+.flagIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, var(--bg-card));
+  border-radius: 10px;
+}
+
+.flagIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.flagBody {
+  flex: 1;
   min-width: 0;
 }
 
-.lineProcess {
-  font-size: 11px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.flagBody b {
+  display: block;
+  font-size: 14px;
+  color: var(--text-heading);
 }
 
-.lineDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.lineName {
+.flagBody span,
+.flagFigure span {
   font-size: 13px;
-  font-weight: 600;
-  color: var(--text-heading);
+  color: var(--text-muted);
 }
 
-/* 상태 배지 — 카드 보더 대신 캡슐형 배지로 상태 표시 */
-.lineStatus {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 9px;
-  border-radius: 999px;
+.flagFigure {
+  display: grid;
   flex-shrink: 0;
+  text-align: right;
 }
 
-.badgeOn {
-  color: #10b981;
-  background: color-mix(in srgb, #10b981 16%, var(--bg-card));
-}
-.badgeWarn {
-  color: #f59e0b;
-  background: color-mix(in srgb, #f59e0b 16%, var(--bg-card));
-}
-.badgeOff {
-  color: var(--text-muted);
-  background: var(--bg-subtle);
-}
-
-.lineOutputRow {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.lineOutputVal {
-  font-size: 16px;
-  font-weight: 700;
+.flagFigure strong {
+  font-size: 18px;
   color: var(--text-heading);
 }
 
-.lineOutputVal em {
-  font-size: 11px;
-  font-style: normal;
-  color: var(--text-muted);
+.flagGood .flagFigure strong {
+  color: var(--tone);
 }
 
-.lineTarget {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.linePct {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.lineBar {
-  height: 4px;
-  background: var(--border);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.lineBarFill {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.4s ease;
-}
-
-.barOn {
-  background: linear-gradient(90deg, #10b981, #34d399);
-}
-.barWarn {
-  background: linear-gradient(90deg, #f59e0b, #fbbf24);
-}
-.barOff {
-  background: var(--border);
-}
-
-/* ── dot 색상 ───────────────────────────────────────────────────────────────── */
-.dotOn {
-  background: #10b981;
-  box-shadow: 0 0 6px #10b98170;
-}
-.dotWarn {
-  background: #f59e0b;
-  box-shadow: 0 0 6px #f59e0b70;
-}
-.dotOff {
-  background: var(--text-muted);
-}
-
-/* ── 반응형 ─────────────────────────────────────────────────────────────────── */
 @media (max-width: 1280px) {
-  .kpiCardGrid {
+  .statGrid {
     grid-template-columns: repeat(3, 1fr);
   }
 }
 
 @media (max-width: 960px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-  .kpiCardGrid {
+
+  .statGrid,
+  .miniGrid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .lineGrid {
+
+  .splitRow {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 760px) {
+  .stat {
+    padding: 20px;
+  }
+
+  .headerRight {
+    justify-items: start;
+  }
+
+  .clock {
+    text-align: left;
+  }
+}
+
+@media (max-width: 480px) {
+  .statGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 다크모드 강조색 - 식품동 생산현황과 동일 */
+:global([data-theme='dark']) .toneBlue {
+  --tone: #60a5fa;
+}
+
+:global([data-theme='dark']) .toneGreen {
+  --tone: #57d3a1;
+}
+
+:global([data-theme='dark']) .toneAmber {
+  --tone: #fbbf24;
 }
