@@ -61,6 +61,8 @@ function toHullSummary(reports: HullReportResponse[]): HullSummary {
 
   return {
     pendingCount: reports.length,
+    // TODO: 껍질 현재고 - HullReportApi 에 없는 값. 재고 API 연결 후 주석 해제하고 조회 값을 넣기
+    // stockG: stock.qty, // 재고 API 응답에 맞게 수정
     pendingNote: oldest
       ? `REPORT_ID ${oldest.reportId} · 신고일 ${oldest.reportDate.slice(0, 10)} · ${oldest.totalQty.toLocaleString()}G 반납 승인 대기중` +
         (rest.length > 0 ? ` 외 ${rest.length}건` : "")
