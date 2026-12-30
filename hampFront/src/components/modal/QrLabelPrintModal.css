@@ -14,7 +14,7 @@
    - 좌우 잘림/치우침        → --qr-label-pad-x, 드라이버 용지 가로 확인
    - 빈 라벨이 1장 더 나옴   → 카드 높이 보정값(0.5mm)을 1mm 로
    - QR 이 안 읽힘           → --qr-label-qr-size 키움(최소 25mm 권장), QR 값이 너무 길면 짧게
-   - 이름이 너무 많이 잘림   → .qr-label-card__name 의 line-clamp 를 2 로 (높이 약 5.5mm 추가 필요)
+   - 2장으로 넘침(긴 이름)   → .qr-label-card__name 의 line-clamp 를 1 로 (높이 약 5mm 확보)
    - 제목이 2줄도 넘침       → 제목 문자열을 줄이거나 --qr-label-font-title 을 14pt 로
    - 머리글/바닥글이 나옴    → 크롬 인쇄창에서 체크 해제 (CSS 로 완전 차단 불가)
    ========================================================================== */
@@ -162,8 +162,10 @@
   font-weight: 500;
   color: #334155;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .qr-label-card__code {
@@ -430,11 +432,11 @@
     line-height: 1.2 !important;
     color: #000000 !important;
 
-    /* 최대 1줄. 2줄로 늘리려면 line-clamp 를 2 로 (높이 여유 확인) */
+    /* 최대 2줄 (수량이 같은 줄에 있어도 생산일자까지 보이도록) */
     display: -webkit-box !important;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden !important;
     white-space: normal !important;
     text-overflow: clip !important;
