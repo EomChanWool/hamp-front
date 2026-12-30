@@ -511,6 +511,8 @@ export interface SalesOrderOverviewKpiResponse {
     pendingDeliveryCount: number;
     /** 이번달 납품완료 건수 (납품 확정일 기준) */
     deliveredThisMonthCount: number;
+    /** 이번달 입고완료 건수 (계약 원료수량 달성/초과 전환일 기준) */
+    receiptCompletedThisMonthCount: number;
 }
 
 /** 오버뷰 진행단계별 건수 */
