@@ -90,6 +90,7 @@ const EMPTY_KPI: SalesOrderOverviewKpiResponse = {
     receivedThisMonthCount: 0,
     pendingDeliveryCount: 0,
     deliveredThisMonthCount: 0,
+    receiptCompletedThisMonthCount: 0,
 };
 
 /* ══════════════════════════════════════════
