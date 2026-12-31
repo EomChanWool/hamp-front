@@ -785,7 +785,7 @@ export function InpiOutboundManageDetailPage() {
             {!editing && status === "WAITING" && (
               <div className="fwo-info">
                 인쇄해서 작업자에게 주면, 현장에서 <b>지시서 바코드 → 포대 라벨 하나씩 → 지시서 바코드 다시</b> 순서로
-                찍습니다. 빠진 포대가 없으면 출고 확인 대기로 올라가고, 재고는 PC에서 출고 확인할 때 빠집니다.
+                찍습니다.
               </div>
             )}
             {!editing && status === "CHECKING" && (
@@ -801,8 +801,7 @@ export function InpiOutboundManageDetailPage() {
             {!editing && status === "SCANNED" && (
               <div className="fwo-info">
                 현장 검수를 {s.scannedAt ? formatDateTime(s.scannedAt) : "-"}에 마쳤습니다(포대 {pkgTotal}개 모두 확인).
-                아직 재고는 그대로입니다. 실제로 나갔으면 <b>출고 확인</b>을 누르세요. 목록 화면 맨 위에서 여러 건을
-                한꺼번에 확인할 수도 있습니다.
+                아직 재고는 그대로입니다. 실제로 나갔으면 <b>출고 확인</b>을 누르세요.
               </div>
             )}
             {!editing && status === "SHIPPED" && (
