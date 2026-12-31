@@ -10,7 +10,7 @@
 .fpl-cols,
 .fpl-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1.3fr) minmax(140px, 1fr) 140px 150px 150px;
+  grid-template-columns: 16px 360px minmax(0, 1fr) 120px minmax(100px, 140px) minmax(100px, 140px);
   align-items: center;
   gap: 16px;
   padding: 0 12px;
