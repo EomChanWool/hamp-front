@@ -595,7 +595,6 @@ export function InpiDefectManagePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isReady, setIsReady] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // 옵션
   const [itemOptions, setItemOptions] = useState<ItemOptionResponse[]>([]);
@@ -642,13 +641,6 @@ export function InpiDefectManagePage() {
     setIsReady(true);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
-
-  // 저장 결과 안내는 잠시 뒤 사라진다
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 4000);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   // ── URL 검색조건 ──
   const queryPage = Number(searchParams.get("page") || "0");
@@ -923,8 +915,8 @@ export function InpiDefectManagePage() {
         defectQty: Number(createForm.qty),
         note: createForm.note.trim() || null,
       });
+      window.alert(`${res.data?.defectNo ?? "불량"} 등록했습니다.`); // 확인을 누른 뒤에 모달을 닫는다
       setCreateOpen(false);
-      setNotice(`${res.data?.defectNo ?? "불량"} 등록했습니다.`);
       updateParams({ page: "0" });
       setRefreshKey((k) => k + 1);
     } catch (err) {
@@ -1004,8 +996,8 @@ export function InpiDefectManagePage() {
         defectQty: Number(editForm.qty),
         note: editForm.note.trim() || null,
       });
+      window.alert(`${detail.defectNo} 수정했습니다.`); // 확인을 누른 뒤에 모달을 닫는다
       closeDetail();
-      setNotice(`${detail.defectNo} 수정했습니다.`);
     } catch (err) {
       setEditError(getErrorMessage(err, "불량 수정에 실패했습니다."));
     } finally {
@@ -1020,8 +1012,8 @@ export function InpiDefectManagePage() {
     setEditError(null);
     try {
       await FiberDefectApi.delete(detail.defectId);
+      window.alert(`${detail.defectNo} 삭제했습니다.`); // 확인을 누른 뒤에 모달을 닫는다
       closeDetail();
-      setNotice(`${detail.defectNo} 삭제했습니다.`);
     } catch (err) {
       setConfirmDelete(false);
       setEditError(getErrorMessage(err, "불량 삭제에 실패했습니다."));
@@ -1204,13 +1196,6 @@ export function InpiDefectManagePage() {
                 ))}
               </div>
         </div>
-       {notice ? (
-          <p className="fdef-notice" role="status">
-            {notice}
-          </p>
-        ) : null}
-        
-
         {list.error && <p className="fwo-fieldError">{list.error}</p>}
         {list.truncated && !list.loading && (
           <p className="fdef-truncated">
