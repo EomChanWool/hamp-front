@@ -19,6 +19,7 @@ import {
 import './SeedSales.css'; // 토글 등 식품 영업 화면 공용
 import './SeedOrderPerformance.css'; // 이 페이지 전용 (sop-)
 import '@/App.css';
+import { Badge } from '@/components/common/Badge';
 
 const PERIODS = [3, 6, 12];
 const PARTNER_ROWS = 5;
@@ -69,7 +70,17 @@ const toTopPartners = (partners: SalesOrderPerformancePartner[]): SalesOrderPerf
 const ORDER_COLUMNS: ColumnDef<SalesOrderPerformanceOrder>[] = [
   { accessorKey: 'orderCode', header: '수주번호', enableSorting: false },
   { accessorKey: 'bpNm', header: '거래처', enableSorting: false },
-  { id: 'status', header: '상태', cell: ({ row }) => (isDone(row.original) ? '완료' : '진행 중') },
+  { id: 'status',
+    header: '상태',
+    cell: ({ row }) => {
+      const done = isDone(row.original);
+      return (
+        <Badge tone={done ? 'good' : "info"}>
+          {done ? '완료' : "진행 중"}
+        </Badge>
+      )
+    }
+  },
   { id: 'amount', header: '수주금액', cell: ({ row }) => `${formatWon(row.original.orderAmount)}원` },
   { id: 'dueDate', header: '납기일', cell: ({ row }) => row.original.dueDate ?? '-' },
 ];
@@ -180,7 +191,7 @@ function OrderList({ orders }: { orders: SalesOrderPerformanceOrder[] }) {
   const lists: Record<OrderFilter, SalesOrderPerformanceOrder[]> = { ALL: [...open, ...done], OPEN: open, DONE: done };
   const tabs: { key: OrderFilter; label: string }[] = [
     { key: 'ALL', label: '전체' },
-    { key: 'OPEN', label: '진행 중' },
+    { key: 'OPEN', label: '진행 중'},
     { key: 'DONE', label: '완료' },
   ];
 

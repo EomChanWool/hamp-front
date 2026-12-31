@@ -1348,6 +1348,7 @@
   align-items: center;
   gap: 10px;
   min-width: 200px;
+  padding-right: 20px;
 }
 
 .seedInboundProgress__track {
@@ -1373,6 +1374,13 @@
   font-size: 12.5px;
   color: #64748b;
   white-space: nowrap;
+}
+
+/* ---------- 상세 행: 상태 영역 ---------- */
+
+.seedInboundOrderTable th:last-child,
+.seedInboundOrderTable td:last-child {
+  text-align: left;
 }
 
 /* ---------- 상세 행: 주문 행 아래로 플랫하게 이어지는 입고 내역 ---------- */
